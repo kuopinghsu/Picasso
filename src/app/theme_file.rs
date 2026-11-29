@@ -17,6 +17,7 @@
 //! read too, their colors mapped to Picasso's.
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use eframe::egui::Color32;
@@ -586,7 +587,8 @@ pub fn write_file(
 ) -> std::io::Result<PathBuf> {
     // Not every save dialog adds the extension, and the themes folder lists
     // only files that have it.
-    let path = if path.extension().is_some_and(|ext| ext == EXT) {
+    let approved_path = path.extension().is_some_and(|ext| ext == EXT);
+    let path = if approved_path {
         path.to_path_buf()
     } else {
         let mut name = path.as_os_str().to_owned();
@@ -594,9 +596,35 @@ pub fn write_file(
         name.push(EXT);
         PathBuf::from(name)
     };
-    let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, export(name, light, dark))?;
-    std::fs::rename(&temporary, &path)?;
+    use ring::rand::{SecureRandom, SystemRandom};
+
+    let mut random = [0; 16];
+    SystemRandom::new()
+        .fill(&mut random)
+        .map_err(|_| std::io::Error::other("could not generate a temporary file name"))?;
+    let temporary = path.with_file_name(format!(
+        ".picasso-theme-{:032x}.tmp",
+        u128::from_ne_bytes(random)
+    ));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    let written = file.write_all(export(name, light, dark).as_bytes());
+    drop(file);
+    let published = written.and_then(|()| {
+        if approved_path {
+            std::fs::rename(&temporary, &path)
+        } else {
+            // The save dialog checked a different path. Publish only if
+            // the destination is still absent, even with concurrent exports.
+            std::fs::hard_link(&temporary, &path)
+        }
+    });
+    if !approved_path || published.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    published?;
     Ok(path)
 }
 
@@ -827,6 +855,13 @@ mod tests {
         );
         let bare = write_file(&dir.join("bare"), "", &sample(), &dark_sample()).unwrap();
         assert_eq!(bare, dir.join("bare.json"));
+        let original = std::fs::read(&bare).unwrap();
+        let collision = write_file(&dir.join("bare"), "Replacement", &sample(), &dark_sample());
+        assert_eq!(
+            collision.unwrap_err().kind(),
+            std::io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(std::fs::read(&bare).unwrap(), original);
         std::fs::remove_file(bare).unwrap();
         let back = read_file(&path).unwrap();
         assert_eq!(back.light, Some(sample()));

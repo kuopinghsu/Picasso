@@ -1133,11 +1133,18 @@ impl PicassoApp {
             );
         }
         ui.advance_cursor_after_rect(full);
-        if ready {
+        let theme_has_keys = self
+            .theme_editor
+            .as_ref()
+            .is_some_and(|editor| editor.wants_keyboard(ui.ctx()));
+        if ready && !theme_has_keys {
             track_keys(ui.ctx(), &mut editor, map_rect.size(), &mut close);
-        } else if ui
-            .ctx()
-            .input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+        } else if !ready
+            && !theme_has_keys
+            && matches!(self.modal, super::Modal::None)
+            && ui
+                .ctx()
+                .input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
         {
             close = true;
         }
@@ -2604,13 +2611,27 @@ fn paint_point_card(
 /// The cleanup and flight thresholds, as in GPXViewer's Settings dialog.
 /// Returns whether one changed.
 pub(super) fn settings_form(ui: &mut egui::Ui, id: &str, settings: &mut Settings) -> bool {
+    let tolerance_hint = tr("A point closer than this to the curve through its neighbors is redundant. Smaller keeps more points.");
+    let stay_hint = tr("Merged points that lasted this long count as a stay.");
     let before = *settings;
-    egui::Grid::new(id).num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+    egui::Grid::new(id).num_columns(2).max_col_width(240.0).spacing([12.0, 6.0]).show(ui, |ui| {
+        ui.strong(tr("Cleanup"));
+        ui.end_row();
         number(ui, tr("Speed limit"), &mut settings.max_speed_kmh, 1.0..=2000.0, " km/h", tr("Points reached faster than this are dropped, unless they are a long gap away."));
         number(ui, tr("Cluster radius"), &mut settings.cluster_radius_m, 1.0..=10_000.0, " m", tr("Points that stay within this distance are merged into one."));
         number(ui, tr("Long gap"), &mut settings.long_gap_m, 1.0..=100_000.0, " m", tr("Steps longer than this are kept at any speed, and can be bridged with a curve."));
-        number(ui, tr("Tolerance"), &mut settings.tolerance_m, 0.1..=1000.0, " m", tr("A point closer than this to the curve through its neighbors is redundant. Smaller keeps more points."));
-        number(ui, tr("Stay"), &mut settings.dwell_hours, 0.1..=240.0, " h", tr("Merged points that lasted this long count as a stay."));
+        number(ui, tr("Tolerance"), &mut settings.tolerance_m, 0.1..=1000.0, " m", tolerance_hint);
+        ui.label("");
+        super::settings::note(ui, tolerance_hint);
+        ui.end_row();
+        ui.strong(tr("Stay"));
+        ui.end_row();
+        number(ui, tr("Stay"), &mut settings.dwell_hours, 0.1..=240.0, " h", stay_hint);
+        ui.label("");
+        super::settings::note(ui, stay_hint);
+        ui.end_row();
+        ui.strong(tr("Flight"));
+        ui.end_row();
         number(ui, tr("Flight distance"), &mut settings.flight_km, 1.0..=20_000.0, " km", tr("Steps longer than this are flights."));
         number(ui, tr("Flight speed"), &mut settings.flight_kmh, 1.0..=2000.0, " km/h", tr("Steps faster than this are flights."));
     });

@@ -669,6 +669,61 @@ mod tests {
     }
 
     #[test]
+    fn closing_theme_editor_returns_to_its_settings_page() {
+        use super::super::{settings::Page, theme_editor::Outcome};
+
+        let (_scratch, mut window) = library("theme-editor-settings", 1);
+        for outcome in [Outcome::Done, Outcome::Cancel] {
+            window.app.open_settings(&window.ctx);
+            window.app.settings.page = Page::General;
+            window.app.open_theme_editor();
+            window.draw(Vec::new());
+            assert!(matches!(window.app.modal, Modal::None));
+            window.app.close_theme_editor(&window.ctx, outcome);
+            assert!(matches!(window.app.modal, Modal::Settings));
+            assert!(matches!(window.app.settings.page, Page::General));
+        }
+        window.app.modal = Modal::None;
+        window.app.open_theme_editor();
+        window.app.close_theme_editor(&window.ctx, Outcome::Done);
+        assert!(matches!(window.app.modal, Modal::None));
+    }
+
+    #[test]
+    fn settings_pages_share_a_frame_in_every_language() {
+        let (_scratch, mut window) = library("settings-layout", 1);
+        window.app.map_source = crate::geo::MapSource::CartoPositron;
+        window.app.carto_key = "test-key".to_owned();
+        window.app.open_settings(&window.ctx);
+        for size in [Vec2::new(880.0, 560.0), Vec2::new(1280.0, 800.0)] {
+            window.size = size;
+            for lang in crate::i18n::Lang::ALL {
+                crate::i18n::set_for_thread(Some(lang));
+                let mut frame: Option<Vec2> = None;
+                for page in super::super::settings::Page::ALL {
+                    window.app.settings.page = page;
+                    window.draw(Vec::new());
+                    window.draw(Vec::new());
+                    let rect = window
+                        .ctx
+                        .memory(|memory| memory.area_rect(egui::Id::unique("settings")))
+                        .expect("settings modal");
+                    assert!(
+                        rect.width() < size.x && rect.height() < size.y,
+                        "{lang:?}: {rect:?}"
+                    );
+                    let expected = *frame.get_or_insert(rect.size());
+                    assert!(
+                        (rect.size() - expected).length() <= 1.0,
+                        "{lang:?}: {rect:?}"
+                    );
+                }
+            }
+        }
+        crate::i18n::set_for_thread(None);
+    }
+
+    #[test]
     fn every_screen_names_its_controls_and_fits_the_window() {
         use super::super::ThemeMode;
         use crate::trip::{Block, Capture, StoryBlock, TripDraft};

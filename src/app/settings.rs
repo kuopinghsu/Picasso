@@ -18,11 +18,12 @@ use super::theme::{self, ThemeMode};
 use super::{about, help, Modal, PicassoApp};
 
 const NAV_WIDTH: f32 = 150.0;
-const PAGE_WIDTH: f32 = 470.0;
-const PAGE_HEIGHT: f32 = 380.0;
+const MAX_PAGE_WIDTH: f32 = 550.0;
+const MAX_PAGE_HEIGHT: f32 = 460.0;
+const BODY_CHROME_WIDTH: f32 = 12.0 + 16.0 + 20.0;
 
 #[derive(Clone, Copy, Default, PartialEq)]
-enum Page {
+pub(super) enum Page {
     #[default]
     General,
     Folders,
@@ -34,7 +35,7 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 7] = [
+    pub(super) const ALL: [Page; 7] = [
         Page::General,
         Page::Folders,
         Page::FileTypes,
@@ -114,14 +115,13 @@ struct Usage {
 /// What the dialog keeps between frames.
 #[derive(Default)]
 pub(super) struct SettingsState {
-    page: Page,
+    pub(super) page: Page,
     usage: Option<Usage>,
     /// Sizes being measured, or the cache being cleared and then measured.
     pending: Option<Receiver<Usage>>,
     clearing: bool,
     error: String,
-    /// File types ticked while the dialog is open, applied when it closes so
-    /// a box unticked by mistake removes nothing from the library.
+    /// File types ticked while the dialog is open, committed by Apply.
     file_types: Option<Vec<FileType>>,
     /// CARTO key being typed, saved when the field or the dialog closes.
     /// It holds [`KEY_MASK`] rather than a saved key, and is `None` while
@@ -147,6 +147,7 @@ struct RestoreAsk {
 
 impl PicassoApp {
     pub(super) fn open_settings(&mut self, ctx: &egui::Context) {
+        self.return_to_settings = false;
         self.settings.error.clear();
         self.settings.file_types = Some(self.config.file_types());
         self.settings.carto_key = Some(masked(&self.carto_key));
@@ -154,24 +155,16 @@ impl PicassoApp {
         self.modal = Modal::Settings;
     }
 
-    /// Saves the file types picked in a dialog that just closed and rescans
-    /// every folder, which adds files of new types and drops the others.
     pub(super) fn settings_closed(&mut self) {
         self.save_carto_key();
         self.settings.carto_key = None;
         if let Some(tracks) = self.settings.tracks.take() {
             tracks.save(&mut self.config);
         }
-        let Some(picked) = self.settings.file_types.take() else {
-            return;
-        };
-        let picked: Vec<FileType> = FileType::ALL
-            .into_iter()
-            .filter(|kind| picked.contains(kind))
-            .collect();
-        if picked.is_empty() || picked == self.config.file_types() {
-            return;
-        }
+        self.settings.file_types = None;
+    }
+
+    fn apply_file_types(&mut self, picked: Vec<FileType>) {
         FileType::set_enabled(&picked);
         self.config.set_file_types(&picked);
         for folder in &self.folders {
@@ -287,11 +280,15 @@ impl PicassoApp {
             self.settings.pending = None;
             self.settings.clearing = false;
         }
+        let available = ctx.content_rect().size();
+        let page_width =
+            (available.x - NAV_WIDTH - BODY_CHROME_WIDTH - 48.0).clamp(220.0, MAX_PAGE_WIDTH);
+        let page_height = (available.y - 120.0).clamp(240.0, MAX_PAGE_HEIGHT);
         let mut close = false;
         let response = egui::Modal::new(egui::Id::unique("settings"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(NAV_WIDTH + PAGE_WIDTH + 52.0);
+                ui.set_width(NAV_WIDTH + page_width + BODY_CHROME_WIDTH);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 help::title_bar(ui, tr("Settings"), &mut close);
                 egui::Frame::new()
@@ -316,18 +313,25 @@ impl PicassoApp {
                                 }
                             });
                             ui.vertical(|ui| {
-                                ui.set_width(PAGE_WIDTH);
-                                ui.set_min_height(PAGE_HEIGHT);
+                                ui.set_width(page_width);
+                                ui.set_height(page_height);
                                 ui.spacing_mut().item_spacing.y = 8.0;
-                                match self.settings.page {
-                                    Page::General => self.general_page(ui),
-                                    Page::Folders => self.folders_page(ui),
-                                    Page::FileTypes => self.file_types_page(ui),
-                                    Page::Map => self.map_page(ui),
-                                    Page::Tracks => self.tracks_page(ui),
-                                    Page::Publishing => self.publishing_page(ui),
-                                    Page::Storage => self.storage_page(ui),
-                                }
+                                // Scrolling on both axes keeps wide translated controls
+                                // and long pages from expanding the modal.
+                                egui::ScrollArea::both()
+                                    .id_salt(("settings-page", self.settings.page.label()))
+                                    .max_width(page_width)
+                                    .max_height(page_height)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| match self.settings.page {
+                                        Page::General => self.general_page(ui),
+                                        Page::Folders => self.folders_page(ui),
+                                        Page::FileTypes => self.file_types_page(ui),
+                                        Page::Map => self.map_page(ui),
+                                        Page::Tracks => self.tracks_page(ui),
+                                        Page::Publishing => self.publishing_page(ui),
+                                        Page::Storage => self.storage_page(ui),
+                                    });
                             });
                         });
                     });
@@ -339,10 +343,7 @@ impl PicassoApp {
 
     fn general_page(&mut self, ui: &mut egui::Ui) {
         heading(ui, tr("Appearance"));
-        egui::Grid::new("settings-appearance")
-            .num_columns(2)
-            .spacing([24.0, 10.0])
-            .show(ui, |ui| {
+        ui.vertical(|ui| {
                 ui.label(tr("Language"));
                 let system = trf("System language ({})", &[&i18n::system().native_name()]);
                 let current = self
@@ -371,10 +372,9 @@ impl PicassoApp {
                 if let Some(language) = picked {
                     self.set_language(language);
                 }
-                ui.end_row();
 
                 ui.label(tr("Color theme"));
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for mode in ThemeMode::ALL {
                         if ui
                             .selectable_label(self.theme_mode == mode, tr(mode.label()))
@@ -384,10 +384,9 @@ impl PicassoApp {
                         }
                     }
                 });
-                ui.end_row();
 
                 ui.label(tr("Theme colors"));
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let (light, dark) = &self.custom_theme;
                     let name = if !light.name.is_empty() {
                         light.name.as_str()
@@ -398,18 +397,18 @@ impl PicassoApp {
                     } else {
                         tr("Custom")
                     };
-                    ui.label(RichText::new(name).color(theme::muted()));
-                    if ui
+                    let edit_theme = ui
                         .button(tr("Edit theme colors…"))
                         .on_hover_text(tr(
                             "Change the colors of the light and dark themes, see them at once, and export or import them as theme files",
                         ))
-                        .clicked()
-                    {
+                        .clicked();
+                    ui.add(egui::Label::new(RichText::new(name).color(theme::muted())).truncate())
+                        .on_hover_text(name);
+                    if edit_theme {
                         self.open_theme_editor();
                     }
                 });
-                ui.end_row();
             });
 
         heading(ui, tr("Browsing"));
@@ -461,6 +460,7 @@ impl PicassoApp {
             ui,
             tr("Picasso adds files of the ticked types when it scans your folders."),
         );
+        note(ui, tr("Turning a type off removes those files from the library, with their stars, captions, and edits, when you apply the change. The files stay on disk."));
         ui.add_space(2.0);
 
         let mut all = picked.len() == FileType::ALL.len();
@@ -505,11 +505,17 @@ impl PicassoApp {
         ui.add_space(4.0);
         if picked.is_empty() {
             ui.label(RichText::new(tr("Select at least one file type.")).color(theme::danger()));
-        } else {
-            note(
-                ui,
-                tr("Turning a type off removes those files from the library, with their stars, captions, and edits, when the dialog closes. The files stay on disk."),
-            );
+        }
+        let ordered: Vec<_> = FileType::ALL
+            .into_iter()
+            .filter(|kind| picked.contains(kind))
+            .collect();
+        let can_apply = !ordered.is_empty() && ordered != self.config.file_types();
+        if ui
+            .add_enabled(can_apply, theme::primary_button(tr("Apply")))
+            .clicked()
+        {
+            self.apply_file_types(ordered);
         }
     }
 
@@ -548,7 +554,7 @@ impl PicassoApp {
                 });
             });
             if source.needs_key() && chosen {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add_space(24.0);
                     ui.label(tr("Style"));
                     for style in MapSource::CARTO_STYLES {
@@ -559,18 +565,20 @@ impl PicassoApp {
                         }
                     }
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add_space(24.0);
-                    ui.label(tr("CARTO API key"));
+                    let label = ui.label(tr("CARTO API key"));
                     let typed = self
                         .settings
                         .carto_key
                         .get_or_insert_with(|| masked(&self.carto_key));
-                    let field = ui.add(
-                        egui::TextEdit::singleline(typed)
-                            .hint_text(tr("Paste your key here"))
-                            .desired_width(200.0),
-                    );
+                    let field = ui
+                        .add(
+                            egui::TextEdit::singleline(typed)
+                                .hint_text(tr("Paste your key here"))
+                                .desired_width(200.0),
+                        )
+                        .labelled_by(label.id);
                     if field.gained_focus() && typed == KEY_MASK {
                         typed.clear();
                     }
@@ -589,25 +597,29 @@ impl PicassoApp {
                         self.store_carto_key(String::new());
                         self.settings.carto_key = Some(String::new());
                     }
-                    ui.hyperlink_to(tr("Get a free key"), CARTO_KEY_URL);
                 });
                 ui.horizontal(|ui| {
                     ui.add_space(24.0);
-                    note(
-                        ui,
-                        tr("The key is saved encrypted and works only on this computer."),
-                    );
-                });
-                if self.carto_key.is_empty() {
-                    ui.horizontal(|ui| {
-                        ui.add_space(24.0);
-                        ui.label(
-                            RichText::new(tr("The map stays blank until you add a key."))
-                                .size(12.5)
-                                .color(theme::danger()),
+                    if self.carto_key.is_empty() {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(tr("The map stays blank until you add a key."))
+                                    .size(12.5)
+                                    .color(theme::danger()),
+                            )
+                            .wrap(),
                         );
-                    });
-                }
+                    } else {
+                        note(
+                            ui,
+                            tr("The key is saved encrypted and works only on this computer."),
+                        );
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.add_space(24.0);
+                    ui.hyperlink_to(tr("Get a free key"), CARTO_KEY_URL);
+                });
             }
             ui.add_space(4.0);
         }
@@ -676,7 +688,7 @@ impl PicassoApp {
                         }
                     });
             });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui
                 .add(theme::primary_button(tr("+  Import")))
                 .on_hover_text(tr("Add Folder to Picasso…"))
@@ -794,7 +806,7 @@ impl PicassoApp {
                         )
                         .truncate(),
                     )
-                    .on_hover_text(super::photo_count(count as usize));
+                    .on_hover_text(format!("{path}\n{}", super::photo_count(count as usize)));
                 });
             });
         });
@@ -892,7 +904,7 @@ impl PicassoApp {
             ui.add(egui::Label::new(RichText::new(question).color(theme::text())).wrap());
             let mut confirmed = false;
             let mut cancel = false;
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 confirmed = ui
                     .add(theme::danger_button(tr("Restore and restart")))
                     .clicked();
@@ -908,43 +920,46 @@ impl PicassoApp {
             return;
         }
         let busy = self.settings.backing_up.is_some();
-        ui.horizontal(|ui| {
-            let last = backups.first().map_or_else(
-                || tr("No backup yet").to_string(),
-                |newest| {
-                    trf(
-                        "Last backup: {} · {}",
-                        &[&local_time(newest.made_at), &format_bytes(newest.bytes)],
-                    )
-                },
-            );
-            ui.label(RichText::new(last).color(theme::muted()));
+        let last = backups.first().map_or_else(
+            || tr("No backup yet").to_string(),
+            |newest| {
+                trf(
+                    "Last backup: {} · {}",
+                    &[&local_time(newest.made_at), &format_bytes(newest.bytes)],
+                )
+            },
+        );
+        ui.add(egui::Label::new(RichText::new(last).color(theme::muted())).wrap());
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(!busy, egui::Button::new(tr("Back up now")))
+                .clicked()
+            {
+                self.back_up_now(ui.ctx());
+            }
+            if ui
+                .button(tr("Restore…"))
+                .on_hover_text(tr("Choose a backup to bring back"))
+                .clicked()
+            {
+                self.pick_backup();
+            }
+            if ui.button(tr("Open folder")).clicked() {
+                let folder = backup::dir(&self.data_dir);
+                let _ = std::fs::create_dir_all(&folder);
+                let _ = open::that(folder);
+            }
             if busy {
                 theme::spinner(ui, 14.0);
-            } else if !self.settings.backup_note.is_empty() {
-                ui.label(RichText::new(&self.settings.backup_note).color(theme::muted()));
+                ui.label(tr("Backing up…"));
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tr("Open folder")).clicked() {
-                    let folder = backup::dir(&self.data_dir);
-                    let _ = std::fs::create_dir_all(&folder);
-                    let _ = open::that(folder);
-                }
-                if ui
-                    .button(tr("Restore…"))
-                    .on_hover_text(tr("Choose a backup to bring back"))
-                    .clicked()
-                {
-                    self.pick_backup();
-                }
-                if ui
-                    .add_enabled(!busy, egui::Button::new(tr("Back up now")))
-                    .clicked()
-                {
-                    self.back_up_now(ui.ctx());
-                }
-            });
         });
+        if !busy && !self.settings.backup_note.is_empty() {
+            ui.add(
+                egui::Label::new(RichText::new(&self.settings.backup_note).color(theme::muted()))
+                    .wrap(),
+            );
+        }
     }
 
     fn back_up_now(&mut self, ctx: &egui::Context) {
@@ -1022,12 +1037,23 @@ fn released(response: &egui::Response) -> bool {
 fn nav_item(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(NAV_WIDTH, 32.0), Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, response.enabled(), selected, label)
+    });
     if selected {
         ui.painter()
             .rect_filled(rect, theme::RADIUS, theme::select());
-    } else if response.hovered() {
+    } else if response.hovered() || response.has_focus() {
         ui.painter()
             .rect_filled(rect, theme::RADIUS, theme::hover());
+    }
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            rect,
+            theme::RADIUS,
+            egui::Stroke::new(1.0, theme::accent()),
+            egui::StrokeKind::Inside,
+        );
     }
     ui.painter().text(
         rect.left_center() + Vec2::new(12.0, 0.0),

@@ -121,7 +121,7 @@ impl PicassoApp {
                     )
                     .truncate(),
                 );
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for (can, label) in [
                         (site.can_upload, tr("Upload")),
                         (site.can_edit, tr("Edit posts")),
@@ -147,7 +147,7 @@ impl PicassoApp {
                 });
             });
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if self.settings.publishing.disconnect == Some(site.id) {
                 ui.add(
                     egui::Label::new(RichText::new(trf("Disconnect {}? Picasso forgets the site and its password. To stop the password working, revoke it in WordPress under Users → Profile → Application Passwords.", &[&site.label])).size(12.5))
@@ -194,34 +194,46 @@ impl PicassoApp {
             .num_columns(2)
             .spacing([10.0, 6.0])
             .show(ui, |ui| {
-                ui.label(tr("Site address"));
-                let address = ui.add(
-                    egui::TextEdit::singleline(&mut form.address)
-                        .hint_text("example.com/blog")
-                        .desired_width(280.0),
-                );
+                let label = ui.label(tr("Site address"));
+                let address = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut form.address)
+                            .hint_text("example.com/blog")
+                            .desired_width(280.0),
+                    )
+                    .labelled_by(label.id);
                 if form.id == 0 && ui.memory(|memory| memory.focused().is_none()) {
                     address.request_focus();
                 }
                 ui.end_row();
-                ui.label(tr("User name"));
-                ui.add(egui::TextEdit::singleline(&mut form.user).desired_width(280.0));
+                let label = ui.label(tr("User name"));
+                ui.add(egui::TextEdit::singleline(&mut form.user).desired_width(280.0))
+                    .labelled_by(label.id);
                 ui.end_row();
-                ui.label(tr("Application Password"));
-                let password = ui.add(
-                    egui::TextEdit::singleline(&mut form.password)
-                        .password(true)
-                        .desired_width(280.0),
-                );
+                let label = ui.label(tr("Application Password"));
+                let password = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut form.password)
+                            .password(true)
+                            .desired_width(280.0),
+                    )
+                    .labelled_by(label.id);
                 submit |=
                     password.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
                 ui.end_row();
-                ui.label(tr("Name"));
+                ui.label("");
+                note(
+                    ui,
+                    tr("In WordPress, go to Users → Profile → Application Passwords."),
+                );
+                ui.end_row();
+                let label = ui.label(tr("Name"));
                 ui.add(
                     egui::TextEdit::singleline(&mut form.label)
                         .hint_text(tr("Travel blog"))
                         .desired_width(280.0),
-                );
+                )
+                .labelled_by(label.id);
                 ui.end_row();
             });
         if form.id != 0 {

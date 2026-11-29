@@ -160,11 +160,8 @@ impl ThemeEditor {
         ui.add_space(4.0);
         // Lower in a short window, so the colors still have room.
         let tall = ui.ctx().content_rect().height() >= 700.0;
-        preview(
-            ui,
-            &theme::palette_of(self.dark),
-            if tall { 150.0 } else { 104.0 },
-        );
+        let preview_size = Vec2::new(ui.available_width(), if tall { 150.0 } else { 128.0 });
+        let (preview_rect, _) = ui.allocate_exact_size(preview_size, Sense::hover());
         ui.add_space(6.0);
         ui.add(
             egui::TextEdit::singleline(&mut self.search)
@@ -206,7 +203,10 @@ impl ThemeEditor {
             {
                 self.export();
             }
-            let changed = !self.light_theme.is_default() || !self.dark_theme.is_default();
+            let changed = !self.light_theme.is_default()
+                || !self.dark_theme.is_default()
+                || !self.light_theme.name.is_empty()
+                || !self.dark_theme.name.is_empty();
             if ui
                 .add_enabled(changed, egui::Button::new(tr("Reset all")))
                 .on_hover_text(tr("Put back the built-in colors of the light and the dark theme"))
@@ -227,6 +227,9 @@ impl ThemeEditor {
                 outcome = Outcome::Cancel;
             }
         });
+        // Use the draft after this frame's controls have applied their changes.
+        let palette = theme::custom_palette(self.dark, self.edited());
+        preview(ui, preview_rect, &palette);
         outcome
     }
 
@@ -329,21 +332,25 @@ impl ThemeEditor {
             .cloned()
             .unwrap_or_else(|| theme_file::hex(color));
         let parsed = theme_file::parse_color(&text).filter(|_| text.trim().len() == 7);
+        let id = ui.make_persistent_id(("theme-hex", self.dark, key));
         let mut edit = egui::TextEdit::singleline(&mut text)
+            .id(id)
             .font(mono.clone())
             .char_limit(7);
         if parsed.is_none() {
             edit = edit.text_color(theme::danger());
         }
-        let response = ui.add_sized([84.0, 24.0], edit);
-        theme::named(response.clone(), theme_file::label(key));
-        if response.has_focus() {
-            if response.changed() {
-                let parsed = theme_file::parse_color(&text).filter(|_| text.trim().len() == 7);
-                if let Some([r, g, b]) = parsed {
-                    self.edited().set(key, Color32::from_rgb(r, g, b));
-                }
+        let label = tr(theme_file::label(key));
+        let response = ui.add_sized([84.0, 24.0], edit).on_hover_text(label);
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_label(label));
+        if response.changed() {
+            let parsed = theme_file::parse_color(&text).filter(|_| text.trim().len() == 7);
+            if let Some([r, g, b]) = parsed {
+                self.edited().set(key, Color32::from_rgb(r, g, b));
             }
+        }
+        if response.has_focus() {
             self.typing.insert(key, text);
         } else {
             self.typing.remove(key);
@@ -651,9 +658,8 @@ fn theme_entry(
 /// album, photos on the page, one of them selected, a Statistics chart in
 /// its well, the viewer's stage with a photo under a map pin and a star, and
 /// the status bar.
-fn preview(ui: &mut egui::Ui, p: &Palette, height: f32) {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+fn preview(ui: &egui::Ui, rect: Rect, p: &Palette) {
+    let width = rect.width();
     let painter = ui.painter_at(rect);
     let small = FontId::proportional(11.0);
     let body = FontId::proportional(12.0);
@@ -838,7 +844,7 @@ fn preview(ui: &mut egui::Ui, p: &Palette, height: f32) {
         }
     }
     let well = Rect::from_min_max(
-        Pos2::new(page.left(), page.top() + 58.0),
+        Pos2::new(page.left(), page.top() + 54.0),
         Pos2::new(page.right(), page.bottom()),
     );
     if well.height() > 8.0 {
@@ -854,7 +860,7 @@ fn preview(ui: &mut egui::Ui, p: &Palette, height: f32) {
                     well.bottom() - 3.0,
                 ),
             );
-            painter.rect_filled(bar, 1, p.green);
+            painter.rect_filled(bar, 1, p.accent);
         }
     }
     painter.rect_stroke(
@@ -916,5 +922,71 @@ mod tests {
         // Put back, the built-in colors show again.
         theme::set_custom(&ctx, &CustomTheme::default(), &CustomTheme::default());
         assert_eq!(theme::palette_of(true), theme::DARK);
+    }
+
+    #[test]
+    fn hex_edit_is_applied_when_enter_ends_focus_in_the_same_frame() {
+        let ctx = egui::Context::default();
+        let mut editor = ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);
+        editor.typing.insert("accent", "#12345".into());
+        let mut draw = |events, focus| {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    if focus {
+                        let id = ui.make_persistent_id(("theme-hex", false, "accent"));
+                        ui.memory_mut(|memory| memory.request_focus(id));
+                    }
+                    editor.hex_field(ui, "accent", Color32::BLACK, &FontId::monospace(12.0));
+                },
+            );
+            output.textures_delta.clear();
+        };
+        draw(Vec::new(), true);
+        draw(
+            vec![
+                egui::Event::Text("6".into()),
+                egui::Event::Key {
+                    key: egui::Key::Enter,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            false,
+        );
+        assert_eq!(
+            editor.light_theme.get("accent"),
+            Some(Color32::from_rgb(0x12, 0x34, 0x56))
+        );
+        assert!(!editor.typing.contains_key("accent"));
+    }
+
+    #[test]
+    fn compact_preview_bars_use_the_draft_accent() {
+        let ctx = egui::Context::default();
+        let mut editor = ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);
+        let accent = Color32::from_rgb(211, 34, 143);
+        editor.light_theme.set("accent", accent);
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(880.0, 560.0))),
+                ..Default::default()
+            },
+            |ui| {
+                ui.set_width(540.0);
+                editor.contents(ui);
+            },
+        );
+        output.textures_delta.clear();
+        let bars = output.shapes.iter().filter(|shape| {
+            matches!(&shape.shape, egui::Shape::Rect(rect)
+                if rect.fill == accent && rect.corner_radius == egui::CornerRadius::same(1))
+        });
+        assert_eq!(bars.count(), 10);
     }
 }

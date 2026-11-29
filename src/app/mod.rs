@@ -439,6 +439,7 @@ pub struct PicassoApp {
     custom_theme: (theme_file::CustomTheme, theme_file::CustomTheme),
     /// The theme editor, while it is open.
     theme_editor: Option<Box<theme_editor::ThemeEditor>>,
+    return_to_settings: bool,
     /// Whether the theme mode asked for the dark theme last frame, to tell
     /// when the system switches.
     last_system_dark: Option<bool>,
@@ -775,6 +776,7 @@ impl PicassoApp {
             theme_mode,
             custom_theme,
             theme_editor: None,
+            return_to_settings: false,
             last_system_dark: None,
             slideshow_interval: 3.0,
             slideshow_shuffle: false,
@@ -1983,10 +1985,12 @@ impl PicassoApp {
         theme::set_dark(ctx, mode.is_dark(system_dark(ctx)));
     }
 
-    /// Opens the theme editor on the colors in use, closing Settings, where
-    /// it is opened from, so the pages behind show its colors.
+    /// Hides Settings while the editor previews colors on the app behind it.
     pub(super) fn open_theme_editor(&mut self) {
-        self.modal = Modal::None;
+        if matches!(self.modal, Modal::Settings) {
+            self.return_to_settings = true;
+            self.modal = Modal::None;
+        }
         // Already open, it keeps what is being edited.
         if self.theme_editor.is_some() {
             return;
@@ -2029,6 +2033,18 @@ impl PicassoApp {
                 .set("theme_colors", theme_file::to_setting(light, dark));
         }
         theme::set_custom(ctx, light, dark);
+        self.resume_settings(ctx);
+        ctx.request_repaint();
+    }
+
+    fn resume_settings(&mut self, ctx: &egui::Context) {
+        if self.return_to_settings
+            && self.theme_editor.is_none()
+            && matches!(self.modal, Modal::None)
+        {
+            self.return_to_settings = false;
+            self.open_settings(ctx);
+        }
     }
 
     /// Flips between the light and dark themes from the viewer toolbar.
@@ -2588,6 +2604,7 @@ impl PicassoApp {
     }
 
     fn modals(&mut self, ctx: &egui::Context) {
+        self.resume_settings(ctx);
         // Waits for any dialog open when the save finished.
         if self.leftovers_due() && matches!(self.modal, Modal::None) {
             self.modal = Modal::DeleteUploads;
@@ -3623,7 +3640,16 @@ impl eframe::App for PicassoApp {
             self.end_edit_session();
             let ctx = ui.ctx().clone();
             let helping = matches!(self.modal, Modal::Help);
+            let theme_has_keys = self
+                .theme_editor
+                .as_ref()
+                .is_some_and(|editor| editor.wants_keyboard(&ctx));
+            if theme_has_keys || matches!(self.modal, Modal::Settings) {
+                self.handle_keys(&ctx);
+            }
             if !helping
+                && !theme_has_keys
+                && matches!(self.modal, Modal::None)
                 && ctx.input_mut(|input| {
                     input.consume_key(Modifiers::NONE, Key::F1)
                         || input.consume_key(Modifiers::NONE, Key::Questionmark)
@@ -3634,9 +3660,8 @@ impl eframe::App for PicassoApp {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::bg()))
                 .show(ui, |ui| self.track_editor_ui(ui));
-            if matches!(self.modal, Modal::Help) && help::show(&ctx, &self.data_dir) {
-                self.modal = Modal::None;
-            }
+            self.modals(&ctx);
+            theme::keyboard_focus_ring(&ctx);
             self.publish_wanted_thumbs();
             return;
         }

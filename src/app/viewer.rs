@@ -291,8 +291,12 @@ impl PicassoApp {
                         .get(self.viewer_index)
                         .map(|p| p.starred)
                         .unwrap_or(false);
-                    let star = egui::RichText::new(if starred { "★" } else { "☆" })
-                        .color(if starred { theme::STAR } else { theme::text() });
+                    let star =
+                        egui::RichText::new(if starred { "★" } else { "☆" }).color(if starred {
+                            theme::star()
+                        } else {
+                            theme::text()
+                        });
                     if ui
                         .button(star)
                         .on_hover_text(tr("Add/Remove Star"))

@@ -299,7 +299,7 @@ fn elevation_chart(painter: &egui::Painter, rect: Rect, profile: &[[f32; 2]]) {
         })
         .collect();
     // The area under the line, as thin columns, since egui fills only convex shapes.
-    let fill = theme::ACCENT.gamma_multiply(0.27);
+    let fill = theme::button().gamma_multiply(0.27);
     for pair in line.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         painter.add(egui::Shape::convex_polygon(
@@ -315,7 +315,7 @@ fn elevation_chart(painter: &egui::Painter, rect: Rect, profile: &[[f32; 2]]) {
     }
     painter.add(egui::Shape::line(
         line,
-        egui::Stroke::new(2.0, theme::ACCENT),
+        egui::Stroke::new(2.0, theme::button()),
     ));
     let ink = egui::Color32::from_gray(58);
     let font = egui::FontId::proportional(12.0);
@@ -836,7 +836,7 @@ impl PicassoApp {
             // Saved within seconds of a pause, so a change waiting for it is
             // already on its way.
             let (status, color) = match (&editor.error, editor.unsaved) {
-                (Some(err), _) => (trf("Couldn't save: {}", &[err]), theme::DANGER),
+                (Some(err), _) => (trf("Couldn't save: {}", &[err]), theme::danger()),
                 (None, Some(_)) => (tr("Saving…").to_string(), theme::muted()),
                 (None, None) => (tr("Saved").to_string(), theme::muted()),
             };
@@ -1412,12 +1412,12 @@ impl PicassoApp {
                 );
                 let check = &dialog.check;
                 if check.empty {
-                    ui.label(RichText::new(tr("There is nothing in this story to export yet.")).color(theme::DANGER));
+                    ui.label(RichText::new(tr("There is nothing in this story to export yet.")).color(theme::danger()));
                 }
                 if check.missing > 0 {
                     ui.label(
                         RichText::new(trf("{} photos are unavailable: they are not in the library now, or their files are gone.", &[&check.missing]))
-                            .color(theme::DANGER),
+                            .color(theme::danger()),
                     );
                     ui.checkbox(&mut dialog.skip_missing, tr("Export anyway, with “Photo unavailable” in their place"));
                     show_link(ui, check.first[0], &mut show);
@@ -1425,7 +1425,7 @@ impl PicassoApp {
                 if check.unreadable > 0 {
                     ui.label(
                         RichText::new(trf("{} photos can't be read: their files may be damaged or in a format Picasso can't open.", &[&check.unreadable]))
-                            .color(theme::DANGER),
+                            .color(theme::danger()),
                     );
                     if check.missing == 0 {
                         ui.checkbox(&mut dialog.skip_missing, tr("Export anyway, with “Photo unavailable” in their place"));
@@ -1435,7 +1435,7 @@ impl PicassoApp {
                 if check.no_ffmpeg > 0 {
                     ui.label(
                         RichText::new(trf("Install FFmpeg to export the story's {} videos; Picasso makes them play in any browser with it.", &[&check.no_ffmpeg]))
-                            .color(theme::DANGER),
+                            .color(theme::danger()),
                     );
                     if check.missing + check.unreadable == 0 {
                         ui.checkbox(&mut dialog.skip_missing, tr("Export anyway, with “Video unavailable” in their place"));
@@ -1450,7 +1450,7 @@ impl PicassoApp {
                             "The export needs about {} but only {} is free there. Choose another folder or a smaller photo size.",
                             &[&crate::types::format_bytes(needed), &crate::types::format_bytes(free)],
                         ))
-                        .color(theme::DANGER),
+                        .color(theme::danger()),
                     );
                 }
                 if check.no_alt > 0 {
@@ -1480,7 +1480,7 @@ impl PicassoApp {
                     ui.label(RichText::new(tr("The story has no cover; it starts with its title. Add one with Add cover… above the title.")).color(theme::muted()));
                 }
                 if !dialog.error.is_empty() {
-                    ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                    ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
                 ui.horizontal(|ui| {
                     if ui.link(tr("Reset to defaults")).clicked() {
@@ -1901,7 +1901,7 @@ impl PicassoApp {
                                 ui.painter().rect_stroke(
                                     tile,
                                     4,
-                                    egui::Stroke::new(3.0, theme::ACCENT),
+                                    egui::Stroke::new(3.0, theme::button()),
                                     egui::StrokeKind::Inside,
                                 );
                             }
@@ -2579,7 +2579,7 @@ impl PicassoApp {
         };
         self.paint_tiles(&painter, rect, map);
         let at = |[x, y]: [f32; 2]| rect.min + Vec2::new(x, y);
-        for (width, color) in [(6.0, egui::Color32::WHITE), (3.5, theme::ACCENT)] {
+        for (width, color) in [(6.0, egui::Color32::WHITE), (3.5, theme::button())] {
             for segment in &shape {
                 painter.add(egui::Shape::line(
                     segment.iter().map(|&point| at(point)).collect(),
@@ -2593,9 +2593,9 @@ impl PicassoApp {
         ];
         for (n, &point) in ends.into_iter().flatten().enumerate() {
             let (fill, ring) = if n == 0 {
-                (theme::ACCENT, egui::Color32::WHITE)
+                (theme::button(), egui::Color32::WHITE)
             } else {
-                (egui::Color32::WHITE, theme::ACCENT)
+                (egui::Color32::WHITE, theme::button())
             };
             painter.circle(at(point), 6.0, fill, egui::Stroke::new(2.5, ring));
         }
@@ -2875,13 +2875,13 @@ impl PicassoApp {
                             painter.rect_stroke(
                                 rect,
                                 4,
-                                egui::Stroke::new(3.0, theme::ACCENT),
+                                egui::Stroke::new(3.0, theme::button()),
                                 egui::StrokeKind::Inside,
                             );
                             painter.circle_filled(
                                 rect.right_top() + Vec2::new(-11.0, 11.0),
                                 8.0,
-                                theme::ACCENT,
+                                theme::button(),
                             );
                             painter.text(
                                 rect.right_top() + Vec2::new(-11.0, 11.0),
@@ -3592,7 +3592,7 @@ impl PicassoApp {
                             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
                             theme::focus_ring(ui, &response, tile);
                             if response.hovered() {
-                                ui.painter().rect_stroke(tile, 4, egui::Stroke::new(3.0, theme::ACCENT), egui::StrokeKind::Inside);
+                                ui.painter().rect_stroke(tile, 4, egui::Stroke::new(3.0, theme::button()), egui::StrokeKind::Inside);
                             }
                             if response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(&name).clicked() {
                                 chosen = Some(media_id);
@@ -5062,7 +5062,7 @@ fn link_block(
             ui.label(
                 RichText::new(tr("Type a web address starting with https://"))
                     .size(12.0)
-                    .color(theme::DANGER),
+                    .color(theme::danger()),
             );
         }
         let edit = egui::TextEdit::multiline(note)
@@ -5186,7 +5186,7 @@ fn youtube_block(
         ui.label(
             RichText::new(tr("Paste the address of a video on YouTube"))
                 .size(12.0)
-                .color(theme::DANGER),
+                .color(theme::danger()),
         );
     }
     if open || !caption.is_empty() {
@@ -5731,7 +5731,7 @@ fn inserter(ui: &mut egui::Ui, at: usize, actions: &mut Vec<Action>) {
             egui::Stroke::new(1.0, theme::accent()),
         );
         ui.painter()
-            .circle_filled(plus, GAP / 2.0 + 1.0, theme::ACCENT);
+            .circle_filled(plus, GAP / 2.0 + 1.0, theme::button());
         ui.painter().text(
             plus,
             egui::Align2::CENTER_CENTER,

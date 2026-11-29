@@ -71,6 +71,9 @@ install -Dm 644 build/picasso.png "$app/usr/share/icons/hicolor/256x256/apps/pic
 install -Dm 644 LICENSE "$app/usr/share/doc/picasso/LICENSE"
 install -Dm 644 README.md "$app/usr/share/doc/picasso/README.md"
 python3 scripts/third-party-notices.py --target "$triple" -o "$app/usr/share/doc/picasso/THIRD-PARTY-NOTICES.txt"
+# Theme files to import in the theme editor, with their README and licenses.
+install -d "$app/usr/share/picasso/themes"
+install -m 644 themes/* "$app/usr/share/picasso/themes/"
 ln -s picasso.png "$app/.DirIcon"
 
 # Libraries Picasso links to or opens at runtime (X11, Wayland, and keyboard

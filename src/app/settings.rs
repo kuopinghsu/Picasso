@@ -385,6 +385,31 @@ impl PicassoApp {
                     }
                 });
                 ui.end_row();
+
+                ui.label(tr("Theme colors"));
+                ui.horizontal(|ui| {
+                    let (light, dark) = &self.custom_theme;
+                    let name = if !light.name.is_empty() {
+                        light.name.as_str()
+                    } else if !dark.name.is_empty() {
+                        dark.name.as_str()
+                    } else if light.is_default() && dark.is_default() {
+                        tr("Built-in")
+                    } else {
+                        tr("Custom")
+                    };
+                    ui.label(RichText::new(name).color(theme::muted()));
+                    if ui
+                        .button(tr("Edit theme colors…"))
+                        .on_hover_text(tr(
+                            "Change the colors of the light and dark themes, see them at once, and export or import them as theme files",
+                        ))
+                        .clicked()
+                    {
+                        self.open_theme_editor();
+                    }
+                });
+                ui.end_row();
             });
 
         heading(ui, tr("Browsing"));
@@ -479,7 +504,7 @@ impl PicassoApp {
 
         ui.add_space(4.0);
         if picked.is_empty() {
-            ui.label(RichText::new(tr("Select at least one file type.")).color(theme::DANGER));
+            ui.label(RichText::new(tr("Select at least one file type.")).color(theme::danger()));
         } else {
             note(
                 ui,
@@ -579,7 +604,7 @@ impl PicassoApp {
                         ui.label(
                             RichText::new(tr("The map stays blank until you add a key."))
                                 .size(12.5)
-                                .color(theme::DANGER),
+                                .color(theme::danger()),
                         );
                     });
                 }
@@ -738,7 +763,7 @@ impl PicassoApp {
             }
         }
         if !self.settings.error.is_empty() {
-            ui.label(RichText::new(&self.settings.error).color(theme::DANGER));
+            ui.label(RichText::new(&self.settings.error).color(theme::danger()));
         }
     }
 

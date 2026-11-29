@@ -251,7 +251,7 @@ impl PicassoApp {
                         .size(11.5)
                         .color(theme::muted())
                     } else {
-                        RichText::new(tr("Type an offset such as +01:00")).size(11.5).color(theme::DANGER)
+                        RichText::new(tr("Type an offset such as +01:00")).size(11.5).color(theme::danger())
                     };
                     ui.label(note);
                 });
@@ -269,7 +269,7 @@ impl PicassoApp {
                 match (&dialog.result, &dialog.check) {
                     (Some(Ok(report)), _) => report_lines(ui, report, false),
                     (Some(Err(err)), _) | (None, Some((_, Err(err)))) => {
-                        ui.label(RichText::new(err).color(theme::DANGER));
+                        ui.label(RichText::new(err).color(theme::danger()));
                     }
                     (None, Some((_, Ok(report)))) => {
                         report_lines(ui, report, true);
@@ -463,7 +463,7 @@ fn report_lines(ui: &mut egui::Ui, report: &Report, check: bool) {
             Some(err) => {
                 ui.label(
                     RichText::new(trf("The library wasn't updated: {}", &[err]))
-                        .color(theme::DANGER),
+                        .color(theme::danger()),
                 );
             }
             None if report.library > 0 => {
@@ -481,7 +481,7 @@ fn report_lines(ui: &mut egui::Ui, report: &Report, check: bool) {
                     "Couldn't write the geotag file in {}: {}",
                     &[&folder, err],
                 ))
-                .color(theme::DANGER),
+                .color(theme::danger()),
             );
         }
     }
@@ -495,7 +495,7 @@ fn report_lines(ui: &mut egui::Ui, report: &Report, check: bool) {
     if report.tagged == 0 && report.unmatched > 0 && report.suggestion.is_none() {
         ui.label(
             RichText::new(tr("None of the photos fall within the track. Compare the times above and adjust the camera time zone."))
-                .color(theme::DANGER),
+                .color(theme::danger()),
         );
     }
 }

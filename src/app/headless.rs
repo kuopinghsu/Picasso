@@ -766,93 +766,126 @@ mod tests {
         window.ctx.enable_accesskit();
 
         // Each screen as it is now, with what was found on it.
-        let walk = |window: &mut Headless, how: &str| {
-            let mut found = Vec::new();
-            let screens = [
-                "the library",
-                "the Trips page",
-                "a Trip",
-                "a Story",
-                "Geotag",
-                "a Trip's Geotag",
-                "Publish to WordPress",
-                "New story",
-            ];
-            for screen in screens {
-                match screen {
-                    "the library" => window.app.set_nav(Nav::Library),
-                    "the Trips page" => window.app.set_nav(Nav::Trips),
-                    "a Trip" => window.app.set_nav(Nav::Trip(trip)),
-                    "Geotag" => {
-                        window.app.set_nav(Nav::Library);
-                        window.app.open_geotag(&folder);
+        let walk =
+            |window: &mut Headless, how: &str| {
+                let mut found = Vec::new();
+                let screens = [
+                    "the library",
+                    "the Trips page",
+                    "a Trip",
+                    "a Story",
+                    "Geotag",
+                    "a Trip's Geotag",
+                    "Publish to WordPress",
+                    "New story",
+                    "the theme editor",
+                ];
+                for screen in screens {
+                    match screen {
+                        "the library" => window.app.set_nav(Nav::Library),
+                        "the Trips page" => window.app.set_nav(Nav::Trips),
+                        "a Trip" => window.app.set_nav(Nav::Trip(trip)),
+                        "Geotag" => {
+                            window.app.set_nav(Nav::Library);
+                            window.app.open_geotag(&folder);
+                        }
+                        "a Trip's Geotag" => {
+                            window.app.set_nav(Nav::Trip(trip));
+                            window.app.open_trip_geotag(trip);
+                        }
+                        "Publish to WordPress" => {
+                            window.app.open_story(story);
+                            window.app.ask_publish_story();
+                        }
+                        "New story" => {
+                            window.app.set_nav(Nav::Trip(trip));
+                            window.app.ask_new_story(trip);
+                        }
+                        "the theme editor" => {
+                            window.app.set_nav(Nav::Library);
+                            window.app.open_theme_editor();
+                            if let Some(editor) = &mut window.app.theme_editor {
+                                editor.load_preset(0);
+                            }
+                        }
+                        _ => {
+                            window.app.open_story(story);
+                        }
                     }
-                    "a Trip's Geotag" => {
-                        window.app.set_nav(Nav::Trip(trip));
-                        window.app.open_trip_geotag(trip);
+                    for _ in 0..20 {
+                        window.draw(Vec::new());
+                        std::thread::sleep(REFRESH);
                     }
-                    "Publish to WordPress" => {
-                        window.app.open_story(story);
-                        window.app.ask_publish_story();
-                    }
-                    "New story" => {
-                        window.app.set_nav(Nav::Trip(trip));
-                        window.app.ask_new_story(trip);
-                    }
-                    _ => {
-                        window.app.open_story(story);
-                    }
-                }
-                for _ in 0..20 {
-                    window.draw(Vec::new());
-                    std::thread::sleep(REFRESH);
-                }
-                let tree = window.access.as_ref().expect("the tree");
-                found.extend(
-                    problems(tree, window.size.x)
-                        .into_iter()
-                        .map(|problem| format!("{screen}, {how}: {problem}")),
-                );
-                if screens[4..].contains(&screen) {
-                    let opened = match &window.app.modal {
-                        Modal::Geotag(_) => "Geotag",
-                        Modal::PublishStory(_) => "Publish",
-                        Modal::NewStory(_) => "New story",
-                        _ => "nothing",
-                    };
-                    assert!(screen.contains(opened), "{screen}, {how}: {opened} open");
-                    let wanted = match screen {
-                        "Publish to WordPress" => [
-                            tr("Show places on the post's map"),
-                            tr("About 1 km"),
-                            tr("Link to the trip's Journey"),
-                        ],
-                        "New story" => [
-                            tr("First day"),
-                            tr("Last day"),
-                            tr("Start with their photos"),
-                        ],
-                        _ => [tr("Photos that have GPS"), tr("Add tracks…"), tr("Check")],
-                    };
-                    let geotag = screen.contains("Geotag");
-                    for wanted in wanted
-                        .iter()
-                        .chain([&"camino.gpx"].into_iter().filter(|_| geotag))
-                    {
-                        let drawn = tree
-                            .nodes
+                    let tree = window.access.as_ref().expect("the tree");
+                    found.extend(
+                        problems(tree, window.size.x)
+                            .into_iter()
+                            .map(|problem| format!("{screen}, {how}: {problem}")),
+                    );
+                    if screen == "the theme editor" {
+                        for wanted in [tr("Page background"), tr("Themes"), tr("Export…")] {
+                            let drawn = tree.nodes.iter().any(|(_, node)| {
+                                name(node).is_some_and(|name| name.contains(wanted))
+                            });
+                            assert!(drawn, "{screen}, {how}: {wanted} is not drawn");
+                        }
+                        // From its title down to Done, it fits in the window.
+                        let bounds = |label: &str| {
+                            tree.nodes
+                                .iter()
+                                .filter(|(_, node)| node.label() == Some(label))
+                                .find_map(|(_, node)| node.bounds())
+                        };
+                        let title = bounds(tr("Theme editor")).expect("the title");
+                        let done = bounds(tr("Done")).expect("Done");
+                        let height = f64::from(window.size.y);
+                        assert!(
+                            title.y0 >= 0.0 && done.y1 <= height,
+                            "{screen}, {how}: from {title:?} to {done:?}"
+                        );
+                        let ctx = window.ctx.clone();
+                        window
+                            .app
+                            .close_theme_editor(&ctx, super::super::theme_editor::Outcome::Cancel);
+                    } else if screens[4..].contains(&screen) {
+                        let opened = match &window.app.modal {
+                            Modal::Geotag(_) => "Geotag",
+                            Modal::PublishStory(_) => "Publish",
+                            Modal::NewStory(_) => "New story",
+                            _ => "nothing",
+                        };
+                        assert!(screen.contains(opened), "{screen}, {how}: {opened} open");
+                        let wanted = match screen {
+                            "Publish to WordPress" => [
+                                tr("Show places on the post's map"),
+                                tr("About 1 km"),
+                                tr("Link to the trip's Journey"),
+                            ],
+                            "New story" => [
+                                tr("First day"),
+                                tr("Last day"),
+                                tr("Start with their photos"),
+                            ],
+                            _ => [tr("Photos that have GPS"), tr("Add tracks…"), tr("Check")],
+                        };
+                        let geotag = screen.contains("Geotag");
+                        for wanted in wanted
                             .iter()
-                            .any(|(_, node)| name(node).is_some_and(|name| name.contains(wanted)));
-                        assert!(drawn, "{screen}, {how}: {wanted} is not drawn");
+                            .chain([&"camino.gpx"].into_iter().filter(|_| geotag))
+                        {
+                            let drawn = tree.nodes.iter().any(|(_, node)| {
+                                name(node).is_some_and(|name| name.contains(wanted))
+                            });
+                            assert!(drawn, "{screen}, {how}: {wanted} is not drawn");
+                        }
+                        window.app.modal = Modal::None;
                     }
-                    window.app.modal = Modal::None;
+                    if matches!(screen, "a Story" | "Publish to WordPress") {
+                        let _ = window.app.close_story();
+                    }
                 }
-                if matches!(screen, "a Story" | "Publish to WordPress") {
-                    let _ = window.app.close_story();
-                }
-            }
-            found
-        };
+                found
+            };
 
         let mut found = Vec::new();
         // The size Picasso opens at and the smallest it lets the window be.

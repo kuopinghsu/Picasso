@@ -128,6 +128,21 @@ impl Config {
         self.set("recent_searches", Value::Array(Vec::new()));
     }
 
+    /// The setting of `key` as it is stored, for settings that are objects.
+    pub fn value(&self, key: &str) -> Option<&Value> {
+        self.values.get(key)
+    }
+
+    /// Forgets the setting of `key`, which then takes its default again.
+    pub fn remove(&mut self, key: &str) {
+        if let Some(stored) = read(&self.path) {
+            self.values = stored;
+        }
+        if self.values.remove(key).is_some() {
+            self.save();
+        }
+    }
+
     /// Stores `value` and writes the file. Other settings are taken from the
     /// file first, so another Picasso window's changes since this one loaded
     /// are kept.
@@ -166,6 +181,12 @@ pub fn stored_text(dir: &Path, key: &str) -> Option<String> {
         .get(key)?
         .as_str()
         .map(str::to_string)
+}
+
+/// A setting from `settings.json` in `dir` as it is stored, read without
+/// the library.
+pub fn stored_value(dir: &Path, key: &str) -> Option<Value> {
+    read(&dir.join("settings.json"))?.remove(key)
 }
 
 fn read(path: &Path) -> Option<Map<String, Value>> {

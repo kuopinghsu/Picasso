@@ -81,6 +81,10 @@ impl Recovery {
         let stored = |key| crate::config::stored_text(&config, key);
         let mode = ThemeMode::from_code(&stored("theme").unwrap_or_default());
         theme::apply(ctx, mode.is_dark(super::system_dark(ctx)));
+        let (light, dark) = super::theme_file::from_setting(
+            crate::config::stored_value(&config, "theme_colors").as_ref(),
+        );
+        theme::set_custom(ctx, &light, &dark);
         i18n::set(
             stored("language")
                 .as_deref()
@@ -164,7 +168,7 @@ impl Recovery {
             RichText::new(&self.error)
                 .monospace()
                 .size(12.0)
-                .color(theme::DANGER),
+                .color(theme::danger()),
         );
         let unreadable = self.findings().and_then(|found| found.unreadable);
         let findings = self.findings().map(|found| {
@@ -231,7 +235,7 @@ impl Recovery {
         });
         if !self.note.is_empty() {
             ui.add_space(8.0);
-            ui.label(RichText::new(&self.note).color(theme::DANGER));
+            ui.label(RichText::new(&self.note).color(theme::danger()));
         }
     }
 }

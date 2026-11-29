@@ -283,6 +283,8 @@ ifeq ($(PLATFORM),linux)
 	install -Dm 755 target/release/picasso '$(DEST)/bin/picasso'
 	install -Dm 644 build/picasso.desktop '$(DEST)/share/applications/picasso.desktop'
 	install -Dm 644 build/picasso.png '$(DEST)/share/icons/hicolor/256x256/apps/picasso.png'
+	install -d '$(DEST)/share/picasso/themes'
+	install -m 644 themes/* '$(DEST)/share/picasso/themes/'
 	@$(UPDATE_DESKTOP)
 	@echo "Installed in $(DEST); make uninstall removes it and leaves your library and settings."
 else
@@ -295,6 +297,8 @@ ifeq ($(PLATFORM),linux)
 	@$(ROOT_PREFIX)
 	rm -f '$(DEST)/bin/picasso' '$(DEST)/share/applications/picasso.desktop' \
 		'$(DEST)/share/icons/hicolor/256x256/apps/picasso.png'
+	rm -rf '$(DEST)/share/picasso/themes'
+	rmdir '$(DEST)/share/picasso' 2>/dev/null || true
 	@$(UPDATE_DESKTOP)
 else
 	@echo "make uninstall is for Linux" >&2

@@ -59,6 +59,13 @@ def select(paths, full=False):
             # Rust inline-formatting tests consume this stylesheet directly.
             if path == "wordpress/voyagelight/assets/css/theme.css":
                 plan["rust"] = True
+        elif path.startswith("themes/") and path.endswith(".json"):
+            # Built into the app, and copied into every package.
+            plan["rust"] = True
+            for job in ("windows", "linux", "appimage", "macos"):
+                plan[job] = True
+        elif path == "docs/theme.schema.json":
+            plan["rust"] = True  # The theme tests check the schema's colors.
         elif path.startswith("build/licenses/") or path in NOTICE_INPUTS:
             for job in ("windows", "linux", "appimage", "macos"):
                 plan[job] = True

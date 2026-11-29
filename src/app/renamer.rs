@@ -224,13 +224,13 @@ impl PicassoApp {
                     }
                     Some(Ok(outcomes)) => preview(ui, &dialog.files, outcomes),
                     Some(Err(message)) => {
-                        ui.label(RichText::new(message).color(theme::DANGER));
+                        ui.label(RichText::new(message).color(theme::danger()));
                         0
                     }
                     None => 0,
                 };
                 if let Some((message, failed)) = &dialog.message {
-                    ui.label(RichText::new(message).color(if *failed { theme::DANGER } else { theme::text() }));
+                    ui.label(RichText::new(message).color(if *failed { theme::danger() } else { theme::text() }));
                 }
                 let note = trf("Picasso renames the files themselves and lists the old names in {}, so Undo can put them back.", &[&rename::LOG]);
                 ui.label(RichText::new(note).small().color(theme::muted()));
@@ -509,7 +509,7 @@ fn preview(ui: &mut egui::Ui, files: &[rename::File], outcomes: &[Outcome]) -> u
                     let (mut text, color) = match outcome {
                         Outcome::Rename(name) => (format!("→  {name}"), theme::text()),
                         Outcome::Same => (tr("unchanged").to_string(), theme::muted()),
-                        Outcome::Fails(reason) => (reason.clone(), theme::DANGER),
+                        Outcome::Fails(reason) => (reason.clone(), theme::danger()),
                     };
                     if !file.companions.is_empty() && matches!(outcome, Outcome::Rename(_)) {
                         let extensions: Vec<String> = file

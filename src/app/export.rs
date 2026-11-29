@@ -204,7 +204,7 @@ impl PicassoApp {
                             });
                         if !dialog.error.is_empty() {
                             ui.add_space(6.0);
-                            ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                            ui.label(RichText::new(&dialog.error).color(theme::danger()));
                         }
                         ui.add_space(12.0);
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -397,8 +397,9 @@ impl PicassoApp {
             );
         }
         if run.failed > 0 {
-            let note = ui
-                .label(small(trf("{} couldn't be exported", &[&run.failed])).color(theme::DANGER));
+            let note = ui.label(
+                small(trf("{} couldn't be exported", &[&run.failed])).color(theme::danger()),
+            );
             if let Some(error) = &run.error {
                 note.on_hover_text(error);
             }

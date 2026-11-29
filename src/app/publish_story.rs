@@ -639,7 +639,7 @@ impl PicassoApp {
                             ui.end_row();
                             if dialog.at_time && schedule_of(&dialog.date, &dialog.time).is_none() {
                                 ui.label("");
-                                ui.label(RichText::new(tr("Type the date as 2026-11-01 and the time as 09:00.")).color(theme::DANGER).size(12.0));
+                                ui.label(RichText::new(tr("Type the date as 2026-11-01 and the time as 09:00.")).color(theme::danger()).size(12.0));
                                 ui.end_row();
                             }
                         }
@@ -756,22 +756,22 @@ impl PicassoApp {
                 let check = &dialog.check;
                 let mut blocked = check.empty;
                 if check.empty {
-                    ui.label(RichText::new(tr("There is nothing in this story to publish yet.")).color(theme::DANGER));
+                    ui.label(RichText::new(tr("There is nothing in this story to publish yet.")).color(theme::danger()));
                 }
                 if check.missing + check.unreadable > 0 {
                     blocked = true;
                     ui.label(
                         RichText::new(trf("{} photos are unavailable or can't be read. Remove them from the story or bring their files back; nothing is left out of a post.", &[&(check.missing + check.unreadable)]))
-                            .color(theme::DANGER),
+                            .color(theme::danger()),
                     );
                 }
                 if check.unknown > 0 {
                     blocked = true;
-                    ui.label(RichText::new(trf("{} blocks from a newer Picasso can't be published.", &[&check.unknown])).color(theme::DANGER));
+                    ui.label(RichText::new(trf("{} blocks from a newer Picasso can't be published.", &[&check.unknown])).color(theme::danger()));
                 }
                 if check.no_ffmpeg > 0 {
                     blocked = true;
-                    ui.label(RichText::new(trf("Install FFmpeg to publish the story's {} videos; Picasso makes them play in any browser with it.", &[&check.no_ffmpeg])).color(theme::DANGER));
+                    ui.label(RichText::new(trf("Install FFmpeg to publish the story's {} videos; Picasso makes them play in any browser with it.", &[&check.no_ffmpeg])).color(theme::danger()));
                 }
                 if check.low_res > 0 {
                     ui.label(RichText::new(trf("{} photos are small and may look soft across the page.", &[&check.low_res])).color(theme::muted()));
@@ -860,7 +860,7 @@ impl PicassoApp {
                     note(ui, &trf("Photos are uploaded to {} first; they can be opened by their address even while the post is a draft.", &[&site.label]));
                 }
                 if !dialog.error.is_empty() {
-                    ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                    ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
                 ui.horizontal(|ui| {
                     let ready = site.as_ref().is_some_and(usable) && !blocked && (dialog.by_day || ((!(published || changed) || dialog.update.is_some()) && (found.is_none() || dialog.adopt.is_some()))) && !(dialog.publish && dialog.at_time && schedule_of(&dialog.date, &dialog.time).is_none());
@@ -1658,7 +1658,7 @@ impl PicassoApp {
                 note(ui, tr("Deleting uploads requires permission to edit all posts and pages, including drafts and private content."));
                 if let Some(error) = &leftovers.error {
                     ui.add_space(6.0);
-                    ui.add(egui::Label::new(RichText::new(error).color(theme::DANGER)).wrap());
+                    ui.add(egui::Label::new(RichText::new(error).color(theme::danger())).wrap());
                 }
                 ui.add_space(6.0);
                 let any = leftovers.uploads.iter().any(|(_, ticked)| *ticked);
@@ -2092,7 +2092,7 @@ fn terms_picker(
         );
     }
     if !site.error.is_empty() {
-        ui.label(RichText::new(&site.error).color(theme::DANGER));
+        ui.label(RichText::new(&site.error).color(theme::danger()));
     }
     if site.reading.is_some() || site.making.is_some() {
         theme::spinner(ui, 14.0);

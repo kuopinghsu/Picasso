@@ -23,7 +23,7 @@ use super::places::{
     grouped, map_backdrop, pinch_steps, truncated, wheel_steps, zoom_control, zoom_step, MapView,
     MAX_ZOOM, MIN_ZOOM, ZOOM_BUTTON,
 };
-use super::theme::{self, ACCENT, DANGER, WHITE};
+use super::theme::{self, WHITE};
 use super::PicassoApp;
 
 const PANEL_W: f32 = 320.0;
@@ -1388,7 +1388,7 @@ impl PicassoApp {
                 painter.circle(
                     pos,
                     if lit { 6.5 } else { 5.5 },
-                    ACCENT,
+                    theme::button(),
                     Stroke::new(2.0, WHITE),
                 );
             } else if lit || (every && spaced) {
@@ -1406,18 +1406,26 @@ impl PicassoApp {
             .and_then(|index| screen.get(index))
             .filter(|pos| rect.contains(**pos))
         {
-            painter.circle_filled(*pos, 13.0, ACCENT.gamma_multiply(0.25));
-            painter.circle(*pos, 6.5, WHITE, Stroke::new(3.0, ACCENT));
+            painter.circle_filled(*pos, 13.0, theme::button().gamma_multiply(0.25));
+            painter.circle(*pos, 6.5, WHITE, Stroke::new(3.0, theme::button()));
         }
-        for (index, color) in [(screen.len().saturating_sub(1), DANGER), (0, START)] {
+        for (index, color) in [
+            (screen.len().saturating_sub(1), theme::danger()),
+            (0, START),
+        ] {
             if let Some(pos) = screen.get(index).filter(|pos| rect.contains(**pos)) {
                 paint_marker(&painter, *pos, color);
             }
         }
         if let (Some(from), Some(to)) = (editor.box_from, response.interact_pointer_pos()) {
             let area = Rect::from_two_pos(from, to);
-            painter.rect_filled(area, 4, ACCENT.gamma_multiply(0.12));
-            painter.rect_stroke(area, 4, Stroke::new(1.5, ACCENT), egui::StrokeKind::Inside);
+            painter.rect_filled(area, 4, theme::button().gamma_multiply(0.12));
+            painter.rect_stroke(
+                area,
+                4,
+                Stroke::new(1.5, theme::button()),
+                egui::StrokeKind::Inside,
+            );
         }
         if let (Some(index), Some(pos)) = (hovered_point, pointer) {
             paint_point_card(
@@ -2700,7 +2708,7 @@ pub(super) fn paint_track_shape(
     }
     let first = segments.first().and_then(|segment| segment.points.first());
     let last = segments.last().and_then(|segment| segment.points.last());
-    for (point, color) in [(first, START), (last, DANGER)] {
+    for (point, color) in [(first, START), (last, theme::danger())] {
         if let Some(point) = point {
             painter.circle(at(*point), 4.0, color, Stroke::new(1.5, WHITE));
         }

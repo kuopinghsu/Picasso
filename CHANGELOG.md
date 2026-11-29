@@ -12,6 +12,24 @@ section of this file as the release notes.
   latest GitHub release, where each AppImage now has a `.zsync` file beside it; pre-releases are
   never offered as updates, and pre-release AppImages do not update themselves. AppImages of
   0.9.6 and earlier cannot update this way, so download this version once by hand.
+- Theme editor, from *Edit theme colors…* in Settings → General: change any of the 33 colors
+  of the light and dark themes, from the page and its controls to map pins, stars and the
+  green of Statistics, with a picker or a hex code and see them at once on every page
+  and in a small sample of the library; filter the colors by name, put back one built-in color
+  or all of them, and Cancel to undo the session. Eight ready-made themes, each with a light and a
+  dark theme, load with a click: Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Solarized
+  and Tokyo Night, the same as OxideMerge's. Twenty-one more theme files come with the source to
+  import: Darkroom (neutral greys for judging color), Paper, High Contrast, two color-blind
+  friendly themes (Blue & Orange for red-green color blindness, Teal & Rose for blue-yellow),
+  the KDE Plasma schemes Breeze, Breeze Classic, Oxygen, Oxygen Cold and Zion, Rosé Pine, and
+  the rest of OxideMerge's themes: Catppuccin Frappé and Macchiato, Eldritch Abyss and Cthulhu,
+  Lavender, Ocean, Slate, Solarized Bordered, Tokyo Night Storm and YInkie. Themes
+  export to and import from JSON theme files, OxideMerge theme files included; theme files put
+  in the `themes` folder of the settings folder are listed with the ready-made ones. The source
+  has all the theme files in its `themes` folder, and so does every download (in
+  `/usr/share/picasso/themes` for the `.deb` and the AppImage, and in
+  `Picasso.app/Contents/Resources/themes` on macOS), and `docs/theme.schema.json` describes the
+  format for editors that complete and check JSON.
 
 ## [0.9.6] - 2026-11-28
 

@@ -147,6 +147,34 @@
         "control_active_line": {
           "$ref": "#/$defs/color",
           "description": "Its outline when pressed."
+        },
+        "danger": {
+          "$ref": "#/$defs/color",
+          "description": "Warnings and delete buttons."
+        },
+        "pin": {
+          "$ref": "#/$defs/color",
+          "description": "Map pins."
+        },
+        "gold": {
+          "$ref": "#/$defs/color",
+          "description": "Places with photos."
+        },
+        "green": {
+          "$ref": "#/$defs/color",
+          "description": "Statistics."
+        },
+        "star": {
+          "$ref": "#/$defs/color",
+          "description": "Stars."
+        },
+        "folder": {
+          "$ref": "#/$defs/color",
+          "description": "Folders."
+        },
+        "album": {
+          "$ref": "#/$defs/color",
+          "description": "Albums."
         }
       }
     }

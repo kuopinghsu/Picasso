@@ -9,7 +9,7 @@ use crate::i18n::{tr, trf};
 use crate::types::{displayed_size, folder_label, format_bytes, format_timestamp, Nav, Photo};
 
 use super::places::{MapView, MAX_ZOOM, MIN_ZOOM};
-use super::theme::{self, ACCENT, WHITE};
+use super::theme::{self, WHITE};
 use super::PicassoApp;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -306,7 +306,7 @@ impl PicassoApp {
             if let Some((other_lat, other_lon)) = other.place() {
                 let pos = to_screen(other_lat, other_lon);
                 if rect.contains(pos) && covered.first(pos) {
-                    painter.circle_filled(pos, 4.0, ACCENT);
+                    painter.circle_filled(pos, 4.0, theme::button());
                     painter.circle_stroke(pos, 5.0, Stroke::new(1.5, WHITE));
                 }
             }
@@ -459,7 +459,7 @@ impl PicassoApp {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let trash = egui::Button::new(
-                    egui::RichText::new(tr("Move to trash")).color(theme::DANGER),
+                    egui::RichText::new(tr("Move to trash")).color(theme::danger()),
                 );
                 if ui.add(trash).clicked() {
                     self.modal = super::Modal::trash(vec![photo.id]);
@@ -532,10 +532,10 @@ fn paint_pin(painter: &egui::Painter, tip: Pos2) {
     let head = tip + Vec2::new(0.0, -18.0);
     painter.add(egui::Shape::convex_polygon(
         vec![head + Vec2::new(-6.5, 3.0), head + Vec2::new(6.5, 3.0), tip],
-        theme::PIN,
+        theme::pin(),
         Stroke::NONE,
     ));
-    painter.circle_filled(head, 8.0, theme::PIN);
+    painter.circle_filled(head, 8.0, theme::pin());
     painter.circle_stroke(head, 8.0, Stroke::new(1.5, WHITE));
     painter.circle_filled(head, 3.0, WHITE);
 }

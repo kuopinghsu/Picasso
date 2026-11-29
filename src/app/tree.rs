@@ -313,7 +313,7 @@ fn tree_line(ui: &mut egui::Ui, row: &Row, selected: bool) -> (egui::Response, b
     painter.rect_filled(
         Rect::from_min_size(icon + Vec2::new(0.0, 3.0), Vec2::new(14.0, 10.0)),
         2,
-        theme::FOLDER,
+        theme::folder(),
     );
 
     let count_rect = painter.text(

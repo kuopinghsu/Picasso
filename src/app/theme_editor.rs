@@ -38,6 +38,14 @@ pub(super) struct ThemeEditor {
     /// The theme files of the themes folder, listed when the editor opens,
     /// when the list of themes is opened, and after an export.
     folder: Vec<Entry>,
+    /// The theme files that come with Picasso and aren't ready-made, read
+    /// once.
+    bundled: Vec<Entry>,
+    /// The ready-made themes of [`PRESETS`], read once.
+    presets: Vec<Imported>,
+    /// Whether one of the editor's widgets had the keyboard focus when it
+    /// was last shown.
+    focused: bool,
 }
 
 impl ThemeEditor {
@@ -53,7 +61,28 @@ impl ThemeEditor {
             typing: HashMap::new(),
             message: None,
             folder: folder_themes(),
+            bundled: bundled_themes(),
+            presets: PRESETS
+                .iter()
+                .filter_map(|text| theme_file::import(text).ok())
+                .collect(),
+            focused: false,
         }
+    }
+
+    /// Edits and shows the dark or light theme.
+    pub(super) fn show_theme(&mut self, dark: bool) {
+        if self.dark != dark {
+            self.dark = dark;
+            self.typing.clear();
+        }
+    }
+
+    /// Whether keys are the editor's: one of its widgets has the focus, or a
+    /// list or picker of it is open. Otherwise the pages behind it, where its
+    /// colors are seen, take their keys as usual.
+    pub(super) fn wants_keyboard(&self, ctx: &egui::Context) -> bool {
+        self.focused || egui::Popup::is_any_open(ctx)
     }
 
     /// The colors it opened with, which Cancel puts back.
@@ -73,17 +102,28 @@ impl ThemeEditor {
     pub(super) fn show(&mut self, ctx: &egui::Context) -> Outcome {
         let mut open = true;
         let mut outcome = Outcome::Open;
-        egui::Window::new(tr("Theme editor"))
-            .id(egui::Id::unique("theme-editor"))
+        let id = egui::Id::unique("theme-editor");
+        let shown = egui::Window::new(tr("Theme editor"))
+            .id(id)
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
             .default_width(540.0)
-            .default_height(640.0)
+            .default_height(640.0f32.min(ctx.content_rect().height() - 40.0))
+            .max_height(ctx.content_rect().height() - 40.0)
             .min_width(460.0)
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| outcome = self.contents(ui));
+        let layer = shown.map(|shown| shown.response.layer_id);
+        self.focused = ctx
+            .memory(|memory| memory.focused())
+            .and_then(|focused| ctx.read_response(focused))
+            .is_some_and(|response| Some(response.layer_id) == layer);
+        // The title bar moves the window; it says so for screen readers.
+        ctx.accesskit_node_builder(id.with("__title_click"), |node| {
+            node.set_label(tr("Theme editor"));
+        });
         theme::set_custom(ctx, &self.light_theme, &self.dark_theme);
         if !open {
             // Closing the window keeps the colors, as Done does.
@@ -112,14 +152,19 @@ impl ThemeEditor {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 for (dark, label) in [(true, "Dark theme"), (false, "Light theme")] {
                     if ui.selectable_label(self.dark == dark, tr(label)).clicked() {
-                        self.dark = dark;
-                        self.typing.clear();
+                        self.show_theme(dark);
                     }
                 }
             });
         });
         ui.add_space(4.0);
-        preview(ui, &theme::palette_of(self.dark));
+        // Lower in a short window, so the colors still have room.
+        let tall = ui.ctx().content_rect().height() >= 700.0;
+        preview(
+            ui,
+            &theme::palette_of(self.dark),
+            if tall { 150.0 } else { 104.0 },
+        );
         ui.add_space(6.0);
         ui.add(
             egui::TextEdit::singleline(&mut self.search)
@@ -129,7 +174,7 @@ impl ThemeEditor {
         self.color_list(ui);
         if let Some((error, text)) = &self.message {
             let color = if *error {
-                theme::DANGER
+                theme::danger()
             } else {
                 theme::accent()
             };
@@ -288,7 +333,7 @@ impl ThemeEditor {
             .font(mono.clone())
             .char_limit(7);
         if parsed.is_none() {
-            edit = edit.text_color(theme::DANGER);
+            edit = edit.text_color(theme::danger());
         }
         let response = ui.add_sized([84.0, 24.0], edit);
         theme::named(response.clone(), theme_file::label(key));
@@ -317,12 +362,20 @@ impl ThemeEditor {
             .width(120.0)
             .show_ui(ui, |ui| {
                 ui.label(RichText::new(tr("Ready-made themes")).color(theme::muted()));
-                for (i, text) in PRESETS.iter().enumerate() {
-                    if let Ok(preset) = theme_file::import(text) {
-                        let name = preset.name().to_string();
-                        if theme_entry(ui, &name, &preset, dark, loaded == name).clicked() {
-                            chosen = Some(Choice::Preset(i));
-                        }
+                for (i, preset) in self.presets.iter().enumerate() {
+                    let name = preset.name();
+                    if theme_entry(ui, name, preset, dark, loaded == name).clicked() {
+                        chosen = Some(Choice::Preset(i));
+                    }
+                }
+                if !self.bundled.is_empty() {
+                    ui.separator();
+                    ui.label(RichText::new(tr("More themes")).color(theme::muted()));
+                }
+                for (i, entry) in self.bundled.iter().enumerate() {
+                    let name = shown_name(entry);
+                    if theme_entry(ui, name, &entry.theme, dark, loaded == name).clicked() {
+                        chosen = Some(Choice::Bundled(i));
                     }
                 }
                 ui.separator();
@@ -352,6 +405,7 @@ impl ThemeEditor {
             .on_hover_text(tr(
                 "Load a ready-made theme or a theme file of the themes folder, to use as it is or to edit",
             ));
+        theme::name_picker(&response, tr("Themes"), loaded.clone());
         if response.clicked() {
             // Opened: files put in the folder since the editor opened.
             self.folder = folder_themes();
@@ -359,6 +413,7 @@ impl ThemeEditor {
         match chosen {
             Some(Choice::Preset(i)) => self.load_preset(i),
             Some(Choice::File(i)) => self.load_file(i),
+            Some(Choice::Bundled(i)) => self.load_bundled(i),
             None => {}
         }
     }
@@ -366,14 +421,12 @@ impl ThemeEditor {
     /// Loads the light and dark colors of the ready-made theme `i` of
     /// [`PRESETS`], to use or edit.
     pub(super) fn load_preset(&mut self, i: usize) {
-        self.message = Some(match theme_file::import(PRESETS[i]) {
-            Ok(imported) => {
-                let name = imported.name().to_string();
-                self.take(imported);
-                (false, trf("Loaded the theme {}", &[&name]))
-            }
-            Err(error) => (true, error.to_string()),
-        });
+        let Some(preset) = self.presets.get(i).cloned() else {
+            return;
+        };
+        let name = preset.name().to_string();
+        self.take(preset);
+        self.message = Some((false, trf("Loaded the theme {}", &[&name])));
     }
 
     /// Loads the colors of the theme file `i` of the themes folder.
@@ -383,6 +436,16 @@ impl ThemeEditor {
         };
         self.take(entry.theme);
         self.message = Some((false, trf("Loaded {}", &[&entry.file])));
+    }
+
+    /// Loads the colors of the theme file `i` that comes with Picasso.
+    fn load_bundled(&mut self, i: usize) {
+        let Some(entry) = self.bundled.get(i).cloned() else {
+            return;
+        };
+        let name = shown_name(&entry).to_string();
+        self.take(entry.theme);
+        self.message = Some((false, trf("Loaded the theme {}", &[&name])));
     }
 
     fn import(&mut self) {
@@ -408,11 +471,17 @@ impl ThemeEditor {
         if imported.light.is_none() || imported.dark.is_none() {
             self.dark = imported.dark.is_some();
         }
+        let name = imported.name().to_string();
         if let Some(light) = imported.light {
             self.light_theme = light;
         }
         if let Some(dark) = imported.dark {
             self.dark_theme = dark;
+        }
+        // A theme is both its light and dark colors under one name.
+        if !name.is_empty() {
+            self.light_theme.name.clone_from(&name);
+            self.dark_theme.name = name;
         }
         self.typing.clear();
     }
@@ -441,7 +510,7 @@ impl ThemeEditor {
         // Saved in the themes folder, it is listed at once.
         self.folder = folder_themes();
         self.message = Some(match written {
-            Ok(()) => (false, trf("Saved {}", &[&path.display()])),
+            Ok(path) => (false, trf("Saved {}", &[&path.display()])),
             Err(error) => (true, format!("{}: {error}", path.display())),
         });
     }
@@ -459,20 +528,38 @@ impl ThemeEditor {
 
 /// The height the editor keeps below the color list, for the message, the
 /// file buttons and Done and Cancel.
-const LIST_RESERVE: f32 = 110.0;
+const LIST_RESERVE: f32 = 150.0;
 /// The color list is never shorter than this, so a few colors show in a
 /// small window.
-const LIST_MIN: f32 = 160.0;
+const LIST_MIN: f32 = 96.0;
 
 /// A theme chosen in the list of themes.
 enum Choice {
     Preset(usize),
     File(usize),
+    Bundled(usize),
 }
 
 /// The theme files of the themes folder.
 fn folder_themes() -> Vec<Entry> {
     theme_file::list(&theme_file::folder())
+}
+
+/// The theme files that come with Picasso, without the ready-made ones,
+/// which are listed first.
+fn bundled_themes() -> Vec<Entry> {
+    let Some(dir) = theme_file::bundled_folder() else {
+        return Vec::new();
+    };
+    let ready: Vec<String> = PRESETS
+        .iter()
+        .filter_map(|text| theme_file::import(text).ok())
+        .map(|preset| preset.name().to_string())
+        .collect();
+    theme_file::list(&dir)
+        .into_iter()
+        .filter(|entry| !ready.iter().any(|name| name == entry.theme.name()))
+        .collect()
 }
 
 /// The name a theme file is listed by: its theme's, or its file name when
@@ -560,12 +647,13 @@ fn theme_entry(
 }
 
 /// A small sample of the library in the colors of `p`: the header with a
-/// primary button, the side panel with a selected and a hovered folder,
-/// photos on the page, one of them selected, a chart in its well, the photo
-/// stage of the viewer, and the status bar.
-fn preview(ui: &mut egui::Ui, p: &Palette) {
+/// primary button, the side panel with a selected folder and a hovered
+/// album, photos on the page, one of them selected, a Statistics chart in
+/// its well, the viewer's stage with a photo under a map pin and a star, and
+/// the status bar.
+fn preview(ui: &mut egui::Ui, p: &Palette, height: f32) {
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 150.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
     let painter = ui.painter_at(rect);
     let small = FontId::proportional(11.0);
     let body = FontId::proportional(12.0);
@@ -665,7 +753,11 @@ fn preview(ui: &mut egui::Ui, p: &Palette) {
         if let Some(fill) = fill {
             painter.rect_filled(item, 4, fill);
         }
-        painter.circle_filled(item.left_center() + Vec2::new(9.0, 0.0), 3.5, theme::FOLDER);
+        painter.circle_filled(
+            item.left_center() + Vec2::new(9.0, 0.0),
+            3.5,
+            if row == 1 { p.album } else { p.folder },
+        );
         painter.text(
             item.left_center() + Vec2::new(18.0, 0.0),
             egui::Align2::LEFT_CENTER,
@@ -687,11 +779,27 @@ fn preview(ui: &mut egui::Ui, p: &Palette) {
         stage.center(),
         Vec2::new(stage.width() * 0.7, stage.height() * 0.55),
     );
-    painter.rect_filled(photo, 2, theme::GOLD.gamma_multiply(0.85));
+    // A photo of sky and sea, the same in every theme, with a map pin and
+    // a star over it.
+    painter.rect_filled(photo, 2, Color32::from_rgb(0x9C, 0xC4, 0xE0));
     painter.rect_filled(
         Rect::from_min_max(Pos2::new(photo.left(), photo.center().y + 4.0), photo.max),
         2,
-        theme::ACCENT,
+        Color32::from_rgb(0x2F, 0x6F, 0x8F),
+    );
+    theme::paint_pin(
+        &painter,
+        photo.center() + Vec2::new(0.0, -2.0),
+        5.0,
+        p.pin,
+        theme::WHITE,
+    );
+    painter.text(
+        photo.left_top() + Vec2::new(3.0, 2.0),
+        egui::Align2::LEFT_TOP,
+        "★",
+        FontId::proportional(11.0),
+        p.star,
     );
 
     let page = Rect::from_min_max(
@@ -724,7 +832,7 @@ fn preview(ui: &mut egui::Ui, p: &Palette) {
             painter.rect_stroke(
                 square.expand(2.0),
                 5,
-                Stroke::new(2.0, p.accent),
+                Stroke::new(2.0, p.button),
                 egui::StrokeKind::Middle,
             );
         }
@@ -746,7 +854,7 @@ fn preview(ui: &mut egui::Ui, p: &Palette) {
                     well.bottom() - 3.0,
                 ),
             );
-            painter.rect_filled(bar, 1, p.accent.gamma_multiply(0.75));
+            painter.rect_filled(bar, 1, p.green);
         }
     }
     painter.rect_stroke(
@@ -763,6 +871,8 @@ mod tests {
 
     #[test]
     fn every_ready_made_theme_loads_both_themes() {
+        let all = ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);
+        assert_eq!(all.presets.len(), PRESETS.len());
         for i in 0..PRESETS.len() {
             let mut editor =
                 ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);
@@ -784,7 +894,8 @@ mod tests {
         editor.take(dusk);
         assert!(editor.dark);
         assert_eq!(editor.dark_theme.name, "Dusk");
-        assert_eq!(editor.light_theme, light);
+        assert_eq!(editor.light_theme.colors, light.colors);
+        assert_eq!(editor.light_theme.name, "Dusk");
         assert_eq!(editor.original(), &(light, CustomTheme::default()));
     }
 

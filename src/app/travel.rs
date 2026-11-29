@@ -25,7 +25,7 @@ use crate::world::{self, world, Globe, CONTINENTS, FLAT_EXTENT};
 
 use super::places::{date_span, grouped, truncated};
 use super::stats::{meter, percent};
-use super::theme::{self, ACCENT, WHITE};
+use super::theme::{self, WHITE};
 use super::PicassoApp;
 
 const MIN_ZOOM: f32 = 0.7;
@@ -40,7 +40,7 @@ const INSET: f32 = 12.0;
 /// skipped; a world view would otherwise draw a hundred thousand.
 const MIN_STEP: f32 = 0.8;
 /// Fill of a place with a single photo, and of the place with the most:
-/// pale gold through [`theme::GOLD`] to burnt amber, warm against the sea
+/// pale gold through [`theme::gold()`] to burnt amber, warm against the sea
 /// and the stone of places without photos.
 const FEW: Color32 = Color32::from_rgb(0xFB, 0xDD, 0x8A);
 const MANY: Color32 = Color32::from_rgb(0xC2, 0x65, 0x0A);
@@ -411,9 +411,9 @@ fn shade(photos: usize, most: usize) -> Color32 {
 /// The shade `t` of the way from [`FEW`] to [`MANY`].
 fn ramp(t: f32) -> Color32 {
     if t < 0.5 {
-        FEW.lerp_to_gamma(theme::GOLD, t * 2.0)
+        FEW.lerp_to_gamma(theme::gold(), t * 2.0)
     } else {
-        theme::GOLD.lerp_to_gamma(MANY, t * 2.0 - 1.0)
+        theme::gold().lerp_to_gamma(MANY, t * 2.0 - 1.0)
     }
 }
 
@@ -1426,7 +1426,7 @@ fn chip(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> Response {
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     let color = if active {
-        painter.rect_filled(rect, 12, ACCENT);
+        painter.rect_filled(rect, 12, theme::button());
         WHITE
     } else {
         if response.hovered() {
@@ -2394,7 +2394,7 @@ mod tests {
         assert_eq!(shade(1, 1), MANY);
         assert_eq!(shade(1, 100), FEW);
         assert_eq!(shade(100, 100), MANY);
-        assert_eq!(shade(10, 100), theme::GOLD);
+        assert_eq!(shade(10, 100), theme::gold());
         let brightness =
             |color: Color32| u32::from(color.r()) + u32::from(color.g()) + u32::from(color.b());
         let steps: Vec<u32> = [1, 3, 10, 30, 100]

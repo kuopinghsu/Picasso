@@ -11,7 +11,7 @@ use crate::types::{
     day_key, file_extension, folder_label, format_bytes, format_day, format_month, Nav, Photo, Sort,
 };
 
-use super::theme::{self, ACCENT, STAR, THUMB_RADIUS, WHITE};
+use super::theme::{self, THUMB_RADIUS, WHITE};
 use super::PicassoApp;
 
 /// Space between tiles when file names are written under them, sorted by
@@ -951,13 +951,13 @@ impl PicassoApp {
                         self.rotate_current(90);
                     }
                     let starred = self.primary_starred();
-                    let star = egui::RichText::new(if starred { "★" } else { "☆" }).color(if starred { STAR } else { theme::text() });
+                    let star = egui::RichText::new(if starred { "★" } else { "☆" }).color(if starred { theme::star() } else { theme::text() });
                     if theme::named(ui.button(star), tr(if starred { "Unstar" } else { "Star" })).clicked() {
                         self.toggle_star_selection();
                     }
                     ui.add(egui::Separator::default().vertical().spacing(10.0));
                 }
-                if theme::named(ui.button(egui::RichText::new("★").color(STAR)), tr("Select starred photos")).clicked() {
+                if theme::named(ui.button(egui::RichText::new("★").color(theme::star())), tr("Select starred photos")).clicked() {
                     self.select_starred();
                 }
                 let mut sort = self.sort;
@@ -1096,7 +1096,7 @@ impl PicassoApp {
             theme::paint_bottom_fade(painter, image_rect, THUMB_RADIUS as f32, 44.0, 150);
         }
         let stroke = if selected {
-            egui::Stroke::new(3.0, ACCENT)
+            egui::Stroke::new(3.0, theme::button())
         } else {
             egui::Stroke::new(1.0, Color32::from_black_alpha(18))
         };
@@ -1124,7 +1124,7 @@ impl PicassoApp {
         }
         if selected {
             let center = check_rect.center();
-            painter.circle_filled(center, 9.0, ACCENT);
+            painter.circle_filled(center, 9.0, theme::button());
             painter.circle_stroke(center, 9.0, egui::Stroke::new(2.0, WHITE));
             painter.add(egui::Shape::line(
                 vec![
@@ -1143,7 +1143,7 @@ impl PicassoApp {
                 Align2::CENTER_CENTER,
                 "★",
                 FontId::proportional(14.0),
-                STAR,
+                theme::star(),
             );
         }
         if photo.is_video() {

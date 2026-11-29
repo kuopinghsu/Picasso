@@ -26,6 +26,10 @@ use crate::i18n::{tr, trf};
 
 use super::theme::{self, Palette};
 
+/// The JSON Schema of theme files, for editors that complete and check them.
+pub const SCHEMA: &str =
+    "https://raw.githubusercontent.com/kuopinghsu/picasso/main/docs/theme.schema.json";
+
 /// Extension of theme files.
 pub const EXT: &str = "json";
 
@@ -34,7 +38,7 @@ pub const EXT: &str = "json";
 const MAX_FILE: u64 = 1 << 20;
 
 /// The colors of a theme by their key, in the order of [`slots`].
-pub const KEYS: [&str; 26] = [
+pub const KEYS: [&str; 33] = [
     "bg",
     "toolbar",
     "tray",
@@ -61,6 +65,13 @@ pub const KEYS: [&str; 26] = [
     "control_hover_line",
     "control_active",
     "control_active_line",
+    "danger",
+    "pin",
+    "gold",
+    "green",
+    "star",
+    "folder",
+    "album",
 ];
 
 /// The colors of `p`, in the order of [`KEYS`].
@@ -92,6 +103,13 @@ pub fn slots(p: &mut Palette) -> [&mut Color32; KEYS.len()] {
         &mut p.control_hover_line,
         &mut p.control_active,
         &mut p.control_active_line,
+        &mut p.danger,
+        &mut p.pin,
+        &mut p.gold,
+        &mut p.green,
+        &mut p.star,
+        &mut p.folder,
+        &mut p.album,
     ]
 }
 
@@ -129,16 +147,24 @@ pub fn label(key: &str) -> &'static str {
         "control_hover_line" => "Its outline",
         "control_active" => "Button being pressed",
         "control_active_line" => "Its outline when pressed",
+        "danger" => "Warnings and delete buttons",
+        "pin" => "Map pins",
+        "gold" => "Places with photos",
+        "green" => "Statistics",
+        "star" => "Stars",
+        "folder" => "Folders",
+        "album" => "Albums",
         _ => "",
     }
 }
 
 /// The groups the editor lists the colors in: an English heading and the
 /// keys under it, in the order of [`KEYS`].
-pub const GROUPS: [(&str, std::ops::Range<usize>); 3] = [
+pub const GROUPS: [(&str, std::ops::Range<usize>); 4] = [
     ("Pages", 0..9),
     ("Text and accents", 9..15),
     ("Controls", 15..26),
+    ("Marks", 26..33),
 ];
 
 /// The colors the user changed for one theme, as `#RRGGBB` by key; the
@@ -401,9 +427,21 @@ fn oxidemerge_group(
     p.hairline = get("border").unwrap_or(built_in.hairline);
     p.button = get("accent").unwrap_or(built_in.button);
     p.on_button = get("on_accent").unwrap_or(built_in.on_button);
-    // OxideMerge's accent is a fill; on the page it would often be too pale
-    // or too dark to read, so the side colors, made for marks, stand in.
-    p.accent = get("side_left").unwrap_or(p.button);
+    // OxideMerge's accent is a fill. Where a dark theme writes on it in its
+    // own color, it can't be read on the page either, so the theme's own
+    // side color, made for marks, stands in; OxideMerge's stock side color
+    // says nothing about the theme, so it never does.
+    let generic = |c: &Color32| {
+        [
+            Color32::from_rgb(0x4E, 0x62, 0xE0),
+            Color32::from_rgb(0x8C, 0x9E, 0xFF),
+        ]
+        .contains(c)
+    };
+    p.accent = match get("side_left") {
+        Some(side) if dark && !generic(&side) && get("on_accent") == Some(p.button) => side,
+        _ => p.button,
+    };
     p.window = if dark {
         sidebar
     } else {
@@ -419,6 +457,13 @@ fn oxidemerge_group(
     p.control_hover_line = mix(p.control_hover, text, 0.2);
     p.control_active = get("control_active").unwrap_or(built_in.control_active);
     p.control_active_line = mix(p.control_active, text, 0.28);
+    p.danger = get("danger").unwrap_or(built_in.danger);
+    p.pin = get("danger").unwrap_or(built_in.pin);
+    p.gold = get("warning").unwrap_or(built_in.gold);
+    p.star = get("warning").unwrap_or(built_in.star);
+    p.green = get("success").unwrap_or(built_in.green);
+    p.folder = get("folder").unwrap_or(built_in.folder);
+    p.album = get("side_middle").unwrap_or(built_in.album);
     let mut theme = CustomTheme::default();
     for (key, color) in KEYS.into_iter().zip(colors(p)) {
         theme.set(key, color);
@@ -444,7 +489,7 @@ fn export_group(theme: &CustomTheme, dark: bool) -> String {
 /// with every color in the order of [`KEYS`].
 pub fn export(name: &str, light: &CustomTheme, dark: &CustomTheme) -> String {
     format!(
-        "{{\n  \"name\": {},\n  \"light\": {},\n  \"dark\": {}\n}}\n",
+        "{{\n  \"$schema\": \"{SCHEMA}\",\n  \"name\": {},\n  \"light\": {},\n  \"dark\": {}\n}}\n",
         Value::from(name.trim()),
         export_group(light, false),
         export_group(dark, true)
@@ -530,16 +575,29 @@ pub fn read_file(path: &Path) -> Result<Imported, ThemeError> {
 }
 
 /// Writes the theme file named `name` with the `light` and `dark` colors
-/// to `path`, through a temporary file so a crash never leaves half a file.
+/// to `path`, with `.json` added when it has another extension or none,
+/// through a temporary file so a crash never leaves half a file. Returns
+/// where it was written.
 pub fn write_file(
     path: &Path,
     name: &str,
     light: &CustomTheme,
     dark: &CustomTheme,
-) -> std::io::Result<()> {
+) -> std::io::Result<PathBuf> {
+    // Not every save dialog adds the extension, and the themes folder lists
+    // only files that have it.
+    let path = if path.extension().is_some_and(|ext| ext == EXT) {
+        path.to_path_buf()
+    } else {
+        let mut name = path.as_os_str().to_owned();
+        name.push(".");
+        name.push(EXT);
+        PathBuf::from(name)
+    };
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, export(name, light, dark))?;
-    std::fs::rename(&temporary, path)
+    std::fs::rename(&temporary, &path)?;
+    Ok(path)
 }
 
 /// A file name for the exported theme: its name, or a general one when it
@@ -568,6 +626,26 @@ pub fn file_name(name: &str) -> String {
 /// are exported first and whose theme files the editor lists.
 pub fn folder() -> PathBuf {
     crate::db::config_dir().join("themes")
+}
+
+/// The `themes` folder that comes with Picasso, found from where it runs:
+/// beside the program (the Windows `.zip` and the Linux `.tar.gz`), in the
+/// app's resources on macOS, or in `share/picasso/themes` beside `bin` (the
+/// `.deb`, the AppImage and `make install`). A build run from the source
+/// uses the source's own.
+pub fn bundled_folder() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let exe = exe.canonicalize().unwrap_or(exe);
+    let dir = exe.parent()?;
+    let mut places = vec![
+        dir.join("themes"),
+        dir.join("../Resources/themes"),
+        dir.join("../share/picasso/themes"),
+    ];
+    if cfg!(debug_assertions) || dir.ends_with("target/release") {
+        places.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("themes"));
+    }
+    places.into_iter().find(|place| place.is_dir())
 }
 
 /// A theme file of the themes folder.
@@ -600,26 +678,53 @@ pub fn list(dir: &Path) -> Vec<Entry> {
     all
 }
 
-/// The ready-made themes, each with a light and a dark theme, from the
-/// `themes` folder of the source (see its README for their sources).
-pub const PRESETS: [&str; 17] = [
-    include_str!("../../themes/darkroom.json"),
-    include_str!("../../themes/paper.json"),
-    include_str!("../../themes/high-contrast.json"),
+/// The ready-made themes of the editor, each with a light and a dark theme:
+/// the best known of the theme files in the `themes` folder of the source
+/// (see its README for their sources). The others there are imported.
+pub const PRESETS: [&str; 8] = [
+    include_str!("../../themes/catppuccin.json"),
+    include_str!("../../themes/dracula.json"),
+    include_str!("../../themes/github.json"),
+    include_str!("../../themes/gruvbox.json"),
+    include_str!("../../themes/nord.json"),
+    include_str!("../../themes/one.json"),
+    include_str!("../../themes/solarized.json"),
+    include_str!("../../themes/tokyo-night.json"),
+];
+
+/// Every theme file of the `themes` folder of the source, ready-made or not,
+/// for the tests that check them all.
+#[cfg(test)]
+const SAMPLES: [&str; 29] = [
+    include_str!("../../themes/breeze-classic.json"),
+    include_str!("../../themes/breeze.json"),
+    include_str!("../../themes/catppuccin-frappe.json"),
+    include_str!("../../themes/catppuccin-macchiato.json"),
+    include_str!("../../themes/catppuccin.json"),
     include_str!("../../themes/colorblind-blue-orange.json"),
     include_str!("../../themes/colorblind-teal-rose.json"),
-    include_str!("../../themes/breeze.json"),
-    include_str!("../../themes/breeze-classic.json"),
-    include_str!("../../themes/oxygen.json"),
-    include_str!("../../themes/oxygen-cold.json"),
-    include_str!("../../themes/zion.json"),
-    include_str!("../../themes/nord.json"),
-    include_str!("../../themes/solarized.json"),
-    include_str!("../../themes/catppuccin.json"),
-    include_str!("../../themes/gruvbox.json"),
-    include_str!("../../themes/tokyo-night.json"),
+    include_str!("../../themes/darkroom.json"),
     include_str!("../../themes/dracula.json"),
+    include_str!("../../themes/eldritch-abyss.json"),
+    include_str!("../../themes/eldritch-cthulhu.json"),
+    include_str!("../../themes/github.json"),
+    include_str!("../../themes/gruvbox.json"),
+    include_str!("../../themes/high-contrast.json"),
+    include_str!("../../themes/lavender.json"),
+    include_str!("../../themes/nord.json"),
+    include_str!("../../themes/ocean.json"),
+    include_str!("../../themes/one.json"),
+    include_str!("../../themes/oxygen-cold.json"),
+    include_str!("../../themes/oxygen.json"),
+    include_str!("../../themes/paper.json"),
     include_str!("../../themes/rose-pine.json"),
+    include_str!("../../themes/slate.json"),
+    include_str!("../../themes/solarized-bordered.json"),
+    include_str!("../../themes/solarized.json"),
+    include_str!("../../themes/tokyo-night-storm.json"),
+    include_str!("../../themes/tokyo-night.json"),
+    include_str!("../../themes/yinkie.json"),
+    include_str!("../../themes/zion.json"),
 ];
 
 #[cfg(test)]
@@ -654,7 +759,10 @@ mod tests {
         }
         let covered: usize = GROUPS.iter().map(|(_, keys)| keys.len()).sum();
         assert_eq!(covered, KEYS.len());
-        assert_eq!(GROUPS[2].1.end, KEYS.len());
+        assert_eq!(GROUPS[3].1.end, KEYS.len());
+        for pair in GROUPS.windows(2) {
+            assert_eq!(pair[0].1.end, pair[1].1.start);
+        }
         // Each color has a slot of its own.
         let mut p = theme::LIGHT;
         for (i, slot) in slots(&mut p).into_iter().enumerate() {
@@ -679,6 +787,7 @@ mod tests {
         for group in ["light", "dark"] {
             assert_eq!(value[group].as_object().unwrap().len(), KEYS.len());
         }
+        assert_eq!(value["$schema"], SCHEMA);
         // The built-in theme exports and imports as no change at all.
         let plain = CustomTheme::default();
         let back = import(&export("", &plain, &plain)).unwrap();
@@ -712,7 +821,13 @@ mod tests {
         let path = dir.join(file_name(&sample().name));
         assert!(path.ends_with("Soft _grey_.json"));
         assert_eq!(file_name("  "), "picasso-theme.json");
-        write_file(&path, &sample().name, &sample(), &dark_sample()).unwrap();
+        assert_eq!(
+            write_file(&path, &sample().name, &sample(), &dark_sample()).unwrap(),
+            path
+        );
+        let bare = write_file(&dir.join("bare"), "", &sample(), &dark_sample()).unwrap();
+        assert_eq!(bare, dir.join("bare.json"));
+        std::fs::remove_file(bare).unwrap();
         let back = read_file(&path).unwrap();
         assert_eq!(back.light, Some(sample()));
         assert_eq!(back.dark, Some(dark_sample()));
@@ -800,9 +915,48 @@ mod tests {
         assert_eq!(p.bg, Color32::from_rgb(0x2E, 0x34, 0x40));
         assert_eq!(p.toolbar, Color32::from_rgb(0x43, 0x4C, 0x5E));
         assert_eq!(p.button, Color32::from_rgb(0x4C, 0x56, 0x6A));
-        assert_eq!(p.accent, Color32::from_rgb(0x8C, 0x9E, 0xFF));
+        // OxideMerge's stock side color isn't the theme's, so the accent
+        // stays.
+        assert_eq!(p.accent, p.button);
+        let own = r##"{"dark": {"ui": {"surface": "#1E1E2E", "text": "#CDD6F4",
+            "accent": "#CBA6F7", "on_accent": "#CBA6F7", "side_left": "#89B4FA",
+            "side_middle": "#F5C2E7", "danger": "#F38BA8", "warning": "#F9E2AF",
+            "success": "#A6E3A1", "folder": "#FAB387"}}}"##;
+        let p = theme::custom_palette(true, &import(own).unwrap().dark.unwrap());
+        assert_eq!(p.accent, Color32::from_rgb(0x89, 0xB4, 0xFA));
+        assert_eq!(p.pin, Color32::from_rgb(0xF3, 0x8B, 0xA8));
+        assert_eq!(p.star, Color32::from_rgb(0xF9, 0xE2, 0xAF));
+        assert_eq!(p.gold, p.star);
+        assert_eq!(p.green, Color32::from_rgb(0xA6, 0xE3, 0xA1));
+        assert_eq!(p.folder, Color32::from_rgb(0xFA, 0xB3, 0x87));
+        assert_eq!(p.album, Color32::from_rgb(0xF5, 0xC2, 0xE7));
         let bad = r##"{"light": {"ui": {"surface": "pink"}}}"##;
         assert!(matches!(import(bad), Err(ThemeError::BadColor { .. })));
+    }
+
+    #[test]
+    fn the_schema_names_every_color_and_the_ready_made_themes_point_to_it() {
+        let schema: Value =
+            serde_json::from_str(include_str!("../../docs/theme.schema.json")).unwrap();
+        assert_eq!(schema["$id"], SCHEMA);
+        let colors = schema["$defs"]["theme"]["properties"].as_object().unwrap();
+        let named: Vec<&str> = colors.keys().map(String::as_str).collect();
+        let mut keys = KEYS.to_vec();
+        keys.sort_unstable();
+        assert_eq!(named, keys);
+        for text in SAMPLES {
+            let file: Value = serde_json::from_str(text).unwrap();
+            assert_eq!(file["$schema"], SCHEMA);
+        }
+    }
+
+    #[test]
+    fn the_tests_check_every_theme_file_and_the_ready_made_ones_are_among_them() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
+        assert_eq!(list(&dir).len(), SAMPLES.len());
+        for text in PRESETS {
+            assert!(SAMPLES.contains(&text));
+        }
     }
 
     #[test]
@@ -810,7 +964,12 @@ mod tests {
         // Without hue to go by, the page, a hovered item and a selected one
         // must still differ in lightness, and selected text from selected
         // items.
-        for text in &PRESETS[3..5] {
+        let color_blind = SAMPLES.iter().filter(|text| {
+            text.contains("\"name\": \"Blue & Orange") || text.contains("\"name\": \"Teal & Rose")
+        });
+        let mut checked = 0;
+        for text in color_blind {
+            checked += 1;
             let imported = import(text).unwrap();
             for (dark, theme) in imported.themes() {
                 let p = theme::custom_palette(dark, theme);
@@ -825,6 +984,7 @@ mod tests {
                 }
             }
         }
+        assert_eq!(checked, 2);
     }
 
     /// WCAG contrast ratio between two opaque colors, from 1 to 21.
@@ -845,9 +1005,9 @@ mod tests {
     }
 
     #[test]
-    fn every_ready_made_theme_has_both_themes_and_readable_text() {
+    fn every_theme_file_has_both_themes_and_readable_text() {
         let mut names = std::collections::HashSet::new();
-        for text in PRESETS {
+        for text in SAMPLES {
             let imported = import(text).unwrap();
             let name = imported.name().to_string();
             assert!(!name.is_empty() && names.insert(name.clone()), "{name}");
@@ -879,6 +1039,10 @@ mod tests {
                 assert!(
                     contrast(p.on_button, p.button) >= 4.5,
                     "{name} {dark} button text"
+                );
+                assert!(
+                    contrast(Color32::WHITE, p.danger) >= 4.0,
+                    "{name} {dark} delete button text"
                 );
             }
         }

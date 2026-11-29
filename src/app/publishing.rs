@@ -96,7 +96,7 @@ impl PicassoApp {
             });
         }
         if !state.error.is_empty() {
-            ui.add(egui::Label::new(RichText::new(&state.error).color(theme::DANGER)).wrap());
+            ui.add(egui::Label::new(RichText::new(&state.error).color(theme::danger())).wrap());
         } else if !state.note.is_empty() {
             ui.add(egui::Label::new(RichText::new(&state.note).color(theme::muted())).wrap());
         }

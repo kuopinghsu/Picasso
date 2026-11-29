@@ -8,7 +8,7 @@ use crate::i18n::tr;
 use crate::types::Photo;
 
 use super::editor::{Compare, EditSession, Live, Tool};
-use super::theme::{self, ACCENT, WHITE};
+use super::theme::{self, WHITE};
 use super::PicassoApp;
 
 #[derive(Clone, Copy, Debug)]
@@ -586,16 +586,21 @@ fn transform_overlay(
     for i in 0..4 {
         let edge = [corners[i], corners[(i + 1) % 4]];
         painter.line_segment(edge, Stroke::new(3.0, Color32::from_black_alpha(90)));
-        painter.line_segment(edge, Stroke::new(1.5, ACCENT));
+        painter.line_segment(edge, Stroke::new(1.5, theme::button()));
     }
     for pos in sides {
         let rect = Rect::from_center_size(pos, Vec2::splat(9.0));
         painter.rect_filled(rect, 1, WHITE);
-        painter.rect_stroke(rect, 1, Stroke::new(1.5, ACCENT), egui::StrokeKind::Outside);
+        painter.rect_stroke(
+            rect,
+            1,
+            Stroke::new(1.5, theme::button()),
+            egui::StrokeKind::Outside,
+        );
     }
     for pos in corners {
         painter.circle_filled(pos, 7.0, WHITE);
-        painter.circle_stroke(pos, 7.0, Stroke::new(2.0, ACCENT));
+        painter.circle_stroke(pos, 7.0, Stroke::new(2.0, theme::button()));
     }
 
     let response = ui.interact(
@@ -866,7 +871,7 @@ fn mask_overlay(
             pin,
             7.0,
             if selected {
-                ACCENT
+                theme::button()
             } else {
                 Color32::from_gray(90)
             },

@@ -18,7 +18,7 @@ use crate::i18n::{tr, trf};
 use crate::types::{day_key, Nav, Photo};
 use crate::worker::UiEvent;
 
-use super::theme::{self, ACCENT, WHITE};
+use super::theme::{self, WHITE};
 use super::PicassoApp;
 
 /// Seconds apart photos can be to stack, unless changed.
@@ -502,7 +502,7 @@ impl PicassoApp {
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
         let fill = if open {
-            ACCENT
+            theme::button()
         } else if response.hovered() {
             Color32::from_black_alpha(190)
         } else {

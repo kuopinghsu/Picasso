@@ -28,6 +28,8 @@ mod stacks;
 mod stats;
 mod story;
 mod theme;
+mod theme_editor;
+mod theme_file;
 mod track_editor;
 mod travel;
 mod tree;
@@ -433,6 +435,13 @@ pub struct PicassoApp {
     /// Language picked in Settings, or `None` to follow the system.
     language: Option<Lang>,
     theme_mode: ThemeMode,
+    /// The colors of the light and dark themes changed in the theme editor.
+    custom_theme: (theme_file::CustomTheme, theme_file::CustomTheme),
+    /// The theme editor, while it is open.
+    theme_editor: Option<Box<theme_editor::ThemeEditor>>,
+    /// Whether the theme mode asked for the dark theme last frame, to tell
+    /// when the system switches.
+    last_system_dark: Option<bool>,
     /// Seconds each photo stays on screen in a slideshow.
     slideshow_interval: f32,
     /// Slideshows show the photos in a random order.
@@ -595,6 +604,8 @@ impl PicassoApp {
         FileType::set_enabled(&config.file_types());
         let theme_mode = ThemeMode::from_code(config.text("theme").unwrap_or_default());
         theme::apply(ctx, theme_mode.is_dark(system_dark(ctx)));
+        let custom_theme = theme_file::from_setting(config.value("theme_colors"));
+        theme::set_custom(ctx, &custom_theme.0, &custom_theme.1);
         let language = config.text("language").and_then(Lang::from_code);
         i18n::set(language.unwrap_or_else(i18n::system));
         let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
@@ -762,6 +773,9 @@ impl PicassoApp {
             caption_photo: None,
             language,
             theme_mode,
+            custom_theme,
+            theme_editor: None,
+            last_system_dark: None,
             slideshow_interval: 3.0,
             slideshow_shuffle: false,
             confirm_trash: true,
@@ -1546,6 +1560,17 @@ impl PicassoApp {
             if self.remove_asked.take().is_some() {
                 return;
             }
+            // Closing the theme editor keeps its colors, as Done does. It
+            // takes Esc only while it has the keys, so the viewer or a
+            // dialog in use gets it otherwise.
+            if self
+                .theme_editor
+                .as_ref()
+                .is_some_and(|editor| editor.wants_keyboard(ctx))
+            {
+                self.close_theme_editor(ctx, theme_editor::Outcome::Done);
+                return;
+            }
             if !matches!(self.modal, Modal::None) {
                 if matches!(self.modal, Modal::DeleteUploads) && !self.publish_leftovers.is_empty()
                 {
@@ -1583,6 +1608,10 @@ impl PicassoApp {
         if ctx.text_edit_focused()
             || !matches!(self.modal, Modal::None)
             || self.remove_asked.is_some()
+            || self
+                .theme_editor
+                .as_ref()
+                .is_some_and(|editor| editor.wants_keyboard(ctx))
         {
             return;
         }
@@ -1946,8 +1975,60 @@ impl PicassoApp {
 
     fn set_theme_mode(&mut self, ctx: &egui::Context, mode: ThemeMode) {
         self.theme_mode = mode;
+        // The editor shows the theme it edits: the one picked now.
+        if let Some(editor) = &mut self.theme_editor {
+            editor.show_theme(mode.is_dark(system_dark(ctx)));
+        }
         self.config.set("theme", mode.code());
         theme::set_dark(ctx, mode.is_dark(system_dark(ctx)));
+    }
+
+    /// Opens the theme editor on the colors in use, closing Settings, where
+    /// it is opened from, so the pages behind show its colors.
+    pub(super) fn open_theme_editor(&mut self) {
+        self.modal = Modal::None;
+        // Already open, it keeps what is being edited.
+        if self.theme_editor.is_some() {
+            return;
+        }
+        let (light, dark) = self.custom_theme.clone();
+        self.theme_editor = Some(Box::new(theme_editor::ThemeEditor::new(
+            light,
+            dark,
+            theme::is_dark(),
+        )));
+    }
+
+    fn theme_editor_window(&mut self, ctx: &egui::Context) {
+        let Some(editor) = &mut self.theme_editor else {
+            return;
+        };
+        let outcome = editor.show(ctx);
+        if outcome != theme_editor::Outcome::Open {
+            self.close_theme_editor(ctx, outcome);
+        }
+    }
+
+    /// Keeps the editor's colors in the settings, or with Cancel puts back
+    /// those it opened with.
+    fn close_theme_editor(&mut self, ctx: &egui::Context, outcome: theme_editor::Outcome) {
+        let Some(editor) = self.theme_editor.take() else {
+            return;
+        };
+        self.custom_theme = if outcome == theme_editor::Outcome::Cancel {
+            editor.original().clone()
+        } else {
+            (editor.light_theme, editor.dark_theme)
+        };
+        let (light, dark) = &self.custom_theme;
+        let unnamed = light.name.is_empty() && dark.name.is_empty();
+        if light.is_default() && dark.is_default() && unnamed {
+            self.config.remove("theme_colors");
+        } else {
+            self.config
+                .set("theme_colors", theme_file::to_setting(light, dark));
+        }
+        theme::set_custom(ctx, light, dark);
     }
 
     /// Flips between the light and dark themes from the viewer toolbar.
@@ -2558,6 +2639,7 @@ impl PicassoApp {
             self.settings_closed();
         }
         self.remove_folder_window(ctx);
+        self.theme_editor_window(ctx);
     }
 
     fn remove_folder_window(&mut self, ctx: &egui::Context) {
@@ -2634,7 +2716,7 @@ impl PicassoApp {
                     }
                 });
                 if !error.is_empty() {
-                    ui.label(egui::RichText::new(&error).color(theme::DANGER));
+                    ui.label(egui::RichText::new(&error).color(theme::danger()));
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -2693,7 +2775,7 @@ impl PicassoApp {
                     submit = true;
                 }
                 if !error.is_empty() {
-                    ui.label(egui::RichText::new(&error).color(theme::DANGER));
+                    ui.label(egui::RichText::new(&error).color(theme::danger()));
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -3499,7 +3581,21 @@ impl eframe::App for PicassoApp {
         }
         self.autosave_story(ctx);
         self.stop_unseen_clip(ctx);
-        let dark = self.theme_mode.is_dark(system_dark(ctx));
+        // The theme editor shows the theme it edits while it is open; when
+        // the system switches and the mode follows it, so does the editor.
+        let system = self.theme_mode.is_dark(system_dark(ctx));
+        if let Some(editor) = &mut self.theme_editor {
+            if self.theme_mode == ThemeMode::System
+                && self.last_system_dark.is_some_and(|last| last != system)
+            {
+                editor.show_theme(system);
+            }
+        }
+        self.last_system_dark = Some(system);
+        let dark = self
+            .theme_editor
+            .as_ref()
+            .map_or(system, |editor| editor.dark);
         if dark != theme::is_dark() {
             theme::set_dark(ctx, dark);
         }
@@ -3714,12 +3810,12 @@ fn paint_glyph(painter: &egui::Painter, center_left: egui::Pos2, glyph: Glyph) {
             painter.rect_filled(
                 Rect::from_min_size(origin + Vec2::new(0.0, 4.0), Vec2::new(14.0, 10.0)),
                 3,
-                theme::GOLD,
+                theme::gold(),
             );
             painter.rect_stroke(
                 Rect::from_min_size(origin + Vec2::new(4.5, 0.5), Vec2::new(5.0, 4.0)),
                 1,
-                egui::Stroke::new(1.5, theme::GOLD),
+                egui::Stroke::new(1.5, theme::gold()),
                 egui::StrokeKind::Inside,
             );
         }
@@ -3727,12 +3823,12 @@ fn paint_glyph(painter: &egui::Painter, center_left: egui::Pos2, glyph: Glyph) {
             painter.rect_filled(
                 Rect::from_min_size(origin + Vec2::new(3.0, 0.0), Vec2::new(11.0, 11.0)),
                 3,
-                theme::ALBUM.gamma_multiply(0.45),
+                theme::album().gamma_multiply(0.45),
             );
             painter.rect_filled(
                 Rect::from_min_size(origin + Vec2::new(0.0, 3.0), Vec2::new(11.0, 11.0)),
                 3,
-                theme::ALBUM,
+                theme::album(),
             );
         }
         Glyph::Star => {
@@ -3741,7 +3837,7 @@ fn paint_glyph(painter: &egui::Painter, center_left: egui::Pos2, glyph: Glyph) {
                 egui::Align2::CENTER_CENTER,
                 "★",
                 egui::FontId::proportional(14.0),
-                theme::STAR,
+                theme::star(),
             );
         }
         Glyph::Library => {
@@ -3755,7 +3851,7 @@ fn paint_glyph(painter: &egui::Painter, center_left: egui::Pos2, glyph: Glyph) {
             }
         }
         Glyph::Pin => {
-            painter.circle_filled(origin + Vec2::new(7.0, 6.0), 4.5, theme::PIN);
+            painter.circle_filled(origin + Vec2::new(7.0, 6.0), 4.5, theme::pin());
             painter.circle_filled(origin + Vec2::new(7.0, 6.0), 1.6, Color32::WHITE);
         }
         Glyph::Copies => {
@@ -3772,13 +3868,13 @@ fn paint_glyph(painter: &egui::Painter, center_left: egui::Pos2, glyph: Glyph) {
                     egui::pos2(left, origin.y + 14.0 - h),
                     egui::pos2(left + 3.5, origin.y + 14.0),
                 );
-                painter.rect_filled(bar, 1, theme::GREEN);
+                painter.rect_filled(bar, 1, theme::green());
             }
         }
         Glyph::Globe => {
             let center = origin + Vec2::new(7.0, 7.0);
             let line = egui::Stroke::new(1.2, Color32::WHITE);
-            painter.circle_filled(center, 6.5, theme::GOLD);
+            painter.circle_filled(center, 6.5, theme::gold());
             painter.line_segment(
                 [center - Vec2::new(6.0, 0.0), center + Vec2::new(6.0, 0.0)],
                 line,

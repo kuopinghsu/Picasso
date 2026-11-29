@@ -473,7 +473,7 @@ impl PicassoApp {
                             painter.rect_stroke(
                                 rect,
                                 8,
-                                egui::Stroke::new(2.0, theme::ACCENT),
+                                egui::Stroke::new(2.0, theme::button()),
                                 egui::StrokeKind::Inside,
                             );
                         }
@@ -543,7 +543,7 @@ impl PicassoApp {
                             line(
                                 trf("{} unavailable", &[&(trip.members - trip.available)]),
                                 12.0,
-                                theme::DANGER,
+                                theme::danger(),
                             );
                         }
                         if response.clicked() {
@@ -733,7 +733,7 @@ impl PicassoApp {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(parts.join("  ·  ")).size(13.0).color(theme::muted()));
             if missing > 0 {
-                let unavailable = ui.link(RichText::new(format!("⚠ {}", trf("{} unavailable", &[&missing]))).size(13.0).color(theme::DANGER));
+                let unavailable = ui.link(RichText::new(format!("⚠ {}", trf("{} unavailable", &[&missing]))).size(13.0).color(theme::danger()));
                 let unavailable = unavailable.on_hover_text(tr(
                     "Photos of this trip that are no longer in the library. They stay in the trip and come back when their files do.",
                 ));
@@ -1219,7 +1219,7 @@ impl PicassoApp {
                 };
                 ui.label(RichText::new(hint).size(12.0).color(theme::muted()));
                 if !dialog.error.is_empty() {
-                    ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                    ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
                 ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1287,7 +1287,7 @@ impl PicassoApp {
                     painter.rect_stroke(
                         rect,
                         8,
-                        egui::Stroke::new(2.0, theme::ACCENT),
+                        egui::Stroke::new(2.0, theme::button()),
                         egui::StrokeKind::Inside,
                     );
                 }
@@ -1310,7 +1310,7 @@ impl PicassoApp {
                 let (status, color) = if story.archived {
                     (tr("Archived"), theme::muted())
                 } else if story.finished {
-                    (tr("Finished"), theme::ACCENT)
+                    (tr("Finished"), theme::button())
                 } else {
                     (tr("Draft"), theme::muted())
                 };
@@ -1372,7 +1372,7 @@ impl PicassoApp {
                 egui::WidgetInfo::labeled(egui::Role::Button, true, tr("New story"))
             });
             let color = if button.hovered() {
-                theme::ACCENT
+                theme::button()
             } else {
                 theme::muted()
             };
@@ -1614,7 +1614,7 @@ impl PicassoApp {
                     ui.label(RichText::new(trf("{} of {}", &[&members.len(), &total])).color(theme::muted()));
                 }
                 if !error.is_empty() {
-                    ui.label(RichText::new(&error).color(theme::DANGER));
+                    ui.label(RichText::new(&error).color(theme::danger()));
                 }
                 ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2260,7 +2260,7 @@ impl PicassoApp {
                 };
                 ui.label(RichText::new(privacy).size(12.5).color(theme::muted()));
                 if !dialog.error.is_empty() {
-                    ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                    ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
                 ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2322,7 +2322,7 @@ impl PicassoApp {
                     });
                 });
                 if !dialog.error.is_empty() {
-                    ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                    ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
                 ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2401,7 +2401,7 @@ impl PicassoApp {
                                 .desired_width(f32::INFINITY),
                         );
                         if !dialog.error.is_empty() {
-                            ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                            ui.label(RichText::new(&dialog.error).color(theme::danger()));
                         }
                         ui.add_space(6.0);
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2719,7 +2719,7 @@ impl PicassoApp {
                     preview_lines(ui, &dialog.preview);
                 }
                 if !dialog.error.is_empty() {
-                    ui.label(RichText::new(&dialog.error).color(theme::DANGER));
+                    ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
                 ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -3146,7 +3146,7 @@ pub(super) fn date_range(
                 ui.label(
                     RichText::new(tr("Type dates such as 2026-03-01"))
                         .size(12.0)
-                        .color(theme::DANGER),
+                        .color(theme::danger()),
                 );
             }
         }

@@ -4,6 +4,10 @@
 //! [`text`] and [`accent`]; the constants below look the same in both.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(test))]
+use std::sync::RwLock;
+
+use super::theme_file::CustomTheme;
 
 use crate::i18n::tr;
 
@@ -11,21 +15,17 @@ use eframe::egui::{
     self, Color32, CornerRadius, FontId, Pos2, Rect, Shadow, Stroke, TextStyle, Vec2,
 };
 
-/// Lagoon teal, dark enough for white text on it: filled buttons and marks
-/// over photos or map tiles, which look the same in either theme. For text
-/// and marks on the page itself, use [`accent`].
-pub const ACCENT: Color32 = Color32::from_rgb(0x09, 0x72, 0x7B);
-/// Golden-hour amber: places with photos on the travel map, and the marks
-/// that lead there.
-pub const GOLD: Color32 = Color32::from_rgb(0xE9, 0xA3, 0x20);
-/// Coral red of map pins and of everything about where photos were taken.
-pub const PIN: Color32 = Color32::from_rgb(0xE5, 0x53, 0x3D);
-/// Green of Statistics, from its sidebar icon to its charts.
-pub const GREEN: Color32 = Color32::from_rgb(0x10, 0xB9, 0x81);
-pub const STAR: Color32 = Color32::from_rgb(0xF5, 0xB4, 0x00);
-pub const FOLDER: Color32 = Color32::from_rgb(0xF2, 0xB5, 0x3B);
-pub const ALBUM: Color32 = Color32::from_rgb(0x8B, 0x5C, 0xF6);
-pub const DANGER: Color32 = Color32::from_rgb(0xD9, 0x3A, 0x3A);
+// The built-in colors that look the same in either theme; pages read them
+// through the functions below, which follow the theme in use.
+/// Lagoon teal, dark enough for white text on it: see [`button`].
+const ACCENT: Color32 = Color32::from_rgb(0x09, 0x72, 0x7B);
+const GOLD: Color32 = Color32::from_rgb(0xE9, 0xA3, 0x20);
+const PIN: Color32 = Color32::from_rgb(0xE5, 0x53, 0x3D);
+const GREEN: Color32 = Color32::from_rgb(0x10, 0xB9, 0x81);
+const STAR: Color32 = Color32::from_rgb(0xF5, 0xB4, 0x00);
+const FOLDER: Color32 = Color32::from_rgb(0xF2, 0xB5, 0x3B);
+const ALBUM: Color32 = Color32::from_rgb(0x8B, 0x5C, 0xF6);
+const DANGER: Color32 = Color32::from_rgb(0xD9, 0x3A, 0x3A);
 /// Marks drawn over a photo or on a dark badge, in either theme.
 pub const WHITE: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
 
@@ -79,69 +79,206 @@ impl ThemeMode {
     }
 }
 
-struct Palette {
+/// Every color that changes with the theme. The built-in ones are
+/// [`LIGHT`] and [`DARK`]; a theme from the theme editor changes some of
+/// them (see [`super::theme_file`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Palette {
     /// Library page and dialogs.
-    bg: Color32,
+    pub bg: Color32,
     /// Header and viewer toolbar.
-    toolbar: Color32,
+    pub toolbar: Color32,
     /// Status bar at the bottom of the library.
-    tray: Color32,
+    pub tray: Color32,
     /// Folder list, side panels, and the editor.
-    sidebar: Color32,
+    pub sidebar: Color32,
     /// Behind the photo in the viewer.
-    stage: Color32,
+    pub stage: Color32,
     /// Inset areas such as the histogram and the curve graph.
-    well: Color32,
-    select: Color32,
-    hover: Color32,
-    placeholder: Color32,
-    text: Color32,
-    muted: Color32,
-    hairline: Color32,
+    pub well: Color32,
+    pub select: Color32,
+    pub hover: Color32,
+    pub placeholder: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub hairline: Color32,
+    /// Text, outlines, and charts in the accent color.
+    pub accent: Color32,
+    /// Filled buttons and the keyboard focus ring.
+    pub button: Color32,
+    /// Text on filled buttons.
+    pub on_button: Color32,
+    /// Windows over the page, such as menus and floating dialogs.
+    pub window: Color32,
+    /// Text fields and other sunken controls.
+    pub field: Color32,
+    /// Stripes of striped lists.
+    pub faint: Color32,
+    /// Selected text.
+    pub selection: Color32,
+    /// Buttons at rest: fill, the fill of checkboxes and slider rails, and
+    /// outline.
+    pub control: Color32,
+    pub control_fill: Color32,
+    pub control_line: Color32,
+    /// Controls under the pointer: fill and outline.
+    pub control_hover: Color32,
+    pub control_hover_line: Color32,
+    /// Controls being pressed: fill and outline.
+    pub control_active: Color32,
+    pub control_active_line: Color32,
+    /// Errors, warnings, and buttons that delete; white text goes on it.
+    pub danger: Color32,
+    /// Map pins and everything about where photos were taken.
+    pub pin: Color32,
+    /// Golden-hour amber: places with photos on the travel map, and the
+    /// marks that lead there.
+    pub gold: Color32,
+    /// Green of Statistics, from its sidebar icon to its charts.
+    pub green: Color32,
+    pub star: Color32,
+    pub folder: Color32,
+    pub album: Color32,
+}
+
+const fn rgb(hex: u32) -> Color32 {
+    Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
 /// Paper and sand: near-neutral so photos keep their color, a touch warm.
-const LIGHT: Palette = Palette {
-    bg: Color32::from_rgb(0xFD, 0xFD, 0xFB),
-    toolbar: Color32::from_rgb(0xFD, 0xFD, 0xFB),
-    tray: Color32::from_rgb(0xF8, 0xF7, 0xF4),
-    sidebar: Color32::from_rgb(0xF5, 0xF4, 0xF0),
-    stage: Color32::from_rgb(0xE8, 0xE7, 0xE3),
-    well: Color32::from_rgb(0xEC, 0xEB, 0xE6),
-    select: Color32::from_rgb(0xDC, 0xEF, 0xF0),
-    hover: Color32::from_rgb(0xED, 0xEC, 0xE7),
-    placeholder: Color32::from_rgb(0xEE, 0xED, 0xE9),
-    text: Color32::from_rgb(0x1C, 0x21, 0x24),
-    muted: Color32::from_rgb(0x63, 0x68, 0x6C),
-    hairline: Color32::from_rgb(0xE3, 0xE1, 0xDB),
+pub const LIGHT: Palette = Palette {
+    bg: rgb(0xFDFDFB),
+    toolbar: rgb(0xFDFDFB),
+    tray: rgb(0xF8F7F4),
+    sidebar: rgb(0xF5F4F0),
+    stage: rgb(0xE8E7E3),
+    well: rgb(0xECEBE6),
+    select: rgb(0xDCEFF0),
+    hover: rgb(0xEDECE7),
+    placeholder: rgb(0xEEEDE9),
+    text: rgb(0x1C2124),
+    muted: rgb(0x63686C),
+    hairline: rgb(0xE3E1DB),
+    accent: ACCENT,
+    button: ACCENT,
+    on_button: WHITE,
+    window: WHITE,
+    field: WHITE,
+    faint: rgb(0xF5F4F0),
+    selection: rgb(0xDCEFF0),
+    control: rgb(0xF1F0EC),
+    control_fill: rgb(0xE3E1DB),
+    control_line: rgb(0xD8D6CF),
+    control_hover: rgb(0xEBEAE5),
+    control_hover_line: rgb(0xC8C6BE),
+    control_active: rgb(0xDEDCD5),
+    control_active_line: rgb(0xB8B5AC),
+    danger: DANGER,
+    pin: PIN,
+    gold: GOLD,
+    green: GREEN,
+    star: STAR,
+    folder: FOLDER,
+    album: ALBUM,
 };
 
 /// Night sea: charcoal with a little blue-green, the same steps as light.
-const DARK: Palette = Palette {
-    bg: Color32::from_rgb(0x11, 0x15, 0x17),
-    toolbar: Color32::from_rgb(0x15, 0x1A, 0x1C),
-    tray: Color32::from_rgb(0x15, 0x1A, 0x1C),
-    sidebar: Color32::from_rgb(0x19, 0x1F, 0x22),
-    stage: Color32::from_rgb(0x0C, 0x0F, 0x10),
-    well: Color32::from_rgb(0x22, 0x29, 0x2C),
-    select: Color32::from_rgb(0x10, 0x39, 0x3D),
-    hover: Color32::from_rgb(0x28, 0x30, 0x33),
-    placeholder: Color32::from_rgb(0x24, 0x2B, 0x2E),
-    text: Color32::from_rgb(0xE6, 0xEA, 0xEB),
-    muted: Color32::from_rgb(0x98, 0xA3, 0xA7),
-    hairline: Color32::from_rgb(0x2A, 0x32, 0x35),
+pub const DARK: Palette = Palette {
+    bg: rgb(0x111517),
+    toolbar: rgb(0x151A1C),
+    tray: rgb(0x151A1C),
+    sidebar: rgb(0x191F22),
+    stage: rgb(0x0C0F10),
+    well: rgb(0x22292C),
+    select: rgb(0x10393D),
+    hover: rgb(0x283033),
+    placeholder: rgb(0x242B2E),
+    text: rgb(0xE6EAEB),
+    muted: rgb(0x98A3A7),
+    hairline: rgb(0x2A3235),
+    accent: rgb(0x3FB5BF),
+    button: ACCENT,
+    on_button: WHITE,
+    window: rgb(0x191F22),
+    field: rgb(0x20272A),
+    faint: rgb(0x20272A),
+    selection: rgb(0x17555B),
+    control: rgb(0x242B2E),
+    control_fill: rgb(0x2E3639),
+    control_line: rgb(0x2E3639),
+    control_hover: rgb(0x31393C),
+    control_hover_line: rgb(0x414B4F),
+    control_active: rgb(0x3A4447),
+    control_active_line: rgb(0x4A5559),
+    danger: DANGER,
+    pin: PIN,
+    gold: GOLD,
+    green: GREEN,
+    star: STAR,
+    folder: FOLDER,
+    album: ALBUM,
 };
 
-const ACCENT_DARK: Color32 = Color32::from_rgb(0x3F, 0xB5, 0xBF);
+/// The built-in palette of the dark or light theme.
+pub fn built_in(dark: bool) -> Palette {
+    if dark {
+        DARK
+    } else {
+        LIGHT
+    }
+}
+
+/// The built-in palette of the dark or light theme with the colors `theme`
+/// changes.
+pub fn custom_palette(dark: bool, theme: &CustomTheme) -> Palette {
+    let mut palette = built_in(dark);
+    theme.apply(&mut palette);
+    palette
+}
 
 static DARK_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-fn palette() -> &'static Palette {
-    if DARK_ACTIVE.load(Ordering::Relaxed) {
-        &DARK
-    } else {
-        &LIGHT
+// The palettes in use, light then dark. Tests keep their own on each thread,
+// so one that changes the colors never changes another's.
+#[cfg(not(test))]
+static ACTIVE: RwLock<[Palette; 2]> = RwLock::new([LIGHT, DARK]);
+#[cfg(test)]
+thread_local! {
+    static ACTIVE: std::cell::Cell<[Palette; 2]> = const { std::cell::Cell::new([LIGHT, DARK]) };
+}
+
+fn palettes() -> [Palette; 2] {
+    #[cfg(not(test))]
+    return ACTIVE.read().map_or([LIGHT, DARK], |palettes| *palettes);
+    #[cfg(test)]
+    ACTIVE.get()
+}
+
+/// The palette of the dark or light theme as it is shown, with the colors
+/// of the theme in use.
+pub fn palette_of(dark: bool) -> Palette {
+    palettes()[usize::from(dark)]
+}
+
+fn palette() -> Palette {
+    palette_of(is_dark())
+}
+
+/// Shows every page in the built-in colors changed by `light` and `dark`.
+pub fn set_custom(ctx: &egui::Context, light: &CustomTheme, dark: &CustomTheme) {
+    let palettes = [custom_palette(false, light), custom_palette(true, dark)];
+    if palettes == self::palettes() {
+        return;
     }
+    #[cfg(not(test))]
+    if let Ok(mut active) = ACTIVE.write() {
+        *active = palettes;
+    }
+    #[cfg(test)]
+    ACTIVE.set(palettes);
+    // Restyled in the theme it shows, leaving which theme that is as it is.
+    let dark = ctx.global_style().visuals.dark_mode;
+    ctx.all_styles_mut(|style| style.visuals = visuals(dark));
 }
 
 pub fn is_dark() -> bool {
@@ -184,14 +321,43 @@ pub fn muted() -> Color32 {
 pub fn hairline() -> Color32 {
     palette().hairline
 }
-/// The accent for text, outlines, and charts on the page: [`ACCENT`] on
+/// The accent for text, outlines, and charts on the page: lagoon teal on
 /// light, a brighter teal on dark so small text and thin lines still read.
 pub fn accent() -> Color32 {
-    if is_dark() {
-        ACCENT_DARK
-    } else {
-        ACCENT
-    }
+    palette().accent
+}
+/// Lagoon teal unless a theme changes it, dark enough for white text on it
+/// (or the theme's text on buttons): filled buttons, the keyboard focus ring,
+/// selection rings, and marks over photos or map tiles. For text and thin
+/// marks on the page itself, use [`accent`].
+pub fn button() -> Color32 {
+    palette().button
+}
+/// Errors, warnings, and buttons that delete, with white text on them.
+pub fn danger() -> Color32 {
+    palette().danger
+}
+/// Coral red of map pins and of everything about where photos were taken.
+pub fn pin() -> Color32 {
+    palette().pin
+}
+/// Golden-hour amber: places with photos on the travel map, and the marks
+/// that lead there.
+pub fn gold() -> Color32 {
+    palette().gold
+}
+/// Green of Statistics, from its sidebar icon to its charts.
+pub fn green() -> Color32 {
+    palette().green
+}
+pub fn star() -> Color32 {
+    palette().star
+}
+pub fn folder() -> Color32 {
+    palette().folder
+}
+pub fn album() -> Color32 {
+    palette().album
 }
 
 /// Translucent tint that stands out from the current background: white on
@@ -251,14 +417,14 @@ pub fn set_dark(ctx: &egui::Context, dark: bool) {
 }
 
 fn visuals(dark: bool) -> egui::Visuals {
-    let p = if dark { &DARK } else { &LIGHT };
+    let p = palette_of(dark);
     let mut visuals = if dark {
         egui::Visuals::dark()
     } else {
         egui::Visuals::light()
     };
     visuals.panel_fill = p.bg;
-    visuals.window_fill = if dark { p.sidebar } else { WHITE };
+    visuals.window_fill = p.window;
     visuals.window_stroke = Stroke::new(1.0, p.hairline);
     visuals.window_corner_radius = CornerRadius::same(12);
     visuals.window_shadow = Shadow {
@@ -274,64 +440,30 @@ fn visuals(dark: bool) -> egui::Visuals {
         color: Color32::from_black_alpha(if dark { 90 } else { 28 }),
     };
     visuals.menu_corner_radius = CornerRadius::same(8);
-    visuals.extreme_bg_color = if dark {
-        Color32::from_rgb(0x20, 0x27, 0x2A)
-    } else {
-        WHITE
-    };
-    visuals.faint_bg_color = if dark {
-        Color32::from_rgb(0x20, 0x27, 0x2A)
-    } else {
-        p.sidebar
-    };
-    visuals.selection.bg_fill = if dark {
-        Color32::from_rgb(0x17, 0x55, 0x5B)
-    } else {
-        p.select
-    };
-    visuals.selection.stroke = Stroke::new(1.0, if dark { ACCENT_DARK } else { ACCENT });
-    visuals.hyperlink_color = if dark { ACCENT_DARK } else { ACCENT };
+    visuals.extreme_bg_color = p.field;
+    visuals.faint_bg_color = p.faint;
+    visuals.selection.bg_fill = p.selection;
+    visuals.selection.stroke = Stroke::new(1.0, p.accent);
+    visuals.hyperlink_color = p.accent;
     visuals.slider_trailing_fill = true;
 
     // Fill and outline of buttons and fields: resting, hovered, pressed.
-    let [rest, rest_fill, rest_line, over, over_line, press, press_line] = if dark {
-        [
-            (0x24, 0x2B, 0x2E),
-            (0x2E, 0x36, 0x39),
-            (0x2E, 0x36, 0x39),
-            (0x31, 0x39, 0x3C),
-            (0x41, 0x4B, 0x4F),
-            (0x3A, 0x44, 0x47),
-            (0x4A, 0x55, 0x59),
-        ]
-    } else {
-        [
-            (0xF1, 0xF0, 0xEC),
-            (0xE3, 0xE1, 0xDB),
-            (0xD8, 0xD6, 0xCF),
-            (0xEB, 0xEA, 0xE5),
-            (0xC8, 0xC6, 0xBE),
-            (0xDE, 0xDC, 0xD5),
-            (0xB8, 0xB5, 0xAC),
-        ]
-    }
-    .map(|(r, g, b)| Color32::from_rgb(r, g, b));
     let widgets = &mut visuals.widgets;
     widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.hairline);
     widgets.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
-    widgets.inactive.weak_bg_fill = rest;
-    widgets.inactive.bg_fill = rest_fill;
-    widgets.inactive.bg_stroke = Stroke::new(1.0, rest_line);
+    widgets.inactive.weak_bg_fill = p.control;
+    widgets.inactive.bg_fill = p.control_fill;
+    widgets.inactive.bg_stroke = Stroke::new(1.0, p.control_line);
     widgets.inactive.fg_stroke = Stroke::new(1.0, p.text);
-    widgets.hovered.weak_bg_fill = over;
-    widgets.hovered.bg_fill = over;
-    widgets.hovered.bg_stroke = Stroke::new(1.0, over_line);
+    widgets.hovered.weak_bg_fill = p.control_hover;
+    widgets.hovered.bg_fill = p.control_hover;
+    widgets.hovered.bg_stroke = Stroke::new(1.0, p.control_hover_line);
     widgets.hovered.fg_stroke = Stroke::new(1.0, p.text);
-    widgets.active.weak_bg_fill = press;
-    widgets.active.bg_fill = press;
-    widgets.active.bg_stroke = Stroke::new(1.0, press_line);
+    widgets.active.weak_bg_fill = p.control_active;
+    widgets.active.bg_fill = p.control_active;
+    widgets.active.bg_stroke = Stroke::new(1.0, p.control_active_line);
     widgets.active.fg_stroke = Stroke::new(1.0, p.text);
-    widgets.open.weak_bg_fill = over;
+    widgets.open.weak_bg_fill = p.control_hover;
     round_widgets(&mut visuals);
     visuals
 }
@@ -351,15 +483,15 @@ fn round_widgets(visuals: &mut egui::Visuals) {
 }
 
 pub fn primary_button(text: &str) -> egui::Button<'static> {
-    filled_button(text, ACCENT)
+    filled_button(text, button(), palette().on_button)
 }
 
 pub fn danger_button(text: &str) -> egui::Button<'static> {
-    filled_button(text, DANGER)
+    filled_button(text, danger(), WHITE)
 }
 
-fn filled_button(text: &str, fill: Color32) -> egui::Button<'static> {
-    egui::Button::new(egui::RichText::new(text.to_owned()).color(WHITE).strong())
+fn filled_button(text: &str, fill: Color32, color: Color32) -> egui::Button<'static> {
+    egui::Button::new(egui::RichText::new(text.to_owned()).color(color).strong())
         .fill(fill)
         .stroke(Stroke::NONE)
 }
@@ -617,7 +749,7 @@ pub fn focus_ring(ui: &egui::Ui, response: &egui::Response, rect: egui::Rect) {
         ui.painter().rect_stroke(
             rect.expand(2.0),
             6,
-            egui::Stroke::new(2.0, ACCENT),
+            egui::Stroke::new(2.0, button()),
             egui::StrokeKind::Outside,
         );
     }
@@ -650,7 +782,7 @@ pub fn keyboard_focus_ring(ctx: &egui::Context) {
     painter.rect_stroke(
         response.rect,
         6,
-        egui::Stroke::new(2.0, ACCENT),
+        egui::Stroke::new(2.0, button()),
         egui::StrokeKind::Inside,
     );
 }
@@ -1027,7 +1159,8 @@ mod tests {
 
     #[test]
     fn both_themes_keep_text_readable() {
-        for (name, p, accent) in [("light", &LIGHT, ACCENT), ("dark", &DARK, ACCENT_DARK)] {
+        for (name, p) in [("light", &LIGHT), ("dark", &DARK)] {
+            let accent = p.accent;
             for (place, fill) in [
                 ("bg", p.bg),
                 ("sidebar", p.sidebar),

@@ -861,6 +861,12 @@ Settings apply right away.
 
 General::
 Language, color theme, thumbnail size, slideshow interval, and whether to ask before moving photos to the trash.
+*Edit theme colors…* opens the theme editor, where any color of the light and dark themes can be changed with a picker or a hex code, seen at once on every page.
+*Themes* loads one of eight ready-made themes, such as Nord, Solarized or GitHub, or a theme file of the themes folder, which *Themes folder* opens.
+Under *More themes* it also lists the other theme files that come with every download, among them Darkroom, whose neutral greys leave photos their own colors, and two color-blind friendly themes.
+They are in the `themes` folder of the package: beside `picasso.exe` on Windows and in the `.tar.gz`, in `Picasso.app/Contents/Resources` on macOS, and in `/usr/share/picasso` for the `.deb` and the AppImage.
+*Export…* saves both themes to one JSON theme file and *Import…* reads one back; OxideMerge theme files can be imported too.
+*Done* keeps the colors, and *Cancel* puts back those the editor opened with.
 Automatic *Updates* checks are enabled by default and contact GitHub at most once a day.
 Turn them off here, or use *Check now* for a manual check.
 When a newer version is found, a download link appears at the top right; Picasso does not install it automatically.

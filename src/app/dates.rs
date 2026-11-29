@@ -100,7 +100,7 @@ impl PicassoApp {
                     (_, Some(target)) => format!("{}  →  {}", format_time(dialog.first), format_time(target)),
                     (_, None) => tr("Type a date such as 2019-05-17 14:30").to_string(),
                 };
-                let color = if dialog.mode != DateMode::File && target.is_none() { theme::DANGER } else { theme::text() };
+                let color = if dialog.mode != DateMode::File && target.is_none() { theme::danger() } else { theme::text() };
                 ui.label(RichText::new(preview).color(color));
                 ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

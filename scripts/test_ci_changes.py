@@ -60,6 +60,10 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.selected('build/picasso.ico'), {'rust', 'windows'})
         self.assertEqual(self.selected('scripts/self-signed-identity.sh'), {'macos'})
         self.assertEqual(self.selected('scripts/third-party-notices.py'), {'windows', 'linux', 'appimage', 'macos'})
+        # Theme files are built into the app and carried by every package.
+        self.assertEqual(self.selected('themes/nord.json'), {'rust', 'windows', 'linux', 'appimage', 'macos'})
+        self.assertEqual(self.selected('themes/README.md'), set())
+        self.assertEqual(self.selected('docs/theme.schema.json'), {'rust'})
 
     def test_guide_tool_changes_only_render_guides(self):
         for path in ['scripts/guide-fonts.sh', 'scripts/docs-pdf.sh', 'docker/guide-pdf/Dockerfile']:

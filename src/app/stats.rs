@@ -25,7 +25,7 @@ use crate::types::{
 };
 
 use super::places::{cluster_points, date_span, folder_summary, grouped, truncated};
-use super::theme::{self, ACCENT, WHITE};
+use super::theme::{self, WHITE};
 use super::travel::Visits;
 use super::{Mode, PicassoApp};
 
@@ -58,14 +58,12 @@ const NARROW: f32 = 760.0;
 const PAD: f32 = 18.0;
 /// Seconds the charts take to grow in.
 const GROW: f64 = 0.6;
-const GREEN: Color32 = theme::GREEN;
 const ROSE: Color32 = Color32::from_rgb(0xE0, 0x60, 0x7E);
 const SKY: Color32 = Color32::from_rgb(0x3B, 0x8F, 0xD9);
-const RED: Color32 = theme::DANGER;
 
 /// Colors of a donut's slices, in order.
 fn slice_colors() -> [Color32; SLICES] {
-    [theme::accent(), SKY, theme::GOLD, ROSE, theme::ALBUM]
+    [theme::accent(), SKY, theme::gold(), ROSE, theme::album()]
 }
 
 /// A photo shown on a card.
@@ -544,7 +542,7 @@ impl PicassoApp {
             if index == 0 {
                 self.places_card(ui, scope, go);
             } else {
-                card_title(ui, Mark::Globe, theme::GOLD, tr("Travel"), None);
+                card_title(ui, Mark::Globe, theme::gold(), tr("Travel"), None);
                 if self.travel_card(ui, scope.travel, scope.year) {
                     *go = Some(Go::TravelMap);
                 }
@@ -609,7 +607,7 @@ impl PicassoApp {
                 title: trf("{} days in a row", &[&streak.days]),
                 sub: format!("{} – {}", format_day(streak.first), format_day(streak.last)),
                 cover: &streak.cover,
-                tint: GREEN,
+                tint: theme::green(),
                 query: None,
             });
         }
@@ -623,7 +621,7 @@ impl PicassoApp {
                 title: format_month(time.year(), time.month()),
                 sub: super::photo_count(month.count),
                 cover: &month.cover,
-                tint: theme::GOLD,
+                tint: theme::gold(),
                 query: Some(time.format("%Y-%m").to_string()),
             });
         }
@@ -633,7 +631,7 @@ impl PicassoApp {
                 title: format_day(first.at),
                 sub: folder_summary(std::iter::once(first.cover.path.as_str())),
                 cover: &first.cover,
-                tint: theme::ALBUM,
+                tint: theme::album(),
                 query: day_query(first.at),
             });
         }
@@ -775,7 +773,7 @@ impl PicassoApp {
                 &[&grouped(stats.places.len())],
             )
         });
-        card_title(ui, Mark::Pin, theme::PIN, tr("Places"), count.as_deref());
+        card_title(ui, Mark::Pin, theme::pin(), tr("Places"), count.as_deref());
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(trf(
@@ -801,7 +799,7 @@ impl PicassoApp {
             ui.painter(),
             bar,
             stats.geotagged as f32 / total.max(1) as f32 * scope.grow,
-            theme::PIN,
+            theme::pin(),
         );
         if !self.tracks.is_empty() {
             let meters: f64 = self.tracks.iter().map(|track| track.meters).sum();
@@ -857,7 +855,7 @@ impl PicassoApp {
             return false;
         }
         let painter = ui.painter().clone();
-        self.photo_tile(ui, &painter, rect, &place.cover, RADIUS, theme::PIN);
+        self.photo_tile(ui, &painter, rect, &place.cover, RADIUS, theme::pin());
         let inner = rect.shrink(10.0);
         let line = format!(
             "{} · {}",
@@ -1120,7 +1118,7 @@ fn chip(ui: &mut egui::Ui, label: &str, active: bool) -> Response {
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     let (fill, color, stroke) = if active {
-        (ACCENT, WHITE, Stroke::NONE)
+        (theme::button(), WHITE, Stroke::NONE)
     } else if response.hovered() {
         (
             theme::hover(),
@@ -1193,21 +1191,21 @@ fn tiles(ui: &mut egui::Ui, scope: &Scope) {
     list.extend([
         Tile {
             mark: Mark::Calendar,
-            tint: GREEN,
+            tint: theme::green(),
             value: grouped(stats.days.len()),
             label: tr("Days with photos").into(),
             note: change(stats.days.len() as f64, |totals| totals.days as f64),
         },
         Tile {
             mark: Mark::Storage,
-            tint: theme::ALBUM,
+            tint: theme::album(),
             value: format_bytes(stats.bytes),
             label: tr("Total size").into(),
             note: change(stats.bytes as f64, |totals| totals.bytes as f64),
         },
         Tile {
             mark: Mark::Pin,
-            tint: theme::PIN,
+            tint: theme::pin(),
             value: format!("{}%", percent(stats.geotagged, total)),
             label: tr("With a location").into(),
             note: Note::Text(trf(
@@ -1217,7 +1215,7 @@ fn tiles(ui: &mut egui::Ui, scope: &Scope) {
         },
         Tile {
             mark: Mark::Camera,
-            tint: theme::GOLD,
+            tint: theme::gold(),
             value: grouped(stats.cameras.rows.len()),
             label: tr("Cameras").into(),
             note: stats
@@ -1304,7 +1302,7 @@ fn tile(ui: &mut egui::Ui, width: f32, tile: &Tile) {
         }
         Note::Change(change, year) => {
             let up = *change >= 0.0;
-            let color = if up { GREEN } else { RED };
+            let color = if up { theme::green() } else { theme::danger() };
             let text = format!(
                 "{}%  {}",
                 (change.abs() * 100.0).round(),
@@ -1341,7 +1339,7 @@ fn calendar_card(ui: &mut egui::Ui, scope: &Scope, year: i32) -> Option<String> 
     card_title(
         ui,
         Mark::Calendar,
-        GREEN,
+        theme::green(),
         &trf("Activity in {}", &[&year]),
         Some(&trf("{} days with photos", &[&grouped(active)])),
     );
@@ -1640,7 +1638,8 @@ struct RankedText {
     key: &'static str,
     title: &'static str,
     mark: Mark,
-    tint: Color32,
+    /// Its color, which may follow the theme.
+    tint: fn() -> Color32,
     unknown: &'static str,
     empty: &'static str,
 }
@@ -1649,7 +1648,7 @@ const CAMERAS: RankedText = RankedText {
     key: "cameras",
     title: "Cameras",
     mark: Mark::Camera,
-    tint: theme::GOLD,
+    tint: theme::gold,
     unknown: "{} without camera info",
     empty: "Photos taken with a camera that records it show up here.",
 };
@@ -1658,7 +1657,7 @@ const LENSES: RankedText = RankedText {
     key: "lenses",
     title: "Lenses",
     mark: Mark::Lens,
-    tint: SKY,
+    tint: || SKY,
     unknown: "{} without lens info",
     empty: "Photos with a recorded lens show up here.",
 };
@@ -1673,7 +1672,13 @@ fn ranked_card(
     go: &mut Option<Go>,
 ) {
     let count = (!ranked.rows.is_empty()).then(|| grouped(ranked.rows.len()));
-    card_title(ui, text.mark, text.tint, tr(text.title), count.as_deref());
+    card_title(
+        ui,
+        text.mark,
+        (text.tint)(),
+        tr(text.title),
+        count.as_deref(),
+    );
     let unknown = |ui: &mut egui::Ui| {
         if ranked.unknown > 0 {
             ui.add_space(6.0);
@@ -1818,7 +1823,7 @@ fn mix_card(ui: &mut egui::Ui, scope: &Scope) {
     let stats = scope.stats;
     let total = stats.photos + stats.videos;
     let share = |part: usize| part as f32 / total.max(1) as f32;
-    card_title(ui, Mark::Pie, theme::ALBUM, tr("Library"), None);
+    card_title(ui, Mark::Pie, theme::album(), tr("Library"), None);
     let size = ((ui.available_width() - 28.0) / 2.0).clamp(90.0, 136.0);
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 28.0;
@@ -1840,7 +1845,7 @@ fn mix_card(ui: &mut egui::Ui, scope: &Scope) {
             scope.grow,
             &format!("{}%", percent(stats.geotagged, total)),
             [
-                (theme::PIN, tr("With a location"), stats.geotagged),
+                (theme::pin(), tr("With a location"), stats.geotagged),
                 (other_color(), tr("Without a location"), without),
             ]
             .map(|(color, name, count)| (share(count), color, name, count)),

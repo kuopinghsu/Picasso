@@ -17,7 +17,7 @@ use crate::types::{
     day_key, folder_label, format_day, format_duration, format_month, format_timestamp, Photo,
 };
 
-use super::theme::{self, ACCENT, STAR, WHITE};
+use super::theme::{self, WHITE};
 use super::PicassoApp;
 
 /// Map background while tiles load.
@@ -735,7 +735,11 @@ impl PicassoApp {
                 .members
                 .iter()
                 .all(|member| self.photos[*member].pinned());
-            let color = if pinned { STAR } else { ACCENT };
+            let color = if pinned {
+                theme::star()
+            } else {
+                theme::button()
+            };
             if count == 1 {
                 let grow = if lit { 2.0 } else { 0.0 };
                 painter.circle_filled(cluster.pos, 5.0 + grow, color);
@@ -1043,7 +1047,7 @@ impl PicassoApp {
                                 painter.rect_stroke(
                                     tile,
                                     4,
-                                    egui::Stroke::new(2.0, ACCENT),
+                                    egui::Stroke::new(2.0, theme::button()),
                                     egui::StrokeKind::Inside,
                                 );
                             }
@@ -1337,7 +1341,7 @@ impl PicassoApp {
                 painter.rect_stroke(
                     tile,
                     4,
-                    egui::Stroke::new(2.0, ACCENT),
+                    egui::Stroke::new(2.0, theme::button()),
                     egui::StrokeKind::Inside,
                 );
             }
@@ -1477,7 +1481,11 @@ impl PicassoApp {
             if !named && !covered.first(pos) {
                 continue;
             }
-            let color = if photo.pinned() { STAR } else { ACCENT };
+            let color = if photo.pinned() {
+                theme::star()
+            } else {
+                theme::button()
+            };
             painter.circle_filled(pos, 7.0, color);
             painter.circle_stroke(pos, 9.0, egui::Stroke::new(1.5, Color32::WHITE));
             if named {

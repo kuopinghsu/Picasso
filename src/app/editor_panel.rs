@@ -192,7 +192,7 @@ fn panel_contents(
         return;
     };
     if let Some(error) = &session.error {
-        ui.label(RichText::new(error).color(theme::DANGER));
+        ui.label(RichText::new(error).color(theme::danger()));
     }
     // Until the photo is decoded the controls already show its saved edit,
     // so the panel looks the same while the next photo loads; only Auto,

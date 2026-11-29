@@ -225,6 +225,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist, "staging/$name" | Out-Null
           Copy-Item target/release/picasso.exe "dist/$name.exe"
           Copy-Item target/release/picasso.exe, README.md, README_zh-TW.md, CHANGELOG.md, LICENSE, THIRD-PARTY-NOTICES.txt "staging/$name/"
+          # Theme files to import in the theme editor, with their README and licenses.
+          Copy-Item -Recurse themes "staging/$name/themes"
           Compress-Archive -Path "staging/$name" -DestinationPath "dist/$name.zip"
 
           Get-ChildItem dist | Format-Table Name, Length
@@ -303,6 +305,9 @@ jobs:
 
           install -m 755 target/release/picasso "staging/$name/"
           install -m 644 README.md README_zh-TW.md CHANGELOG.md LICENSE THIRD-PARTY-NOTICES.txt build/picasso.desktop build/picasso.png "staging/$name/"
+          # Theme files to import in the theme editor, with their README and licenses.
+          install -d "staging/$name/themes"
+          install -m 644 themes/* "staging/$name/themes/"
           tar -C staging -czf "dist/$name.tar.gz" "$name"
 
           # Debian versions can't contain "-" without a revision; "~" also
@@ -317,6 +322,8 @@ jobs:
           install -Dm 644 README_zh-TW.md "$root/usr/share/doc/picasso/README_zh-TW.md"
           install -Dm 644 CHANGELOG.md "$root/usr/share/doc/picasso/CHANGELOG.md"
           install -Dm 644 THIRD-PARTY-NOTICES.txt "$root/usr/share/doc/picasso/THIRD-PARTY-NOTICES.txt"
+          install -d "$root/usr/share/picasso/themes"
+          install -m 644 themes/* "$root/usr/share/picasso/themes/"
           mkdir -p "$root/DEBIAN"
           cat > "$root/DEBIAN/control" <<EOF
           Package: picasso
@@ -494,6 +501,8 @@ jobs:
           ./picasso-*.AppImage --appimage-extract >/dev/null
           ls squashfs-root/usr/lib/picasso
           test -s squashfs-root/usr/share/doc/picasso/THIRD-PARTY-NOTICES.txt
+          test -s squashfs-root/usr/share/picasso/themes/LICENSE.md
+          ls squashfs-root/usr/share/picasso/themes
           cat squashfs-root/usr/share/doc/picasso/libraries/README.txt
 
       # The bare image has no display, sound, or font libraries, so AppRun
@@ -662,6 +671,9 @@ jobs:
           plutil -lint "$app/Contents/Info.plist"
           cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
           cp README.md README_zh-TW.md CHANGELOG.md LICENSE THIRD-PARTY-NOTICES.txt staging/dmg/
+          # Theme files to import in the theme editor, with their README and licenses.
+          cp -R themes "$app/Contents/Resources/themes"
+          cp -R themes staging/dmg/themes
 
           notarize=false
           if [ -n "$MACOS_CERTIFICATE" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_APP_PASSWORD" ]; then

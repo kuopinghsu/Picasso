@@ -3,14 +3,36 @@
 //! once a week and keeps the last few. A restore is staged as `restore.db`
 //! and swapped in the next time Picasso starts, before the library opens.
 
+use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::{Local, NaiveDateTime, TimeZone};
 use rusqlite::{Connection, OpenFlags};
 
 const LIBRARY: &str = "picasso.db";
 const STAGED: &str = "restore.db";
+const LIBRARY_LOCK: &str = "picasso.db.lock";
+const BACKUP_LOCK: &str = ".backup.lock";
+const RESTORE_LOCK: &str = ".restore.lock";
+const WORKSPACE: &str = ".restore-";
+/// Held by the restore that owns a workspace, so a sweep leaves it alone.
+const WORKSPACE_LOCK: &str = ".lock";
+const SNAPSHOT: &str = "snapshot.db";
+/// How long opening the library waits while a restore replaces it.
+const OPEN_WAIT: Duration = Duration::from_secs(8);
+/// Why a restore couldn't take the library. Returned untranslated, as the
+/// startup restore runs before the language is set; [`shown`] translates it.
+pub const BUSY: &str = "Close other Picasso windows before restoring the library.";
+/// Why the library couldn't be opened while a restore replaced it; also
+/// untranslated, for [`shown`]. "locked" tells the recovery screen the
+/// library is only busy.
+pub const LOCKED: &str = "The library is locked while another Picasso restores it";
+/// How long a restore keeps trying to move the library aside. On Windows a
+/// window that just closed may hold the file a moment after its lock goes.
+const MOVE_WAIT: Duration = Duration::from_secs(10);
+/// A workspace this new may still be being set up, so a sweep spares it.
+const WORKSPACE_GRACE: Duration = Duration::from_secs(60);
 const PREFIX: &str = "picasso-";
 const STAMP: &str = "%Y%m%d-%H%M%S";
 /// Backups kept; older ones are deleted after each new one.
@@ -27,6 +49,57 @@ pub struct Backup {
 
 pub fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("backups")
+}
+
+fn lock_file(path: &Path) -> Result<File, String> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|err| err.to_string())
+}
+
+/// A restore error as the user reads it, in the current language.
+pub fn shown(err: String) -> String {
+    match err.as_str() {
+        BUSY => crate::i18n::tr(BUSY).to_string(),
+        LOCKED => crate::i18n::tr(LOCKED).to_string(),
+        _ => err,
+    }
+}
+
+/// Keep this guard alive until the connection to the live library closes.
+/// Waits a while for a restore that is replacing the library, as SQLite
+/// waits for a busy one.
+pub(crate) fn lock_library_reader(path: &Path) -> Result<Option<File>, String> {
+    if !path.file_name().is_some_and(|name| name == LIBRARY) {
+        return Ok(None);
+    }
+    let lock = lock_file(&path.with_file_name(LIBRARY_LOCK))?;
+    let start = Instant::now();
+    loop {
+        match lock.try_lock_shared() {
+            Ok(()) => return Ok(Some(lock)),
+            Err(TryLockError::WouldBlock) if start.elapsed() < OPEN_WAIT => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(TryLockError::WouldBlock) => return Err(LOCKED.to_owned()),
+            Err(TryLockError::Error(err)) => return Err(err.to_string()),
+        }
+    }
+}
+
+/// Whether `path` is the library of `data_dir`, which Picasso may be using.
+/// A copy elsewhere, even one named `picasso.db`, isn't locked, so it can be
+/// read from a folder Picasso can't write to.
+fn is_live_library(data_dir: &Path, path: &Path) -> bool {
+    let live = data_dir.join(LIBRARY);
+    match (live.canonicalize(), path.canonicalize()) {
+        (Ok(live), Ok(path)) => live == path,
+        _ => live == path,
+    }
 }
 
 /// Backups in `data_dir`, newest first.
@@ -61,16 +134,24 @@ pub fn due(data_dir: &Path) -> bool {
 /// [`KEEP`]. Works next to a running Picasso: the copy is one consistent
 /// read through its own read-only connection.
 pub fn create(data_dir: &Path) -> Result<PathBuf, String> {
+    let _library = lock_library_reader(&data_dir.join(LIBRARY))?;
+    create_backup(data_dir)
+}
+
+/// The caller already holds a shared or exclusive live-library lock.
+fn create_backup(data_dir: &Path) -> Result<PathBuf, String> {
     let folder = dir(data_dir);
     std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
-    let mut name = format!("{PREFIX}{}.db", Local::now().format(STAMP));
-    if folder.join(&name).exists() {
-        name = format!(
-            "{PREFIX}{}.db",
-            (Local::now() + chrono::Duration::seconds(1)).format(STAMP)
-        );
-    }
-    let target = folder.join(name);
+    let lock = lock_file(&data_dir.join(BACKUP_LOCK))?;
+    lock.lock().map_err(|err| err.to_string())?;
+    let mut stamp = Local::now();
+    let target = loop {
+        let path = folder.join(format!("{PREFIX}{}.db", stamp.format(STAMP)));
+        if !path.try_exists().map_err(|err| err.to_string())? {
+            break path;
+        }
+        stamp += chrono::Duration::seconds(1);
+    };
     let partial = target.with_extension("partial");
     let _ = std::fs::remove_file(&partial);
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
@@ -83,7 +164,10 @@ pub fn create(data_dir: &Path) -> Result<PathBuf, String> {
         return Err(err.to_string());
     }
     drop(conn);
-    std::fs::rename(&partial, &target).map_err(|err| err.to_string())?;
+    if let Err(err) = std::fs::rename(&partial, &target) {
+        let _ = std::fs::remove_file(&partial);
+        return Err(err.to_string());
+    }
     for old in list(data_dir).into_iter().skip(KEEP) {
         let _ = std::fs::remove_file(old.path);
     }
@@ -108,51 +192,200 @@ pub fn check(path: &Path) -> Result<i64, String> {
 
 /// Stages `backup` to replace the library the next time Picasso starts.
 pub fn stage_restore(data_dir: &Path, backup: &Path) -> Result<(), String> {
-    check(backup)?;
-    let staged = data_dir.join(STAGED);
-    let partial = staged.with_extension("partial");
-    std::fs::copy(backup, &partial).map_err(|err| err.to_string())?;
-    std::fs::rename(&partial, &staged).map_err(|err| err.to_string())
+    with_restore_snapshot(data_dir, backup, |snapshot| {
+        let lock = lock_file(&data_dir.join(RESTORE_LOCK))?;
+        lock.lock().map_err(|err| err.to_string())?;
+        std::fs::rename(snapshot, data_dir.join(STAGED)).map_err(|err| err.to_string())
+    })
+}
+
+/// A folder of its own in `data_dir` for one restore, locked while in use.
+struct Workspace {
+    dir: PathBuf,
+    lock: Option<File>,
+}
+
+impl Workspace {
+    fn new(data_dir: &Path) -> Result<Self, String> {
+        use ring::rand::{SecureRandom, SystemRandom};
+
+        let mut random = [0; 16];
+        SystemRandom::new()
+            .fill(&mut random)
+            .map_err(|_| "Could not generate a restore workspace name".to_owned())?;
+        let dir = data_dir.join(format!("{WORKSPACE}{:032x}", u128::from_ne_bytes(random)));
+        std::fs::create_dir(&dir).map_err(|err| err.to_string())?;
+        let lock = lock_file(&dir.join(WORKSPACE_LOCK)).and_then(|lock| {
+            lock.lock().map_err(|err| err.to_string())?;
+            Ok(lock)
+        });
+        match lock {
+            Ok(lock) => Ok(Self {
+                dir,
+                lock: Some(lock),
+            }),
+            Err(err) => {
+                let _ = std::fs::remove_file(dir.join(WORKSPACE_LOCK));
+                let _ = std::fs::remove_dir(&dir);
+                Err(err)
+            }
+        }
+    }
+}
+
+impl Drop for Workspace {
+    /// Removes the folder, unless it still holds a library that couldn't
+    /// be moved back, which is kept for the user.
+    fn drop(&mut self) {
+        drop(self.lock.take());
+        let _ = std::fs::remove_file(self.dir.join(WORKSPACE_LOCK));
+        let _ = std::fs::remove_dir(&self.dir);
+    }
+}
+
+/// Removes what restores that were cut short left in `data_dir`: their
+/// snapshots, which may be a whole library each. A workspace still in use
+/// is locked and left alone, and one that holds a library moved aside is
+/// kept.
+fn sweep_workspaces(data_dir: &Path, grace: Duration) {
+    let Ok(entries) = std::fs::read_dir(data_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let ours = entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with(WORKSPACE));
+        if !ours || !dir.is_dir() {
+            continue;
+        }
+        // Another window may have made it a moment ago and not locked it
+        // yet; one left by a restore cut short is swept at a later start.
+        let young = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|made| made.elapsed().is_ok_and(|age| age < grace));
+        if young {
+            continue;
+        }
+        // Without its lock file a workspace is either being set up or
+        // empty, so it's left alone.
+        let Ok(lock) = OpenOptions::new()
+            .write(true)
+            .open(dir.join(WORKSPACE_LOCK))
+        else {
+            continue;
+        };
+        if lock.try_lock().is_err() {
+            continue;
+        }
+        for path in database_files(&dir.join(SNAPSHOT)) {
+            let _ = std::fs::remove_file(path);
+        }
+        drop(lock);
+        let _ = std::fs::remove_file(dir.join(WORKSPACE_LOCK));
+        let _ = std::fs::remove_dir(&dir);
+    }
+}
+
+fn with_restore_snapshot<T>(
+    data_dir: &Path,
+    source: &Path,
+    use_snapshot: impl FnOnce(&Path) -> Result<T, String>,
+) -> Result<T, String> {
+    let workspace = Workspace::new(data_dir)?;
+    let snapshot = workspace.dir.join(SNAPSHOT);
+    let result = (|| {
+        // SQLite reads the main file and its WAL as one consistent snapshot.
+        let path = snapshot
+            .to_str()
+            .ok_or_else(|| snapshot.display().to_string())?;
+        {
+            let _source_lock = if is_live_library(data_dir, source) {
+                lock_library_reader(source)?
+            } else {
+                None
+            };
+            let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+            let conn = Connection::open_with_flags(source, flags).map_err(|err| err.to_string())?;
+            conn.busy_timeout(Duration::from_secs(30))
+                .map_err(|err| err.to_string())?;
+            conn.execute("VACUUM INTO ?1", [path])
+                .map_err(|err| err.to_string())?;
+        }
+        check(&snapshot)?;
+        use_snapshot(&snapshot)
+    })();
+    let _ = std::fs::remove_file(&snapshot);
+    drop(workspace);
+    result
+}
+
+fn lock_library_for_restore(data_dir: &Path, wait: Duration) -> Result<File, String> {
+    let lock = lock_file(&data_dir.join(LIBRARY_LOCK))?;
+    let start = Instant::now();
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Ok(lock),
+            Err(TryLockError::WouldBlock) if start.elapsed() < wait => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(TryLockError::WouldBlock) => return Err(BUSY.to_owned()),
+            Err(TryLockError::Error(err)) => return Err(err.to_string()),
+        }
+    }
 }
 
 /// Swaps in a staged backup, after backing up the library it replaces.
-/// Runs before the library opens. `None` when nothing was staged.
+/// Runs before the library opens. `None` when nothing was staged. Also
+/// clears away what restores that were cut short left behind.
 pub fn apply_staged(data_dir: &Path) -> Option<Result<(), String>> {
+    sweep_workspaces(data_dir, WORKSPACE_GRACE);
+    apply_staged_wait(data_dir, Duration::from_secs(10))
+}
+
+fn apply_staged_wait(data_dir: &Path, wait: Duration) -> Option<Result<(), String>> {
     let staged = data_dir.join(STAGED);
     if !staged.exists() {
         return None;
     }
-    Some(swap_in(data_dir, &staged))
+    let result = (|| {
+        let _library = lock_library_for_restore(data_dir, wait)?;
+        let lock = lock_file(&data_dir.join(RESTORE_LOCK))?;
+        lock.lock().map_err(|err| err.to_string())?;
+        Ok(staged.exists().then(|| swap_in(data_dir, &staged)))
+    })();
+    match result {
+        Ok(result) => result,
+        Err(err) => Some(Err(err)),
+    }
 }
 
 fn swap_in(data_dir: &Path, staged: &Path) -> Result<(), String> {
+    if let Err(err) = check(staged) {
+        // The staged copy is spoiled; trying it at every start won't mend
+        // it. The backup it was made from is still there to pick again.
+        for path in database_files(staged) {
+            let _ = std::fs::remove_file(path);
+        }
+        return Err(err);
+    }
     let library = data_dir.join(LIBRARY);
     if library.exists() {
-        // Fails while another Picasso window holds the library open; the
-        // staged copy waits for the next start.
-        create(data_dir)?;
-        let aside = data_dir.join("picasso.db.replaced");
-        let _ = std::fs::remove_file(&aside);
-        // After Restore the window that asked for it may still be closing.
-        let mut tries = 0;
-        while let Err(err) = std::fs::rename(&library, &aside) {
-            tries += 1;
-            if tries == 40 {
-                return Err(err.to_string());
-            }
-            std::thread::sleep(Duration::from_millis(250));
-        }
-        for suffix in ["-wal", "-shm"] {
-            let _ = std::fs::remove_file(data_dir.join(format!("{LIBRARY}{suffix}")));
-        }
-        if let Err(err) = std::fs::rename(staged, &library) {
-            let _ = std::fs::rename(&aside, &library);
-            return Err(err.to_string());
-        }
-        let _ = std::fs::remove_file(&aside);
-        return Ok(());
+        create_backup(data_dir)?;
     }
-    std::fs::rename(staged, &library).map_err(|err| err.to_string())
+    let workspace = Workspace::new(data_dir)?;
+    let aside = workspace.dir.join(LIBRARY);
+    let result = replace_library(&library, &aside, Some(staged));
+    if result.is_ok() {
+        for path in database_files(&aside) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    // A workspace that still holds files that couldn't be moved back stays.
+    drop(workspace);
+    result
 }
 
 /// Moves a library that can't be opened aside as
@@ -160,48 +393,94 @@ fn swap_in(data_dir: &Path, staged: &Path) -> Result<(), String> {
 /// it is kept for repair tools, then puts `backup` in its place, or nothing,
 /// in which case Picasso starts a new library. Returns the moved library.
 pub fn replace_damaged(data_dir: &Path, backup: Option<&Path>) -> Result<PathBuf, String> {
-    if let Some(backup) = backup {
-        check(backup)?;
+    let replace = |snapshot: Option<&Path>| {
+        let _library = lock_library_for_restore(data_dir, Duration::ZERO)?;
+        let lock = lock_file(&data_dir.join(RESTORE_LOCK))?;
+        lock.lock().map_err(|err| err.to_string())?;
+        replace_damaged_locked(data_dir, snapshot)
+    };
+    match backup {
+        Some(source) => with_restore_snapshot(data_dir, source, |snapshot| replace(Some(snapshot))),
+        None => replace(None),
     }
+}
+
+fn replace_damaged_locked(data_dir: &Path, snapshot: Option<&Path>) -> Result<PathBuf, String> {
     let library = data_dir.join(LIBRARY);
     if !library.is_file() {
         return Err(format!("{} doesn't exist", library.display()));
     }
     let aside = data_dir.join(format!("picasso-damaged-{}.db", Local::now().format(STAMP)));
-    if aside.exists() {
+    if database_files(&aside).iter().any(|path| path.exists()) {
         return Err(format!("{} already exists", aside.display()));
     }
-    move_with_sidecars(&library, &aside).map_err(|err| err.to_string())?;
-    if let Some(backup) = backup {
-        let partial = library.with_extension("partial");
-        let copied =
-            std::fs::copy(backup, &partial).and_then(|_| std::fs::rename(&partial, &library));
-        if let Err(err) = copied {
-            let _ = std::fs::remove_file(&partial);
-            let _ = move_with_sidecars(&aside, &library);
+    replace_library(&library, &aside, snapshot)?;
+    Ok(aside)
+}
+
+fn replace_library(library: &Path, aside: &Path, snapshot: Option<&Path>) -> Result<(), String> {
+    let wait = if cfg!(windows) {
+        MOVE_WAIT
+    } else {
+        Duration::ZERO
+    };
+    let start = Instant::now();
+    while let Err(err) = move_with_sidecars(library, aside) {
+        // Windows refuses to move a file another process still has open.
+        if start.elapsed() >= wait || !in_use(&err) {
             return Err(err.to_string());
         }
+        std::thread::sleep(Duration::from_millis(250));
     }
-    Ok(aside)
+    if let Some(snapshot) = snapshot {
+        if let Err(err) = std::fs::rename(snapshot, library) {
+            return match move_with_sidecars(aside, library) {
+                Ok(()) => Err(err.to_string()),
+                Err(rollback) => Err(format!("{err}; {}: {rollback}", aside.display())),
+            };
+        }
+    }
+    Ok(())
+}
+
+/// Whether Windows refused a move because the file is open elsewhere:
+/// access denied, a sharing violation, or a lock violation.
+fn in_use(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::PermissionDenied
+        || matches!(err.raw_os_error(), Some(5 | 32 | 33))
+}
+
+fn database_files(path: &Path) -> [PathBuf; 3] {
+    let side = |suffix: &str| {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        PathBuf::from(name)
+    };
+    [path.to_owned(), side("-wal"), side("-shm")]
 }
 
 /// Renames a database together with its `-wal` and `-shm` files, which hold
 /// changes not yet written into it. If one can't be moved, those already
 /// moved go back, so a database is never parted from its `-wal`.
 fn move_with_sidecars(from: &Path, to: &Path) -> std::io::Result<()> {
-    let side = |path: &Path, suffix: &str| PathBuf::from(format!("{}{suffix}", path.display()));
-    let moves: Vec<(PathBuf, PathBuf)> = std::iter::once((from.to_path_buf(), to.to_path_buf()))
-        .chain(
-            ["-wal", "-shm"]
-                .into_iter()
-                .map(|suffix| (side(from, suffix), side(to, suffix))),
-        )
+    let moves: Vec<(PathBuf, PathBuf)> = database_files(from)
+        .into_iter()
+        .zip(database_files(to))
         .filter(|(source, _)| source.exists())
         .collect();
     for (done, (source, target)) in moves.iter().enumerate() {
         if let Err(err) = std::fs::rename(source, target) {
+            let mut failures = Vec::new();
             for (source, target) in moves[..done].iter().rev() {
-                let _ = std::fs::rename(target, source);
+                if let Err(rollback) = std::fs::rename(target, source) {
+                    failures.push(format!("{}: {rollback}", target.display()));
+                }
+            }
+            if !failures.is_empty() {
+                return Err(std::io::Error::other(format!(
+                    "{err}; {}",
+                    failures.join(", ")
+                )));
             }
             return Err(err);
         }
@@ -263,6 +542,193 @@ mod tests {
         assert_eq!(check(&made).unwrap(), 0);
         assert!(check(&folder.join(format!("{PREFIX}20200107-120000.db"))).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failed_installation_puts_the_original_database_and_sidecars_back() {
+        let dir = library("restore-rollback");
+        let library = dir.join(LIBRARY);
+        let aside = dir.join("original.db");
+        let files = database_files(&library);
+        std::fs::write(&files[1], b"original wal").unwrap();
+        std::fs::write(&files[2], b"original shm").unwrap();
+        let original = files.each_ref().map(|path| std::fs::read(path).unwrap());
+        assert!(replace_library(&library, &aside, Some(&dir.join("missing.db"))).is_err());
+        assert_eq!(
+            files.each_ref().map(|path| std::fs::read(path).unwrap()),
+            original
+        );
+        assert!(database_files(&aside).iter().all(|path| !path.exists()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn damaged_recovery_respects_the_live_library_lock() {
+        let dir = library("damaged-locked");
+        let reader = crate::db::Database::open_reader(&dir.join(LIBRARY)).unwrap();
+        assert!(replace_damaged(&dir, None).is_err());
+        assert!(damaged_copies(&dir).is_empty());
+        assert_eq!(albums(&dir), 1);
+        drop(reader);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn staged_snapshot_includes_committed_wal_data() {
+        let source = library("snapshot-source");
+        let dest = library("snapshot-dest");
+        let path = source.join(LIBRARY);
+        let writer = crate::db::Database::open(&path).unwrap();
+        writer.create_album("In the WAL").unwrap();
+        assert!(std::fs::metadata(&database_files(&path)[1]).unwrap().len() > 32);
+        stage_restore(&dest, &path).unwrap();
+        apply_staged_wait(&dest, Duration::ZERO).unwrap().unwrap();
+        assert_eq!(albums(&dest), 2);
+        drop(writer);
+        std::fs::remove_dir_all(source).unwrap();
+        std::fs::remove_dir_all(dest).unwrap();
+    }
+
+    #[test]
+    fn concurrent_staging_publishes_one_complete_snapshot() {
+        let first = library("stage-first");
+        let second = library("stage-second");
+        let dest = library("stage-destination");
+        crate::db::Database::open(&second.join(LIBRARY))
+            .unwrap()
+            .create_album("Second")
+            .unwrap();
+        let start = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            for source in [&first, &second] {
+                let start = &start;
+                let dest = &dest;
+                scope.spawn(move || {
+                    start.wait();
+                    stage_restore(dest, &source.join(LIBRARY)).unwrap();
+                });
+            }
+        });
+        check(&dest.join(STAGED)).unwrap();
+        apply_staged_wait(&dest, Duration::ZERO).unwrap().unwrap();
+        assert!([1, 2].contains(&albums(&dest)));
+        for dir in [first, second, dest] {
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn restore_waits_for_live_library_connections() {
+        let dir = library("restore-locked");
+        let path = dir.join(LIBRARY);
+        let backup = create(&dir).unwrap();
+        let writer = crate::db::Database::open(&path).unwrap();
+        let reader = crate::db::Database::open_reader(&path).unwrap();
+        writer.create_album("Later").unwrap();
+        stage_restore(&dir, &backup).unwrap();
+        // Untranslated, so the startup restore can show it in the language
+        // set after it.
+        assert_eq!(
+            apply_staged_wait(&dir, Duration::ZERO),
+            Some(Err(BUSY.to_owned()))
+        );
+        drop(writer);
+        assert!(apply_staged_wait(&dir, Duration::ZERO).unwrap().is_err());
+        assert_eq!(albums(&dir), 2);
+        assert!(dir.join(STAGED).exists());
+        drop(reader);
+        apply_staged_wait(&dir, Duration::ZERO).unwrap().unwrap();
+        assert_eq!(albums(&dir), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_spoiled_staged_restore_is_dropped_instead_of_retried() {
+        let dir = library("restore-spoiled");
+        std::fs::write(dir.join(STAGED), b"not a database").unwrap();
+        assert!(apply_staged_wait(&dir, Duration::ZERO).unwrap().is_err());
+        assert!(!dir.join(STAGED).exists());
+        assert_eq!(apply_staged_wait(&dir, Duration::ZERO), None);
+        assert_eq!(albums(&dir), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_library_from_elsewhere_is_restored_without_locking_its_folder() {
+        let source = library("restore-foreign-source");
+        let dest = library("restore-foreign-dest");
+        let copy = source.join("copy");
+        std::fs::create_dir(&copy).unwrap();
+        std::fs::copy(create(&source).unwrap(), copy.join(LIBRARY)).unwrap();
+        stage_restore(&dest, &copy.join(LIBRARY)).unwrap();
+        assert!(!copy.join(LIBRARY_LOCK).exists());
+        assert!(is_live_library(&dest, &dest.join(LIBRARY)));
+        assert!(!is_live_library(&dest, &copy.join(LIBRARY)));
+        std::fs::remove_dir_all(source).unwrap();
+        std::fs::remove_dir_all(dest).unwrap();
+    }
+
+    #[test]
+    fn startup_sweeps_restores_cut_short_but_keeps_what_matters() {
+        let dir = library("restore-sweep");
+        let workspace = |name: &str| {
+            let path = dir.join(format!("{WORKSPACE}{name}"));
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join(WORKSPACE_LOCK), b"").unwrap();
+            std::fs::write(path.join(SNAPSHOT), b"partial copy").unwrap();
+            path
+        };
+        let crashed = workspace("crashed");
+        let busy = workspace("busy");
+        let held = lock_file(&busy.join(WORKSPACE_LOCK)).unwrap();
+        held.lock().unwrap();
+        let kept = workspace("kept");
+        std::fs::write(kept.join(LIBRARY), b"library moved aside").unwrap();
+        // Just made, so maybe still being set up by another window.
+        assert_eq!(apply_staged(&dir), None);
+        assert!(crashed.join(SNAPSHOT).exists());
+        sweep_workspaces(&dir, Duration::ZERO);
+        assert!(!crashed.exists());
+        assert!(busy.join(SNAPSHOT).exists());
+        assert!(kept.join(LIBRARY).exists());
+        assert!(!kept.join(SNAPSHOT).exists());
+        drop(held);
+        // A restore that finishes leaves no workspace behind.
+        let backup = create(&dir).unwrap();
+        stage_restore(&dir, &backup).unwrap();
+        apply_staged_wait(&dir, Duration::ZERO).unwrap().unwrap();
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(WORKSPACE))
+            .map(|entry| entry.path())
+            .collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn concurrent_backups_publish_distinct_files() {
+        let dir = library("concurrent");
+        let start = std::sync::Barrier::new(3);
+        let paths = std::thread::scope(|scope| {
+            let jobs: Vec<_> = (0..3)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        create(&dir).unwrap()
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .map(|job| job.join().unwrap())
+                .collect::<std::collections::HashSet<_>>()
+        });
+        assert_eq!(paths.len(), 3);
+        for path in paths {
+            assert_eq!(check(&path).unwrap(), 0);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -66,6 +66,8 @@ FROM photos p WHERE ";
 
 pub struct Database {
     conn: Connection,
+    // Declared after the connection so it stays locked during SQLite cleanup.
+    _library_lock: Option<std::fs::File>,
 }
 
 /// What the catalog already knows about a file, used to skip unchanged files
@@ -122,6 +124,7 @@ impl Database {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|err| err.to_string())?;
         }
+        let _library_lock = crate::backup::lock_library_reader(path)?;
         let conn = Connection::open(path).map_err(|err| err.to_string())?;
         conn.busy_timeout(std::time::Duration::from_secs(8))
             .map_err(|err| err.to_string())?;
@@ -133,7 +136,10 @@ impl Database {
             ",
         )
         .map_err(|err| err.to_string())?;
-        let db = Self { conn };
+        let db = Self {
+            conn,
+            _library_lock,
+        };
         db.migrate()?;
         Ok(db)
     }
@@ -153,11 +159,15 @@ impl Database {
     }
 
     pub fn open_reader(path: &Path) -> Result<Self, String> {
+        let _library_lock = crate::backup::lock_library_reader(path)?;
         let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let conn = Connection::open_with_flags(path, flags).map_err(|err| err.to_string())?;
         conn.busy_timeout(std::time::Duration::from_secs(8))
             .map_err(|err| err.to_string())?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            _library_lock,
+        })
     }
 
     #[cfg(test)]

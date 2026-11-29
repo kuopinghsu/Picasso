@@ -129,6 +129,11 @@ pub(super) struct SettingsState {
     carto_key: Option<String>,
     /// A backup being made on a thread.
     backing_up: Option<Receiver<Result<PathBuf, String>>>,
+    /// A backup being staged for Restore on a thread; Picasso restarts once
+    /// it is.
+    restoring: Option<Receiver<Result<(), String>>>,
+    /// The backup is staged; Picasso restarts once nothing else is open.
+    restore_ready: bool,
     /// The outcome of the latest Back up now or Restore.
     backup_note: String,
     /// A backup picked for Restore, waiting for the user to confirm.
@@ -881,6 +886,7 @@ impl PicassoApp {
                 Err(err) => trf("Couldn't back up the library: {}", &[&err]),
             };
         }
+
         heading(ui, tr("Backups"));
         note(
             ui,
@@ -919,7 +925,8 @@ impl PicassoApp {
             }
             return;
         }
-        let busy = self.settings.backing_up.is_some();
+        let restoring = self.settings.restoring.is_some() || self.settings.restore_ready;
+        let busy = self.settings.backing_up.is_some() || restoring;
         let last = backups.first().map_or_else(
             || tr("No backup yet").to_string(),
             |newest| {
@@ -938,7 +945,7 @@ impl PicassoApp {
                 self.back_up_now(ui.ctx());
             }
             if ui
-                .button(tr("Restore…"))
+                .add_enabled(!busy, egui::Button::new(tr("Restore…")))
                 .on_hover_text(tr("Choose a backup to bring back"))
                 .clicked()
             {
@@ -951,7 +958,11 @@ impl PicassoApp {
             }
             if busy {
                 theme::spinner(ui, 14.0);
-                ui.label(tr("Backing up…"));
+                ui.label(if restoring {
+                    tr("Restoring the library…")
+                } else {
+                    tr("Backing up…")
+                });
             }
         });
         if !busy && !self.settings.backup_note.is_empty() {
@@ -993,12 +1004,65 @@ impl PicassoApp {
         }
     }
 
-    /// Stages `path` and restarts Picasso, which swaps it in at startup.
+    /// Stages `path` on a thread, as copying a large library takes a while,
+    /// then restarts Picasso, which swaps it in at startup.
     fn restore_backup(&mut self, ctx: &egui::Context, path: &Path) {
-        if let Err(err) = backup::stage_restore(&self.data_dir, path) {
-            self.settings.backup_note = trf("Couldn't use this backup: {}", &[&err]);
+        let (sender, receiver) = crossbeam_channel::bounded(1);
+        let (data_dir, path, repaint) = (self.data_dir.clone(), path.to_owned(), ctx.clone());
+        let spawned = std::thread::Builder::new()
+            .name("picasso-restore".into())
+            .spawn(move || {
+                let _ = sender.send(backup::stage_restore(&data_dir, &path));
+                repaint.request_repaint();
+            });
+        match spawned {
+            Ok(_) => {
+                self.settings.backup_note.clear();
+                self.settings.restoring = Some(receiver);
+            }
+            Err(err) => {
+                self.settings.backup_note = trf("Couldn't use this backup: {}", &[&err]);
+            }
+        }
+    }
+
+    /// Restarts Picasso once the backup Restore picked is staged. Called
+    /// every frame, so it happens even after Settings closes. The copy can
+    /// take a while, so if something was opened meanwhile, such as an editor
+    /// or another dialog, the restart waits until it is closed rather than
+    /// close it with what it holds.
+    pub(super) fn poll_restore(&mut self, ctx: &egui::Context) {
+        if let Some(staged) = self
+            .settings
+            .restoring
+            .as_ref()
+            .and_then(|done| done.try_recv().ok())
+        {
+            self.settings.restoring = None;
+            if let Err(err) = staged {
+                self.settings.backup_note =
+                    trf("Couldn't use this backup: {}", &[&backup::shown(err)]);
+                self.activity = self.settings.backup_note.clone();
+                return;
+            }
+            self.settings.restore_ready = true;
+        }
+        if !self.settings.restore_ready {
             return;
         }
+        let busy = self.theme_editor.is_some()
+            || self.track_editor.is_some()
+            || self.story.is_some()
+            || self.edit.is_some()
+            || !matches!(self.modal, Modal::None | Modal::Settings);
+        if busy {
+            let waiting = tr("Picasso restarts to restore the backup once you close what is open");
+            if self.activity != waiting {
+                self.activity = waiting.to_string();
+            }
+            return;
+        }
+        self.settings.restore_ready = false;
         match backup::relaunch() {
             Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Err(_) => {

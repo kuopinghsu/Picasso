@@ -716,6 +716,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Restore and restart", "Ripristina e riavvia"),
     ("Restart Picasso to finish restoring the backup", "Riavvia Picasso per completare il ripristino"),
     ("The library was restored from the backup", "La libreria è stata ripristinata dal backup"),
+    ("Restoring the library…", "Ripristino della libreria…"),
+    ("Close other Picasso windows before restoring the library.", "Chiudi le altre finestre di Picasso prima di ripristinare la libreria."),
+    ("The library is locked while another Picasso restores it", "La libreria è bloccata mentre un altro Picasso la ripristina"),
+    ("The restore stopped unexpectedly", "Il ripristino si è interrotto in modo imprevisto"),
+    ("Picasso restarts to restore the backup once you close what is open", "Picasso si riavvia per ripristinare il backup appena chiudi ciò che è aperto"),
     ("Couldn't restore the backup: {}", "Impossibile ripristinare il backup: {}"),
     // Date taken
     ("Adjust date…", "Regola data…"),

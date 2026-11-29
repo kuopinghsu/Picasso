@@ -916,7 +916,12 @@ impl PicassoApp {
             Some(Ok(())) => {
                 app.activity = tr("The library was restored from the backup").to_string()
             }
-            Some(Err(err)) => app.activity = trf("Couldn't restore the backup: {}", &[&err]),
+            Some(Err(err)) => {
+                app.activity = trf(
+                    "Couldn't restore the backup: {}",
+                    &[&crate::backup::shown(err)],
+                )
+            }
             None => {}
         }
         app.reload();
@@ -3598,6 +3603,7 @@ impl eframe::App for PicassoApp {
         }
         self.autosave_story(ctx);
         self.stop_unseen_clip(ctx);
+        self.poll_restore(ctx);
         // The theme editor shows the theme it edits while it is open; when
         // the system switches and the mode follows it, so does the editor.
         let system = self.theme_mode.is_dark(system_dark(ctx));

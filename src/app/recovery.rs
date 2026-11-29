@@ -19,12 +19,18 @@ use super::{about, settings::local_time, theme, theme::ThemeMode};
 
 pub(super) struct Recovery {
     data_dir: PathBuf,
+    /// Why the library didn't open, in the user's language.
     error: String,
+    /// The error says the library was only busy, not damaged.
+    busy: bool,
     /// Arrives from a thread, as checking a large library takes a while.
     findings: Option<Findings>,
     findings_rx: Receiver<Findings>,
     /// A backup or a new library took its place; only a restart is left.
     replaced: bool,
+    /// The library being replaced on a thread, as copying a large backup
+    /// takes a while.
+    replacing: Option<Receiver<Result<PathBuf, String>>>,
     logo: egui::TextureHandle,
     /// Why the latest choice didn't work.
     note: String,
@@ -101,10 +107,12 @@ impl Recovery {
             });
         Self {
             data_dir,
-            error,
+            busy: busy(&error),
+            error: backup::shown(error),
             findings: None,
             findings_rx,
             replaced: false,
+            replacing: None,
             logo: theme::load_logo(ctx),
             note: String::new(),
         }
@@ -138,17 +146,49 @@ impl Recovery {
     }
 
     fn replace(&mut self, ctx: &egui::Context, backup: Option<PathBuf>) {
-        match backup::replace_damaged(&self.data_dir, backup.as_deref()) {
+        let (sender, receiver) = mpsc::channel();
+        let (dir, repaint) = (self.data_dir.clone(), ctx.clone());
+        let spawned = std::thread::Builder::new()
+            .name("picasso-recovery-replace".into())
+            .spawn(move || {
+                let _ = sender.send(backup::replace_damaged(&dir, backup.as_deref()));
+                repaint.request_repaint();
+            });
+        match spawned {
             Ok(_) => {
-                self.replaced = true;
-                self.restart(ctx);
+                self.note.clear();
+                self.replacing = Some(receiver);
             }
             Err(err) => self.note = trf("That didn't work: {}", &[&err]),
         }
     }
 
+    /// Restarts once the library is replaced. A thread that died replaced
+    /// nothing it could report.
+    fn poll_replace(&mut self, ctx: &egui::Context) {
+        let Some(receiver) = &self.replacing else {
+            return;
+        };
+        let result = match receiver.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                Err(tr("The restore stopped unexpectedly").to_string())
+            }
+        };
+        self.replacing = None;
+        match result {
+            Ok(_) => {
+                self.replaced = true;
+                self.restart(ctx);
+            }
+            Err(err) => self.note = trf("That didn't work: {}", &[&backup::shown(err)]),
+        }
+    }
+
     fn body(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        self.poll_replace(&ctx);
         ui.label(
             RichText::new(tr("Picasso can't open its library"))
                 .size(20.0)
@@ -184,7 +224,7 @@ impl Recovery {
         ui.add_space(4.0);
         if unreadable == Some(std::io::ErrorKind::PermissionDenied) {
             note(ui, tr("Picasso isn't allowed to read the library file. Check who owns it and its permissions, then try again."));
-        } else if busy(&self.error) || unreadable.is_some() {
+        } else if self.busy || unreadable.is_some() {
             note(ui, tr("Another program may be using the library, such as a backup or sync tool. Close it, then try again."));
         } else if findings.is_none() {
             note(ui, tr("Checking the library…"));
@@ -203,14 +243,23 @@ impl Recovery {
             ui.add_space(10.0);
             button.clicked()
         };
-        if choice(
-            ui,
-            tr("Try again"),
-            tr("Opens Picasso again, for when the library was only busy."),
-        ) {
+        // Restarting now would cut the replacement short.
+        if self.replacing.is_none()
+            && choice(
+                ui,
+                tr("Try again"),
+                tr("Opens Picasso again, for when the library was only busy."),
+            )
+        {
             self.restart(&ctx);
         }
-        if damaged && !self.replaced {
+        if self.replacing.is_some() {
+            ui.horizontal(|ui| {
+                theme::spinner(ui, 14.0);
+                ui.label(RichText::new(tr("Restoring the library…")).color(theme::text()));
+            });
+            ui.add_space(10.0);
+        } else if damaged && !self.replaced {
             let kept = tr("The library that can't be opened stays in the same folder, renamed picasso-damaged with today's date.");
             if let Some((path, made_at)) = findings.and_then(|(_, backup)| backup) {
                 let label = trf("Restore the backup of {}", &[&local_time(made_at)]);
@@ -229,7 +278,8 @@ impl Recovery {
             if ui.button(tr("Open library folder")).clicked() {
                 let _ = open::that(&self.data_dir);
             }
-            if ui.button(tr("Quit")).clicked() {
+            // Quitting now would cut the replacement short.
+            if self.replacing.is_none() && ui.button(tr("Quit")).clicked() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         });
@@ -242,6 +292,12 @@ impl Recovery {
 
 impl eframe::App for Recovery {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        // The window stays until the library is in place, or the next start
+        // would find none and begin an empty one.
+        if self.replacing.is_some() && ui.ctx().input(|input| input.viewport().close_requested()) {
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::sidebar()))
             .show(ui, |ui| {
@@ -251,7 +307,7 @@ impl eframe::App for Recovery {
                         ui.set_width(560.0);
                         let mut close = false;
                         about::title_bar(ui, &self.logo, "Picasso", &mut close);
-                        if close {
+                        if close && self.replacing.is_none() {
                             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                         }
                         egui::Frame::new()

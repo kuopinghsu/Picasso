@@ -269,7 +269,11 @@ impl PicassoApp {
 fn pill(painter: &egui::Painter, center: Pos2, text: &str) {
     let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(12.0), WHITE);
     let rect = Rect::from_center_size(center, galley.size() + Vec2::new(16.0, 8.0));
-    painter.rect_filled(rect, 10, Color32::from_black_alpha(160));
+    painter.rect_filled(
+        rect,
+        theme::pill_radius(rect),
+        Color32::from_black_alpha(160),
+    );
     painter.galley(rect.center() - galley.size() * 0.5, galley, WHITE);
 }
 

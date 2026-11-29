@@ -4,7 +4,7 @@
 //! store and only a reference to it to the library (`docs/TRAVEL.md`).
 
 use crossbeam_channel::Receiver;
-use eframe::egui::{self, Margin, RichText};
+use eframe::egui::{self, RichText};
 
 use crate::db::Site;
 use crate::i18n::{tr, trf};
@@ -57,8 +57,8 @@ impl PicassoApp {
         egui::Frame::new()
             .fill(theme::tray())
             .stroke(egui::Stroke::new(1.0, theme::hairline()))
-            .corner_radius(8)
-            .inner_margin(Margin::symmetric(10, 8))
+            .corner_radius(theme::CARD_RADIUS)
+            .inner_margin(theme::CARD_MARGIN)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 egui::ScrollArea::vertical()

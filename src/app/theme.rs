@@ -29,8 +29,25 @@ const DANGER: Color32 = Color32::from_rgb(0xD9, 0x3A, 0x3A);
 /// Marks drawn over a photo or on a dark badge, in either theme.
 pub const WHITE: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
 
+// Corner rounding, from the smallest shapes to the largest, so that things
+// of a kind are rounded alike on every page.
+/// Small labels on a panel: badges, key caps, a row's stripe.
+pub const CHIP_RADIUS: u8 = 4;
+/// Buttons, fields, and the other controls.
 pub const RADIUS: u8 = 6;
+/// Cards that group part of a page, menus and popups, and the highlight on
+/// a list's rows taller than a control. A row as tall as a control is
+/// highlighted like one, with [`RADIUS`].
+pub const CARD_RADIUS: u8 = 8;
+/// Thumbnails in the grid.
 pub const THUMB_RADIUS: u8 = 8;
+/// Thumbnails in a strip: the viewer's film strip and the tray.
+pub const SMALL_THUMB_RADIUS: u8 = 5;
+/// Windows and dialogs.
+pub const DIALOG_RADIUS: u8 = 12;
+
+/// Padding inside a card.
+pub const CARD_MARGIN: egui::Margin = egui::Margin::symmetric(12, 10);
 
 /// The theme the user picked. `System` follows the operating system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -426,7 +443,7 @@ fn visuals(dark: bool) -> egui::Visuals {
     visuals.panel_fill = p.bg;
     visuals.window_fill = p.window;
     visuals.window_stroke = Stroke::new(1.0, p.hairline);
-    visuals.window_corner_radius = CornerRadius::same(12);
+    visuals.window_corner_radius = CornerRadius::same(DIALOG_RADIUS);
     visuals.window_shadow = Shadow {
         offset: [0, 10],
         blur: 28,
@@ -439,7 +456,7 @@ fn visuals(dark: bool) -> egui::Visuals {
         spread: 0,
         color: Color32::from_black_alpha(if dark { 90 } else { 28 }),
     };
-    visuals.menu_corner_radius = CornerRadius::same(8);
+    visuals.menu_corner_radius = CornerRadius::same(CARD_RADIUS);
     visuals.extreme_bg_color = p.field;
     visuals.faint_bg_color = p.faint;
     visuals.selection.bg_fill = p.selection;
@@ -480,6 +497,12 @@ fn round_widgets(visuals: &mut egui::Visuals) {
         state.corner_radius = CornerRadius::same(RADIUS);
         state.expansion = 0.0;
     }
+}
+
+/// Rounding that makes `rect` a pill, its ends half circles: the dark labels
+/// and notes laid over photos and pages.
+pub fn pill_radius(rect: Rect) -> CornerRadius {
+    CornerRadius::same((rect.height() / 2.0).round().clamp(0.0, 255.0) as u8)
 }
 
 pub fn primary_button(text: &str) -> egui::Button<'static> {

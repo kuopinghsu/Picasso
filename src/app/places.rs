@@ -967,7 +967,6 @@ impl PicassoApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
                     .inner_margin(12.0)
-                    .corner_radius(10.0)
                     .show(ui, |ui| {
                         ui.set_width(WIDTH);
                         ui.horizontal(|ui| {
@@ -1270,7 +1269,8 @@ impl PicassoApp {
             self.map_hot = Some(key);
         }
         if over || self.map_hover == Some(key) {
-            ui.painter().rect_filled(rect, 8, theme::select());
+            ui.painter()
+                .rect_filled(rect, theme::CARD_RADIUS, theme::select());
         }
         let inner = rect.shrink(8.0);
         let count = members.len();
@@ -1380,7 +1380,7 @@ impl PicassoApp {
         let painter = ui.painter();
         if ui.rect_contains_pointer(rect) {
             self.track_hot = Some(index);
-            painter.rect_filled(rect, 8, theme::select());
+            painter.rect_filled(rect, theme::CARD_RADIUS, theme::select());
         }
         let mid = rect.left() + 15.0;
         painter.line_segment(

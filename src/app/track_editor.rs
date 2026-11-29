@@ -1681,7 +1681,7 @@ fn track_header(ui: &mut egui::Ui, editor: &mut TrackEditor, close: &mut bool) {
             }
             ui.add(egui::Separator::default().vertical().spacing(14.0));
             ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.spacing_mut().item_spacing.y = 2.0;
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     ui.label(
@@ -1745,6 +1745,8 @@ fn save_buttons(ui: &mut egui::Ui, editor: &mut TrackEditor) {
         }
     };
     ui.scope(|ui| {
+        // A hairline between Save and its menu, so they read as one split
+        // button.
         ui.spacing_mut().item_spacing.x = 1.0;
         ui.spacing_mut().button_padding.x = 7.0;
         let more = ui.add(theme::primary_button(" "));
@@ -2342,14 +2344,14 @@ fn panel_card() -> egui::Frame {
     egui::Frame::new()
         .fill(theme::bg())
         .stroke(Stroke::new(1.0, theme::hairline()))
-        .corner_radius(8)
-        .inner_margin(Margin::same(10))
+        .corner_radius(theme::CARD_RADIUS)
+        .inner_margin(theme::CARD_MARGIN)
 }
 
 fn badge(ui: &mut egui::Ui, text: &str) {
     egui::Frame::new()
         .fill(theme::well())
-        .corner_radius(4)
+        .corner_radius(theme::CHIP_RADIUS)
         .inner_margin(Margin::symmetric(5, 1))
         .show(ui, |ui| {
             ui.label(
@@ -2360,6 +2362,9 @@ fn badge(ui: &mut egui::Ui, text: &str) {
             )
         });
 }
+
+/// Margin between a card floating over the map and its buttons.
+const FLOATING_MARGIN: u8 = 4;
 
 /// A card floating over the map in `within`, placed by its `pivot` at `at`.
 fn floating<R>(
@@ -2379,9 +2384,11 @@ fn floating<R>(
             egui::Frame::new()
                 .fill(theme::bg())
                 .stroke(Stroke::new(1.0, theme::hairline()))
-                .corner_radius(10)
+                // More than its buttons' by the margin, so it wraps them
+                // evenly.
+                .corner_radius(theme::RADIUS + FLOATING_MARGIN)
                 .shadow(theme::card_shadow())
-                .inner_margin(Margin::same(4))
+                .inner_margin(Margin::same(FLOATING_MARGIN as i8))
                 .show(ui, add)
                 .inner
         })

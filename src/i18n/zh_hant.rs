@@ -719,6 +719,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Restoring the library…", "正在還原圖庫…"),
     ("Close other Picasso windows before restoring the library.", "請先關閉其他 Picasso 視窗，再還原圖庫。"),
     ("The library is locked while another Picasso restores it", "另一個 Picasso 正在還原圖庫，圖庫已鎖定"),
+    ("The backup stopped unexpectedly", "備份意外中止"),
     ("The restore stopped unexpectedly", "還原意外中止"),
     ("Picasso restarts to restore the backup once you close what is open", "關閉已開啟的內容後，Picasso 會重新啟動以還原備份"),
     ("Couldn't restore the backup: {}", "無法還原備份：{}"),

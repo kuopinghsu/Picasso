@@ -457,7 +457,7 @@ impl PicassoApp {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = Vec2::splat(14.0);
+                    ui.spacing_mut().item_spacing = Vec2::splat(CARD_GAP);
                     for trip in &trips {
                         let (rect, response) = ui.allocate_exact_size(CARD, egui::Sense::click());
                         let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -468,19 +468,19 @@ impl PicassoApp {
                             egui::WidgetInfo::labeled(egui::Role::Button, true, &name)
                         });
                         let hovered = response.hovered() || response.has_focus();
-                        painter.rect_filled(rect, 8, theme::sidebar());
+                        painter.rect_filled(rect, theme::CARD_RADIUS, theme::sidebar());
                         if hovered {
                             painter.rect_stroke(
                                 rect,
-                                8,
+                                theme::CARD_RADIUS,
                                 egui::Stroke::new(2.0, theme::button()),
                                 egui::StrokeKind::Inside,
                             );
                         }
                         let cover =
                             egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 150.0))
-                                .shrink(6.0);
-                        painter.rect_filled(cover, 6, theme::placeholder());
+                                .shrink(COVER_INSET);
+                        painter.rect_filled(cover, theme::RADIUS, theme::placeholder());
                         if let Some(photo) = self.cover_of(trip.id) {
                             self.ensure_thumb(photo.id, &photo.path);
                             if let Some((texture, w, h)) = self.thumb_texture(photo.id) {
@@ -490,13 +490,13 @@ impl PicassoApp {
                                     cover,
                                     theme::cover_uv(w, h),
                                     photo.rotation,
-                                    6.0,
+                                    f32::from(theme::RADIUS),
                                 );
                             }
                         }
                         let mut y = cover.bottom() + 8.0;
-                        let left = rect.left() + 12.0;
-                        let width = rect.width() - 24.0;
+                        let left = rect.left() + CARD_TEXT_MARGIN;
+                        let width = rect.width() - 2.0 * CARD_TEXT_MARGIN;
                         // One line each, ending in "…" at the card's edge.
                         let mut line = |text: String, size: f32, color: egui::Color32| {
                             let mut job = egui::text::LayoutJob::simple_singleline(
@@ -1204,7 +1204,7 @@ impl PicassoApp {
         let mut close = false;
         let mut create = false;
         let response = egui::Modal::new(egui::Id::unique("new-story")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(440.0);
+            ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, tr("New story"), &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -1273,7 +1273,7 @@ impl PicassoApp {
         // a last card that starts a new one.
         let mut new_story: Option<egui::Response> = None;
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::splat(12.0);
+            ui.spacing_mut().item_spacing = Vec2::splat(CARD_GAP);
             for story in &stories {
                 let name = story_name(story);
                 let (rect, card) = ui.allocate_exact_size(STORY_CARD, egui::Sense::click());
@@ -1282,18 +1282,18 @@ impl PicassoApp {
                     .on_hover_text(tr("Click to edit. Right-click for more."));
                 card.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
                 let painter = ui.painter_at(rect);
-                painter.rect_filled(rect, 8, theme::sidebar());
+                painter.rect_filled(rect, theme::CARD_RADIUS, theme::sidebar());
                 if card.hovered() || card.has_focus() {
                     painter.rect_stroke(
                         rect,
-                        8,
+                        theme::CARD_RADIUS,
                         egui::Stroke::new(2.0, theme::button()),
                         egui::StrokeKind::Inside,
                     );
                 }
-                let cover =
-                    egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 76.0)).shrink(5.0);
-                painter.rect_filled(cover, 6, theme::placeholder());
+                let cover = egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 76.0))
+                    .shrink(COVER_INSET);
+                painter.rect_filled(cover, theme::RADIUS, theme::placeholder());
                 if let Some(photo) = self.story_cover(story).and_then(|id| self.db.photo(id)) {
                     self.ensure_thumb(photo.id, &photo.path);
                     if let Some((texture, w, h)) = self.thumb_texture(photo.id) {
@@ -1303,7 +1303,7 @@ impl PicassoApp {
                             cover,
                             theme::cover_uv(w, h),
                             photo.rotation,
-                            6.0,
+                            f32::from(theme::RADIUS),
                         );
                     }
                 }
@@ -1323,19 +1323,23 @@ impl PicassoApp {
                 );
                 let badge_rect = egui::Rect::from_min_size(
                     egui::pos2(
-                        rect.right() - 8.0 - badge.size().x - 12.0,
+                        rect.right() - CARD_TEXT_MARGIN - badge.size().x - 12.0,
                         line - badge.size().y / 2.0 - 2.0,
                     ),
                     badge.size() + Vec2::new(12.0, 4.0),
                 );
-                painter.rect_filled(badge_rect, 8, color.gamma_multiply(0.15));
+                painter.rect_filled(
+                    badge_rect,
+                    theme::pill_radius(badge_rect),
+                    color.gamma_multiply(0.15),
+                );
                 painter.galley(badge_rect.min + Vec2::new(6.0, 2.0), badge, color);
                 let title = painter.layout_no_wrap(
                     name.clone(),
                     egui::FontId::proportional(13.5),
                     theme::text(),
                 );
-                let left = rect.left() + 9.0;
+                let left = rect.left() + CARD_TEXT_MARGIN;
                 let clip = egui::Rect::from_min_max(
                     egui::pos2(left, line - title.size().y / 2.0),
                     egui::pos2(badge_rect.left() - 6.0, line + title.size().y / 2.0),
@@ -1377,9 +1381,11 @@ impl PicassoApp {
                 theme::muted()
             };
             let painter = ui.painter_at(rect);
+            // Set in by its outline's width, so rounded a little less to stay
+            // even with the cards beside it.
             painter.rect_stroke(
                 rect.shrink(1.0),
-                8,
+                theme::CARD_RADIUS - 1,
                 egui::Stroke::new(1.0, color.gamma_multiply(0.45)),
                 egui::StrokeKind::Inside,
             );
@@ -1584,7 +1590,7 @@ impl PicassoApp {
         let mut close = false;
         let mut locate: Option<i64> = None;
         let response = egui::Modal::new(egui::Id::unique("trip-unavailable")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(560.0);
+            ui.set_width(WIDE_DIALOG);
             about::title_bar(ui, &self.logo, tr("Unavailable photos"), &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -2208,7 +2214,7 @@ impl PicassoApp {
             tr("Edit resource")
         };
         let response = egui::Modal::new(egui::Id::unique("trip-resource")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(440.0);
+            ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, title, &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -2294,7 +2300,7 @@ impl PicassoApp {
         let mut look_up = false;
         let allowed = self.config.flag("place_lookup").unwrap_or(false);
         let response = egui::Modal::new(egui::Id::unique("trip-place")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(400.0);
+            ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, tr("Edit place"), &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -2380,7 +2386,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trip-day"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(400.0);
+                ui.set_width(SHORT_DIALOG);
                 about::title_bar(ui, &self.logo, tr("Edit day"), &mut close);
                 egui::Frame::new()
                     .inner_margin(Margin::symmetric(20, 14))
@@ -2511,7 +2517,7 @@ impl PicassoApp {
         let mut close = false;
         let mut create: Option<TripCandidate> = None;
         let response = egui::Modal::new(egui::Id::unique("suggest-trips")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(560.0);
+            ui.set_width(WIDE_DIALOG);
             ui.set_max_width(560.0);
             about::title_bar(ui, &self.logo, tr("Suggest trips"), &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
@@ -2671,7 +2677,7 @@ impl PicassoApp {
             tr("New trip")
         };
         let response = egui::Modal::new(egui::Id::unique("trip-details")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(460.0);
+            ui.set_width(FORM_DIALOG);
             about::title_bar(ui, &self.logo, title, &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -2795,7 +2801,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("add-to-trip"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(400.0);
+                ui.set_width(SHORT_DIALOG);
                 about::title_bar(
                     ui,
                     &self.logo,
@@ -2846,7 +2852,7 @@ impl PicassoApp {
         let mut close = false;
         let mut delete = false;
         let response = egui::Modal::new(egui::Id::unique("delete-trip")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(420.0);
+            ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, &trf("Delete “{}”?", &[&dialog.name]), &mut close);
             egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
                 let impact = &dialog.impact;
@@ -2902,6 +2908,16 @@ const DAY_CHIPS: usize = 5;
 const ROW_LABEL: f32 = 64.0;
 /// A Story's card on the trip page.
 const STORY_CARD: Vec2 = Vec2::new(168.0, 108.0);
+/// Widths of the Trip dialogs: short forms and questions, the trip's own
+/// details, and the dialogs that list photos or suggestions.
+const SHORT_DIALOG: f32 = 420.0;
+const FORM_DIALOG: f32 = 460.0;
+const WIDE_DIALOG: f32 = 560.0;
+/// Trip and Story cards alike: the gap between cards, how far a card's
+/// cover is set in from its edges, and the margin of the text under it.
+const CARD_GAP: f32 = 12.0;
+const COVER_INSET: f32 = 6.0;
+const CARD_TEXT_MARGIN: f32 = 12.0;
 
 /// One of the trip's rows: its name in a column of its own, and its chips
 /// after it, wrapping under the first chip rather than under the name.

@@ -33,6 +33,9 @@ pub const LOCKED: &str = "The library is locked while another Picasso restores i
 const MOVE_WAIT: Duration = Duration::from_secs(10);
 /// A workspace this new may still be being set up, so a sweep spares it.
 const WORKSPACE_GRACE: Duration = Duration::from_secs(60);
+/// Where files can't be locked, a sweep can't tell a workspace in use, so
+/// it waits until one is older than any restore could take.
+const WORKSPACE_ABANDONED: Duration = Duration::from_secs(86_400);
 const PREFIX: &str = "picasso-";
 const STAMP: &str = "%Y%m%d-%H%M%S";
 /// Backups kept; older ones are deleted after each new one.
@@ -49,6 +52,33 @@ pub struct Backup {
 
 pub fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("backups")
+}
+
+/// Whether the filesystem can't lock files at all, as some network shares
+/// can't. Picasso then works without its locks, as it did before it had
+/// them, rather than not at all.
+fn no_locks(err: &std::io::Error) -> bool {
+    if err.kind() == std::io::ErrorKind::Unsupported {
+        return true;
+    }
+    #[cfg(unix)]
+    let codes = [libc::ENOLCK, libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOSYS];
+    // ERROR_INVALID_FUNCTION and ERROR_NOT_SUPPORTED.
+    #[cfg(windows)]
+    let codes = [1, 50];
+    #[cfg(not(any(unix, windows)))]
+    let codes: [i32; 0] = [];
+    err.raw_os_error().is_some_and(|code| codes.contains(&code))
+}
+
+/// Waits for and takes the exclusive lock on `file`, or goes on without it
+/// where the filesystem has no locks.
+fn hold(file: File) -> Result<Option<File>, String> {
+    match file.lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(err) if no_locks(&err) => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
 }
 
 fn lock_file(path: &Path) -> Result<File, String> {
@@ -86,6 +116,7 @@ pub(crate) fn lock_library_reader(path: &Path) -> Result<Option<File>, String> {
                 std::thread::sleep(Duration::from_millis(50));
             }
             Err(TryLockError::WouldBlock) => return Err(LOCKED.to_owned()),
+            Err(TryLockError::Error(err)) if no_locks(&err) => return Ok(None),
             Err(TryLockError::Error(err)) => return Err(err.to_string()),
         }
     }
@@ -142,8 +173,7 @@ pub fn create(data_dir: &Path) -> Result<PathBuf, String> {
 fn create_backup(data_dir: &Path) -> Result<PathBuf, String> {
     let folder = dir(data_dir);
     std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
-    let lock = lock_file(&data_dir.join(BACKUP_LOCK))?;
-    lock.lock().map_err(|err| err.to_string())?;
+    let _lock = hold(lock_file(&data_dir.join(BACKUP_LOCK))?)?;
     let mut stamp = Local::now();
     let target = loop {
         let path = folder.join(format!("{PREFIX}{}.db", stamp.format(STAMP)));
@@ -193,8 +223,7 @@ pub fn check(path: &Path) -> Result<i64, String> {
 /// Stages `backup` to replace the library the next time Picasso starts.
 pub fn stage_restore(data_dir: &Path, backup: &Path) -> Result<(), String> {
     with_restore_snapshot(data_dir, backup, |snapshot| {
-        let lock = lock_file(&data_dir.join(RESTORE_LOCK))?;
-        lock.lock().map_err(|err| err.to_string())?;
+        let _lock = hold(lock_file(&data_dir.join(RESTORE_LOCK))?)?;
         std::fs::rename(snapshot, data_dir.join(STAGED)).map_err(|err| err.to_string())
     })
 }
@@ -215,15 +244,8 @@ impl Workspace {
             .map_err(|_| "Could not generate a restore workspace name".to_owned())?;
         let dir = data_dir.join(format!("{WORKSPACE}{:032x}", u128::from_ne_bytes(random)));
         std::fs::create_dir(&dir).map_err(|err| err.to_string())?;
-        let lock = lock_file(&dir.join(WORKSPACE_LOCK)).and_then(|lock| {
-            lock.lock().map_err(|err| err.to_string())?;
-            Ok(lock)
-        });
-        match lock {
-            Ok(lock) => Ok(Self {
-                dir,
-                lock: Some(lock),
-            }),
+        match lock_file(&dir.join(WORKSPACE_LOCK)).and_then(hold) {
+            Ok(lock) => Ok(Self { dir, lock }),
             Err(err) => {
                 let _ = std::fs::remove_file(dir.join(WORKSPACE_LOCK));
                 let _ = std::fs::remove_dir(&dir);
@@ -277,7 +299,13 @@ fn sweep_workspaces(data_dir: &Path, grace: Duration) {
         else {
             continue;
         };
-        if lock.try_lock().is_err() {
+        // The snapshot changes while a restore writes it; the folder doesn't.
+        let age = [dir.clone(), dir.join(SNAPSHOT)]
+            .iter()
+            .filter_map(|path| path.metadata().and_then(|meta| meta.modified()).ok())
+            .filter_map(|modified| modified.elapsed().ok())
+            .min();
+        if !abandoned(lock.try_lock(), age) {
             continue;
         }
         for path in database_files(&dir.join(SNAPSHOT)) {
@@ -286,6 +314,19 @@ fn sweep_workspaces(data_dir: &Path, grace: Duration) {
         drop(lock);
         let _ = std::fs::remove_file(dir.join(WORKSPACE_LOCK));
         let _ = std::fs::remove_dir(&dir);
+    }
+}
+
+/// Whether a workspace may be swept, from trying its lock and how long ago
+/// anything in it last changed: no restore holds it, or, where files can't
+/// be locked, it is too old for one to.
+fn abandoned(lock: Result<(), TryLockError>, age: Option<Duration>) -> bool {
+    match lock {
+        Ok(()) => true,
+        Err(TryLockError::Error(err)) if no_locks(&err) => {
+            age.is_some_and(|age| age >= WORKSPACE_ABANDONED)
+        }
+        Err(_) => false,
     }
 }
 
@@ -322,16 +363,19 @@ fn with_restore_snapshot<T>(
     result
 }
 
-fn lock_library_for_restore(data_dir: &Path, wait: Duration) -> Result<File, String> {
+/// The exclusive lock on the library, or `None` where the filesystem has
+/// no locks.
+fn lock_library_for_restore(data_dir: &Path, wait: Duration) -> Result<Option<File>, String> {
     let lock = lock_file(&data_dir.join(LIBRARY_LOCK))?;
     let start = Instant::now();
     loop {
         match lock.try_lock() {
-            Ok(()) => return Ok(lock),
+            Ok(()) => return Ok(Some(lock)),
             Err(TryLockError::WouldBlock) if start.elapsed() < wait => {
                 std::thread::sleep(Duration::from_millis(50));
             }
             Err(TryLockError::WouldBlock) => return Err(BUSY.to_owned()),
+            Err(TryLockError::Error(err)) if no_locks(&err) => return Ok(None),
             Err(TryLockError::Error(err)) => return Err(err.to_string()),
         }
     }
@@ -352,8 +396,7 @@ fn apply_staged_wait(data_dir: &Path, wait: Duration) -> Option<Result<(), Strin
     }
     let result = (|| {
         let _library = lock_library_for_restore(data_dir, wait)?;
-        let lock = lock_file(&data_dir.join(RESTORE_LOCK))?;
-        lock.lock().map_err(|err| err.to_string())?;
+        let _lock = hold(lock_file(&data_dir.join(RESTORE_LOCK))?)?;
         Ok(staged.exists().then(|| swap_in(data_dir, &staged)))
     })();
     match result {
@@ -395,8 +438,7 @@ fn swap_in(data_dir: &Path, staged: &Path) -> Result<(), String> {
 pub fn replace_damaged(data_dir: &Path, backup: Option<&Path>) -> Result<PathBuf, String> {
     let replace = |snapshot: Option<&Path>| {
         let _library = lock_library_for_restore(data_dir, Duration::ZERO)?;
-        let lock = lock_file(&data_dir.join(RESTORE_LOCK))?;
-        lock.lock().map_err(|err| err.to_string())?;
+        let _lock = hold(lock_file(&data_dir.join(RESTORE_LOCK))?)?;
         replace_damaged_locked(data_dir, snapshot)
     };
     match backup {
@@ -640,6 +682,37 @@ mod tests {
         apply_staged_wait(&dir, Duration::ZERO).unwrap().unwrap();
         assert_eq!(albums(&dir), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_filesystem_without_locks_is_told_apart_from_a_lock_that_failed() {
+        assert!(no_locks(&std::io::Error::from(
+            std::io::ErrorKind::Unsupported
+        )));
+        #[cfg(unix)]
+        assert!(no_locks(&std::io::Error::from_raw_os_error(libc::ENOLCK)));
+        assert!(!no_locks(&std::io::Error::from(
+            std::io::ErrorKind::PermissionDenied
+        )));
+    }
+
+    #[test]
+    fn without_locks_only_long_abandoned_workspaces_are_swept() {
+        let unsupported = || {
+            Err(TryLockError::Error(std::io::Error::from(
+                std::io::ErrorKind::Unsupported,
+            )))
+        };
+        let hour = Duration::from_secs(3_600);
+        assert!(abandoned(Ok(()), Some(hour)));
+        assert!(!abandoned(Err(TryLockError::WouldBlock), Some(hour * 48)));
+        assert!(!abandoned(unsupported(), Some(hour)));
+        assert!(!abandoned(unsupported(), None));
+        assert!(abandoned(unsupported(), Some(hour * 25)));
+        let failed = Err(TryLockError::Error(std::io::Error::from(
+            std::io::ErrorKind::PermissionDenied,
+        )));
+        assert!(!abandoned(failed, Some(hour * 48)));
     }
 
     #[test]

@@ -28,11 +28,14 @@ const SAVE_WITHIN: Duration = Duration::from_secs(5);
 const PHOTO_MAX_HEIGHT: f32 = 520.0;
 /// Height of a toolbar's buttons, on the page and on photos alike.
 const TOOL: f32 = 28.0;
-/// Rounding of a toolbar's buttons; the bar's is a little more, to wrap them.
-const TOOL_RADIUS: u8 = 6;
-/// Rounding of what frames part of the page, as of the menus: a chosen
-/// block, a Practical info box, and an empty place to fill.
-const CORNER: u8 = 8;
+/// Rounding of a toolbar's buttons, as of every button; the bar's is more by
+/// its margin, so it wraps them evenly.
+const TOOL_RADIUS: u8 = theme::RADIUS;
+/// Margin between a toolbar and its buttons.
+const TOOL_MARGIN: u8 = 3;
+/// Rounding of what frames part of the page, as of cards and menus: a
+/// chosen block, a Practical info box, and an empty place to fill.
+const CORNER: u8 = theme::CARD_RADIUS;
 /// Height of the tools floating above a block: a toolbar's buttons, its
 /// margin, and its outline.
 const TOOLS_HEIGHT: f32 = TOOL + 8.0;
@@ -2569,7 +2572,7 @@ impl PicassoApp {
             return;
         };
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 6, theme::placeholder());
+        painter.rect_filled(rect, theme::RADIUS, theme::placeholder());
         let (lat, lon) = crate::geo::world_to_latlon(view.x, view.y, view.zoom);
         let map = super::places::MapView {
             lat,
@@ -4207,8 +4210,8 @@ fn tool_bar<R>(ui: &mut egui::Ui, surface: Surface, add: impl FnOnce(&mut egui::
         Surface::Photo => egui::Frame::new().fill(egui::Color32::from_black_alpha(170)),
     };
     frame
-        .corner_radius(TOOL_RADIUS + 3)
-        .inner_margin(Margin::same(3))
+        .corner_radius(TOOL_RADIUS + TOOL_MARGIN)
+        .inner_margin(Margin::same(TOOL_MARGIN as i8))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 tool_style(ui, surface);
@@ -4950,7 +4953,7 @@ fn info_block(
     let frame = egui::Frame::new()
         .stroke(egui::Stroke::new(1.0, theme::hairline()))
         .corner_radius(CORNER)
-        .inner_margin(Margin::symmetric(12, 10));
+        .inner_margin(theme::CARD_MARGIN);
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         let edit = egui::TextEdit::singleline(title)

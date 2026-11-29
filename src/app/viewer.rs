@@ -801,17 +801,24 @@ impl PicassoApp {
                             rect,
                             theme::cover_uv(w, h),
                             rotation,
-                            5.0,
+                            f32::from(theme::SMALL_THUMB_RADIUS),
                         );
                     } else {
-                        ui.painter().rect_filled(rect, 5, theme::placeholder());
+                        ui.painter().rect_filled(
+                            rect,
+                            theme::SMALL_THUMB_RADIUS,
+                            theme::placeholder(),
+                        );
                     }
                     if is_video {
                         paint_play_button(ui.painter(), rect.center(), 11.0);
                     }
                     if index != current && !response.hovered() {
-                        ui.painter()
-                            .rect_filled(rect, 5, Color32::from_black_alpha(110));
+                        ui.painter().rect_filled(
+                            rect,
+                            theme::SMALL_THUMB_RADIUS,
+                            Color32::from_black_alpha(110),
+                        );
                     }
                     if self.edits.contains_key(&id) {
                         theme::paint_edit_mark(
@@ -823,7 +830,7 @@ impl PicassoApp {
                     if index == current {
                         ui.painter().rect_stroke(
                             rect,
-                            6,
+                            theme::SMALL_THUMB_RADIUS,
                             egui::Stroke::new(2.0, theme::accent()),
                             egui::StrokeKind::Outside,
                         );
@@ -1189,7 +1196,11 @@ fn paint_notice(ui: &egui::Ui, stage: Rect, text: &str) {
         Pos2::new(stage.center().x, stage.bottom() - 40.0),
         galley.size() + Vec2::new(28.0, 16.0),
     );
-    painter.rect_filled(pill, 8, Color32::from_black_alpha(180));
+    painter.rect_filled(
+        pill,
+        theme::pill_radius(pill),
+        Color32::from_black_alpha(180),
+    );
     painter.galley(pill.center() - galley.size() / 2.0, galley, WHITE);
     let response = ui.interact(pill, egui::Id::unique("viewer-notice"), Sense::hover());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));

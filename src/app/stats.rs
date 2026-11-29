@@ -674,7 +674,11 @@ impl PicassoApp {
             rect.min + Vec2::new(12.0, 12.0),
             kicker.size() + Vec2::new(18.0, 8.0),
         );
-        painter.rect_filled(pill, 11, Color32::from_black_alpha(120));
+        painter.rect_filled(
+            pill,
+            theme::pill_radius(pill),
+            Color32::from_black_alpha(120),
+        );
         painter.galley(pill.min + Vec2::new(9.0, 4.0), kicker, WHITE);
         let inner = rect.shrink(16.0);
         let sub = truncated(
@@ -2446,7 +2450,7 @@ fn legend_row(
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     if lit || response.hovered() {
-        painter.rect_filled(rect, 6, theme::hover());
+        painter.rect_filled(rect, theme::RADIUS, theme::hover());
     }
     painter.circle_filled(Pos2::new(rect.left() + 10.0, rect.center().y), 4.5, color);
     let figure = painter.layout_no_wrap(
@@ -2690,7 +2694,7 @@ fn bar_row(ui: &mut egui::Ui, name: &str, count: usize, most: usize, total: usiz
         .on_hover_text(tr("Show these photos"));
     let painter = ui.painter();
     if response.hovered() {
-        painter.rect_filled(rect, 8, theme::hover());
+        painter.rect_filled(rect, theme::CARD_RADIUS, theme::hover());
     }
     let inner = rect.shrink2(Vec2::new(8.0, 6.0));
     let figure = format!("{}  {}%", grouped(count), percent(count, total));

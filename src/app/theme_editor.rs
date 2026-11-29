@@ -288,7 +288,7 @@ impl ThemeEditor {
         let mono = FontId::monospace(12.5);
         egui::Frame::new()
             .fill(fill)
-            .corner_radius(4)
+            .corner_radius(theme::CHIP_RADIUS)
             .inner_margin(egui::Margin::symmetric(6, 2))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());

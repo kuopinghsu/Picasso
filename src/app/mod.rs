@@ -2158,14 +2158,15 @@ impl PicassoApp {
                     rect,
                     theme::cover_uv(w, h),
                     *rotation,
-                    5.0,
+                    f32::from(theme::SMALL_THUMB_RADIUS),
                 );
             } else {
-                ui.painter().rect_filled(rect, 5, theme::placeholder());
+                ui.painter()
+                    .rect_filled(rect, theme::SMALL_THUMB_RADIUS, theme::placeholder());
             }
             ui.painter().rect_stroke(
                 rect,
-                5,
+                theme::SMALL_THUMB_RADIUS,
                 egui::Stroke::new(1.0, Color32::from_black_alpha(20)),
                 egui::StrokeKind::Inside,
             );

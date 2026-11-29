@@ -509,7 +509,7 @@ impl PicassoApp {
             Color32::from_black_alpha(150)
         };
         let painter = ui.painter();
-        painter.rect_filled(pill, 8, fill);
+        painter.rect_filled(pill, theme::pill_radius(pill), fill);
         // Two cards, one behind the other.
         let card = Rect::from_min_size(
             pill.left_center() + Vec2::new(6.0, -icon.y / 2.0 + 2.0),

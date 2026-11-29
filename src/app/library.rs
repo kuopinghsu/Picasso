@@ -841,7 +841,11 @@ impl PicassoApp {
         let pill = |text: String, left_top: Pos2| {
             let galley = painter.layout_no_wrap(text, FontId::proportional(10.5), WHITE);
             let back = Rect::from_min_size(left_top, galley.size() + Vec2::new(10.0, 4.0));
-            painter.rect_filled(back, 5, Color32::from_black_alpha(150));
+            painter.rect_filled(
+                back,
+                theme::pill_radius(back),
+                Color32::from_black_alpha(150),
+            );
             painter.galley(back.min + Vec2::new(5.0, 2.0), galley, WHITE);
         };
         pill(
@@ -1162,7 +1166,11 @@ impl PicassoApp {
                     image_rect.right_top() + Vec2::new(-galley.size().x - 14.0, 6.0),
                     galley.size() + Vec2::new(10.0, 4.0),
                 );
-                painter.rect_filled(pill, 5, Color32::from_black_alpha(150));
+                painter.rect_filled(
+                    pill,
+                    theme::pill_radius(pill),
+                    Color32::from_black_alpha(150),
+                );
                 painter.galley(pill.min + Vec2::new(5.0, 2.0), galley, WHITE);
             }
         }

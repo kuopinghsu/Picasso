@@ -103,7 +103,8 @@ pub(super) fn exif(
                 );
                 let size = galley.size() + Vec2::new(16.0, 6.0);
                 let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-                ui.painter().rect_filled(rect, 10, theme::well());
+                ui.painter()
+                    .rect_filled(rect, theme::pill_radius(rect), theme::well());
                 ui.painter()
                     .galley(rect.center() - galley.size() / 2.0, galley, theme::text());
                 let response = response.on_hover_cursor(egui::CursorIcon::ContextMenu);
@@ -167,8 +168,8 @@ pub(super) fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui
     egui::Frame::new()
         .fill(theme::bg())
         .stroke(egui::Stroke::new(1.0, theme::hairline()))
-        .corner_radius(10)
-        .inner_margin(egui::Margin::same(12))
+        .corner_radius(theme::CARD_RADIUS)
+        .inner_margin(theme::CARD_MARGIN)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(
@@ -274,7 +275,7 @@ fn action_button(ui: &mut egui::Ui, text: &str, primary: bool) -> bool {
     } else {
         egui::Button::new(RichText::new(text).size(13.0))
     };
-    ui.add_sized(size, button.corner_radius(8)).clicked()
+    ui.add_sized(size, button).clicked()
 }
 
 /// Height of the Location card's buttons.

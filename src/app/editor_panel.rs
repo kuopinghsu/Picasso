@@ -330,7 +330,7 @@ fn panel_contents(
         .scroll_bar_visibility(bar)
         .max_height((height - used - tail_h).max(100.0))
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 3.0;
+            ui.spacing_mut().item_spacing.y = 4.0;
             match session.tool {
                 Tool::Adjust => adjust_sections(ui, session, &mut draft, context, actions),
                 Tool::Crop => crop_section(ui, session, &mut draft, context, actions),
@@ -593,7 +593,7 @@ fn slider_header(
         if auto {
             egui::Frame::new()
                 .fill(badge_fill())
-                .corner_radius(4)
+                .corner_radius(theme::CHIP_RADIUS)
                 .inner_margin(egui::Margin::symmetric(5, 1))
                 .show(ui, |ui| {
                     ui.label(

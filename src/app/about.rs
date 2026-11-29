@@ -6,7 +6,7 @@ use crate::i18n::{tr, trf};
 
 use super::theme;
 
-const RADIUS: u8 = 10;
+const RADIUS: u8 = theme::DIALOG_RADIUS;
 
 const FEATURES: [&str; 4] = [
     "Fast thumbnails and background scanning, written in Rust",
@@ -22,7 +22,7 @@ pub(super) fn show(ctx: &egui::Context, logo: &egui::TextureHandle) -> bool {
         .frame(dialog_frame())
         .show(ctx, |ui| {
             ui.set_width(620.0);
-            ui.spacing_mut().item_spacing.y = 3.0;
+            ui.spacing_mut().item_spacing.y = 4.0;
             title_bar(ui, logo, tr("About Picasso"), &mut close);
             egui::Frame::new()
                 .inner_margin(Margin {
@@ -91,11 +91,12 @@ pub(super) fn title_bar(
 }
 
 fn close_button(ui: &mut egui::Ui) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::splat(super::help::CLOSE_SIZE), Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     if response.hovered() {
-        painter.rect_filled(rect, CornerRadius::same(6), theme::hover());
+        painter.rect_filled(rect, theme::RADIUS, theme::hover());
     }
     let arm = 5.0;
     let stroke = Stroke::new(
@@ -184,7 +185,7 @@ fn heading(ui: &mut egui::Ui, title: &str) {
             .strong()
             .color(theme::text()),
     );
-    ui.add_space(1.0);
+    ui.add_space(2.0);
 }
 
 fn text(ui: &mut egui::Ui, line: &str) {

@@ -1115,7 +1115,7 @@ impl PicassoApp {
         egui::Frame::new()
             .fill(theme::bg())
             .stroke(Stroke::new(1.0, theme::hairline()))
-            .corner_radius(12)
+            .corner_radius(theme::DIALOG_RADIUS)
             .inner_margin(Margin::same(14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -1785,9 +1785,9 @@ fn country_row(
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     if selected {
-        painter.rect_filled(rect, 8, theme::select());
+        painter.rect_filled(rect, theme::CARD_RADIUS, theme::select());
     } else if response.hovered() {
-        painter.rect_filled(rect, 8, theme::hover());
+        painter.rect_filled(rect, theme::CARD_RADIUS, theme::hover());
     }
     let top = rect.top() + 7.0;
     painter.circle_filled(Pos2::new(rect.left() + 12.0, top + 8.0), 5.0, color);

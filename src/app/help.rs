@@ -178,7 +178,7 @@ const MOUSE: &[Section] = &[
 const KEYS: f32 = 170.0;
 const ACTION: f32 = 220.0;
 const GAP: f32 = 12.0;
-const PANEL_MARGIN: i8 = 14;
+const PANEL_MARGIN: i8 = theme::CARD_MARGIN.left;
 /// Outer width of one panel, including its margin and outline.
 const PANEL: f32 = KEYS + GAP + ACTION + 2.0 * PANEL_MARGIN as f32 + 2.0;
 
@@ -242,6 +242,9 @@ pub(super) fn show(ctx: &egui::Context, library: &Path) -> bool {
     close || response.should_close()
 }
 
+/// Size of a dialog's close button, in its title bar.
+pub(super) const CLOSE_SIZE: f32 = 28.0;
+
 /// Bold `title` and a close button that sets `close`, over a separator.
 /// Shared with the Settings dialog.
 pub(super) fn title_bar(ui: &mut egui::Ui, title: &str, close: &mut bool) {
@@ -272,7 +275,7 @@ pub(super) fn title_bar(ui: &mut egui::Ui, title: &str, close: &mut bool) {
 }
 
 fn close_button(ui: &mut egui::Ui) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(CLOSE_SIZE), Sense::click());
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let hovered = response.hovered();
     let painter = ui.painter();
@@ -283,7 +286,7 @@ fn close_button(ui: &mut egui::Ui) -> egui::Response {
     };
     painter.rect(
         rect,
-        6,
+        theme::RADIUS,
         fill,
         Stroke::new(1.0, theme::hairline()),
         egui::StrokeKind::Inside,
@@ -308,8 +311,8 @@ fn panel(ui: &mut egui::Ui, title: &str, sections: &[Section], mouse: bool) {
     egui::Frame::new()
         .fill(theme::tray())
         .stroke(Stroke::new(1.0, theme::hairline()))
-        .corner_radius(8)
-        .inner_margin(Margin::same(PANEL_MARGIN))
+        .corner_radius(theme::CARD_RADIUS)
+        .inner_margin(theme::CARD_MARGIN)
         .show(ui, |ui| {
             ui.vertical(|ui| {
                 ui.set_width(KEYS + GAP + ACTION);
@@ -395,7 +398,7 @@ fn keycap(ui: &mut egui::Ui, text: &str) {
     let color = ui.visuals().hyperlink_color;
     egui::Frame::new()
         .fill(theme::well())
-        .corner_radius(4)
+        .corner_radius(theme::CHIP_RADIUS)
         .inner_margin(Margin::symmetric(6, 2))
         .show(ui, |ui| {
             ui.label(RichText::new(text).font(font).color(color))

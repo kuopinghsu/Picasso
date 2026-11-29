@@ -20,7 +20,18 @@ use super::{about, help, Modal, PicassoApp};
 const NAV_WIDTH: f32 = 150.0;
 const MAX_PAGE_WIDTH: f32 = 550.0;
 const MAX_PAGE_HEIGHT: f32 = 460.0;
-const BODY_CHROME_WIDTH: f32 = 12.0 + 16.0 + 20.0;
+/// Margins around the body: on the left, so the sidebar's labels line up
+/// with the title above them; on the right, so the pages end where the close
+/// button does.
+const BODY_MARGIN: Margin = Margin {
+    left: 6,
+    right: 12,
+    top: 16,
+    bottom: 16,
+};
+/// Gap between the sidebar and the page.
+const NAV_GAP: f32 = 16.0;
+const BODY_CHROME_WIDTH: f32 = BODY_MARGIN.left as f32 + NAV_GAP + BODY_MARGIN.right as f32;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) enum Page {
@@ -143,6 +154,19 @@ pub(super) struct SettingsState {
     tracks: Option<crate::track_edit::Settings>,
     /// The Publishing page's sites being connected or checked.
     pub(super) publishing: super::publishing::PublishingState,
+}
+
+/// What a backup or restore thread sent, once it has; a thread that ended
+/// without sending anything failed.
+fn finished<T>(
+    done: &Receiver<Result<T, String>>,
+    stopped: &'static str,
+) -> Option<Result<T, String>> {
+    match done.try_recv() {
+        Ok(result) => Some(result),
+        Err(crossbeam_channel::TryRecvError::Empty) => None,
+        Err(crossbeam_channel::TryRecvError::Disconnected) => Some(Err(tr(stopped).to_string())),
+    }
 }
 
 struct RestoreAsk {
@@ -296,50 +320,43 @@ impl PicassoApp {
                 ui.set_width(NAV_WIDTH + page_width + BODY_CHROME_WIDTH);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 help::title_bar(ui, tr("Settings"), &mut close);
-                egui::Frame::new()
-                    .inner_margin(Margin {
-                        left: 12,
-                        right: 20,
-                        top: 14,
-                        bottom: 18,
-                    })
-                    .show(ui, |ui| {
-                        ui.horizontal_top(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(16.0, 8.0);
-                            ui.vertical(|ui| {
-                                ui.set_width(NAV_WIDTH);
-                                ui.spacing_mut().item_spacing.y = 2.0;
-                                for page in Page::ALL {
-                                    if nav_item(ui, tr(page.label()), self.settings.page == page)
-                                        .clicked()
-                                    {
-                                        self.settings.page = page;
-                                    }
+                egui::Frame::new().inner_margin(BODY_MARGIN).show(ui, |ui| {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(NAV_GAP, 8.0);
+                        ui.vertical(|ui| {
+                            ui.set_width(NAV_WIDTH);
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            for page in Page::ALL {
+                                if nav_item(ui, tr(page.label()), self.settings.page == page)
+                                    .clicked()
+                                {
+                                    self.settings.page = page;
                                 }
-                            });
-                            ui.vertical(|ui| {
-                                ui.set_width(page_width);
-                                ui.set_height(page_height);
-                                ui.spacing_mut().item_spacing.y = 8.0;
-                                // Scrolling on both axes keeps wide translated controls
-                                // and long pages from expanding the modal.
-                                egui::ScrollArea::both()
-                                    .id_salt(("settings-page", self.settings.page.label()))
-                                    .max_width(page_width)
-                                    .max_height(page_height)
-                                    .auto_shrink([false, false])
-                                    .show(ui, |ui| match self.settings.page {
-                                        Page::General => self.general_page(ui),
-                                        Page::Folders => self.folders_page(ui),
-                                        Page::FileTypes => self.file_types_page(ui),
-                                        Page::Map => self.map_page(ui),
-                                        Page::Tracks => self.tracks_page(ui),
-                                        Page::Publishing => self.publishing_page(ui),
-                                        Page::Storage => self.storage_page(ui),
-                                    });
-                            });
+                            }
+                        });
+                        ui.vertical(|ui| {
+                            ui.set_width(page_width);
+                            ui.set_height(page_height);
+                            ui.spacing_mut().item_spacing.y = 8.0;
+                            // Scrolling on both axes keeps wide translated controls
+                            // and long pages from expanding the modal.
+                            egui::ScrollArea::both()
+                                .id_salt(("settings-page", self.settings.page.label()))
+                                .max_width(page_width)
+                                .max_height(page_height)
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| match self.settings.page {
+                                    Page::General => self.general_page(ui),
+                                    Page::Folders => self.folders_page(ui),
+                                    Page::FileTypes => self.file_types_page(ui),
+                                    Page::Map => self.map_page(ui),
+                                    Page::Tracks => self.tracks_page(ui),
+                                    Page::Publishing => self.publishing_page(ui),
+                                    Page::Storage => self.storage_page(ui),
+                                });
                         });
                     });
+                });
             });
         if close || response.should_close() {
             self.modal = Modal::None;
@@ -490,7 +507,7 @@ impl PicassoApp {
                 for kind in FileType::ALL {
                     let mut on = picked.contains(&kind);
                     ui.horizontal(|ui| {
-                        ui.add_space(18.0);
+                        ui.add_space(label_indent(ui));
                         if ui.checkbox(&mut on, tr(kind.label())).changed() {
                             picked.retain(|other| *other != kind);
                             if on {
@@ -554,13 +571,13 @@ impl PicassoApp {
                     self.set_map_source(picked);
                 }
                 ui.horizontal(|ui| {
-                    ui.add_space(24.0);
+                    ui.add_space(label_indent(ui));
                     note(ui, tr(source_note(source)));
                 });
             });
             if source.needs_key() && chosen {
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(24.0);
+                    ui.add_space(label_indent(ui));
                     ui.label(tr("Style"));
                     for style in MapSource::CARTO_STYLES {
                         let button =
@@ -571,7 +588,7 @@ impl PicassoApp {
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(24.0);
+                    ui.add_space(label_indent(ui));
                     let label = ui.label(tr("CARTO API key"));
                     let typed = self
                         .settings
@@ -604,7 +621,7 @@ impl PicassoApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.add_space(24.0);
+                    ui.add_space(label_indent(ui));
                     if self.carto_key.is_empty() {
                         ui.add(
                             egui::Label::new(
@@ -622,7 +639,7 @@ impl PicassoApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.add_space(24.0);
+                    ui.add_space(label_indent(ui));
                     ui.hyperlink_to(tr("Get a free key"), CARTO_KEY_URL);
                 });
             }
@@ -676,8 +693,8 @@ impl PicassoApp {
         egui::Frame::new()
             .fill(theme::tray())
             .stroke(egui::Stroke::new(1.0, theme::hairline()))
-            .corner_radius(8)
-            .inner_margin(Margin::symmetric(10, 8))
+            .corner_radius(theme::CARD_RADIUS)
+            .inner_margin(theme::CARD_MARGIN)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 egui::ScrollArea::vertical()
@@ -723,8 +740,8 @@ impl PicassoApp {
             egui::Frame::new()
                 .fill(theme::tray())
                 .stroke(egui::Stroke::new(1.0, theme::hairline()))
-                .corner_radius(8)
-                .inner_margin(Margin::symmetric(10, 8))
+                .corner_radius(theme::CARD_RADIUS)
+                .inner_margin(theme::CARD_MARGIN)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     egui::ScrollArea::vertical()
@@ -878,7 +895,7 @@ impl PicassoApp {
             .settings
             .backing_up
             .as_ref()
-            .and_then(|done| done.try_recv().ok())
+            .and_then(|done| finished(done, "The backup stopped unexpectedly"))
         {
             self.settings.backing_up = None;
             self.settings.backup_note = match result {
@@ -1036,7 +1053,7 @@ impl PicassoApp {
             .settings
             .restoring
             .as_ref()
-            .and_then(|done| done.try_recv().ok())
+            .and_then(|done| finished(done, "The restore stopped unexpectedly"))
         {
             self.settings.restoring = None;
             if let Err(err) = staged {
@@ -1131,6 +1148,12 @@ fn nav_item(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
         },
     );
     response
+}
+
+/// How far a checkbox's or radio button's label starts from its left edge,
+/// so what belongs to it can be indented to line up under the label.
+fn label_indent(ui: &egui::Ui) -> f32 {
+    ui.spacing().icon_width + ui.spacing().icon_spacing
 }
 
 /// Section title, with room above it unless it opens the page.
@@ -1261,6 +1284,17 @@ fn dir_size(dir: &Path) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_thread_that_ends_without_an_answer_counts_as_failed() {
+        let (sender, receiver) = crossbeam_channel::bounded::<Result<(), String>>(1);
+        assert!(finished(&receiver, "The restore stopped unexpectedly").is_none());
+        drop(sender);
+        assert_eq!(
+            finished(&receiver, "The restore stopped unexpectedly"),
+            Some(Err("The restore stopped unexpectedly".to_owned()))
+        );
+    }
 
     #[test]
     fn measures_folders_recursively() {

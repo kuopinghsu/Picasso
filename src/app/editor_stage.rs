@@ -1,7 +1,7 @@
 //! The stage while editing: before and after views, the crop frame, mask
 //! handles, and the white balance eyedropper.
 
-use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2};
 
 use crate::edit::{self, Control, Geometry, Kind, Settings, Shape};
 use crate::i18n::tr;
@@ -182,13 +182,7 @@ impl PicassoApp {
                 let knob = Pos2::new(x, (top + bottom) * 0.5);
                 painter.circle_filled(knob, 11.0, Color32::from_black_alpha(170));
                 painter.circle_stroke(knob, 11.0, Stroke::new(1.5, WHITE));
-                painter.text(
-                    knob,
-                    Align2::CENTER_CENTER,
-                    "⇔",
-                    FontId::proportional(13.0),
-                    WHITE,
-                );
+                painter.text(knob, Align2::CENTER_CENTER, "⇔", theme::font(13.0), WHITE);
                 pill(&painter, Pos2::new(x - 44.0, top + 22.0), tr("Before"));
                 pill(&painter, Pos2::new(x + 44.0, top + 22.0), tr("After"));
             }
@@ -267,7 +261,7 @@ impl PicassoApp {
 }
 
 fn pill(painter: &egui::Painter, center: Pos2, text: &str) {
-    let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(12.0), WHITE);
+    let galley = painter.layout_no_wrap(text.to_string(), theme::font(12.0), WHITE);
     let rect = Rect::from_center_size(center, galley.size() + Vec2::new(16.0, 8.0));
     painter.rect_filled(
         rect,

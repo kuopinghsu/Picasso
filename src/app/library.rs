@@ -301,7 +301,7 @@ impl PicassoApp {
                             origin + Vec2::new(PAD, *y + HEADER_H - 12.0),
                             Align2::LEFT_BOTTOM,
                             title,
-                            FontId::proportional(15.0),
+                            theme::font(15.0),
                             theme::text(),
                         );
                     }
@@ -373,7 +373,7 @@ impl PicassoApp {
                 Pos2::new(view.left() + PAD, band.bottom() - 12.0),
                 Align2::LEFT_BOTTOM,
                 title,
-                FontId::proportional(15.0),
+                theme::font(15.0),
                 theme::text(),
             );
         }
@@ -839,7 +839,7 @@ impl PicassoApp {
         );
         let track = &self.tracks[index];
         let pill = |text: String, left_top: Pos2| {
-            let galley = painter.layout_no_wrap(text, FontId::proportional(10.5), WHITE);
+            let galley = painter.layout_no_wrap(text, theme::font(10.5), WHITE);
             let back = Rect::from_min_size(left_top, galley.size() + Vec2::new(10.0, 4.0));
             painter.rect_filled(
                 back,
@@ -862,7 +862,7 @@ impl PicassoApp {
                 Pos2::new(image_rect.center().x, image_rect.bottom() + 5.0),
                 Align2::CENTER_TOP,
                 elide(&file, ((thumb / 7.0) as usize).max(8)),
-                FontId::proportional(11.5),
+                theme::font(11.5),
                 theme::muted(),
             );
         }
@@ -905,7 +905,7 @@ impl PicassoApp {
             // The title and the smaller count as one line of text, so the
             // count sits on the title's baseline.
             let mut title = egui::text::LayoutJob::default();
-            title.append(&self.view_title(), 0.0, egui::TextFormat::simple(egui::FontId::proportional(22.0), theme::text()));
+            title.append(&self.view_title(), 0.0, egui::TextFormat::simple(theme::font(22.0), theme::text()));
             let mut count = super::photo_count(self.photos_in_view());
             let tracks = self.view_tracks().len();
             if tracks > 0 {
@@ -913,7 +913,7 @@ impl PicassoApp {
             }
             // The Trips page lists trips, not photos; its cards have the counts.
             if !matches!(self.nav, Nav::Trips) {
-                let small = egui::TextFormat { valign: egui::Align::BOTTOM, ..egui::TextFormat::simple(egui::FontId::proportional(13.0), theme::muted()) };
+                let small = egui::TextFormat { valign: egui::Align::BOTTOM, ..egui::TextFormat::simple(theme::font(13.0), theme::muted()) };
                 title.append(&count, 8.0, small);
             }
             ui.label(title);
@@ -1146,7 +1146,7 @@ impl PicassoApp {
                 center,
                 Align2::CENTER_CENTER,
                 "★",
-                FontId::proportional(14.0),
+                theme::font(14.0),
                 theme::star(),
             );
         }
@@ -1159,7 +1159,7 @@ impl PicassoApp {
             if photo.duration > 0.0 {
                 let galley = painter.layout_no_wrap(
                     crate::types::format_duration(photo.duration),
-                    FontId::proportional(11.0),
+                    theme::font(11.0),
                     WHITE,
                 );
                 let pill = Rect::from_min_size(
@@ -1201,7 +1201,7 @@ impl PicassoApp {
                 Pos2::new(image_rect.center().x, image_rect.bottom() + 5.0),
                 Align2::CENTER_TOP,
                 elide(&photo.filename, ((thumb / 7.0) as usize).max(8)),
-                FontId::proportional(11.5),
+                theme::font(11.5),
                 theme::muted(),
             );
         } else if response.hovered() {
@@ -1209,7 +1209,7 @@ impl PicassoApp {
             let badges = photo.place().is_some() || photo.starred;
             let mut job = egui::text::LayoutJob::simple_singleline(
                 photo.filename.clone(),
-                FontId::proportional(11.5),
+                theme::font(11.5),
                 WHITE,
             );
             job.wrap = egui::text::TextWrapping::truncate_at_width(
@@ -1381,7 +1381,7 @@ impl PicassoApp {
             let state = empty_state(&self.nav, &self.search, self.edited_only);
             ui.label(
                 egui::RichText::new(tr(state.title))
-                    .size(20.0)
+                    .size(theme::px(20.0))
                     .strong()
                     .color(theme::text()),
             );
@@ -1669,11 +1669,11 @@ fn paint_date_bubble(
         egui::Id::unique("date-bubble"),
     ));
     let color = theme::text().gamma_multiply(alpha);
-    let title = painter.layout_no_wrap(title, FontId::proportional(14.0), color);
+    let title = painter.layout_no_wrap(title, theme::font(14.0), color);
     let detail = detail.map(|text| {
         painter.layout_no_wrap(
             text,
-            FontId::proportional(11.5),
+            theme::font(11.5),
             theme::muted().gamma_multiply(alpha),
         )
     });

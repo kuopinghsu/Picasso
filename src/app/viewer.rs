@@ -148,7 +148,11 @@ impl PicassoApp {
                 let duration = view.player.duration();
                 let shown = view.scrub.unwrap_or_else(|| view.player.position());
                 let time = format!("{} / {}", format_duration(shown), format_duration(duration));
-                ui.label(egui::RichText::new(time).color(theme::text()).size(12.5));
+                ui.label(
+                    egui::RichText::new(time)
+                        .color(theme::text())
+                        .size(theme::px(12.5)),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if view.player.has_audio() {
                         ui.spacing_mut().slider_width = 80.0;
@@ -529,7 +533,7 @@ impl PicassoApp {
                 stage.center(),
                 Align2::CENTER_CENTER,
                 tr("Loading…"),
-                FontId::proportional(16.0),
+                theme::font(16.0),
                 theme::muted(),
             );
         }
@@ -924,7 +928,7 @@ fn chevron(ui: &mut egui::Ui, rect: Rect, glyph: &str) -> bool {
         rect.center() + Vec2::new(0.0, -2.0),
         Align2::CENTER_CENTER,
         glyph,
-        FontId::proportional(26.0),
+        theme::font(26.0),
         WHITE,
     );
     response.clicked()
@@ -1146,7 +1150,7 @@ pub(super) fn paint_histogram(ui: &mut egui::Ui, histogram: &Histogram) {
     ui.label(
         egui::RichText::new(summary)
             .color(theme::muted())
-            .size(11.0),
+            .size(theme::px(11.0)),
     );
     if let Some(pos) = response.hover_pos() {
         let bin = (((pos.x - plot.left()) / plot.width()) * 255.0)
@@ -1179,19 +1183,19 @@ pub(super) fn paint_histogram_placeholder(ui: &mut egui::Ui, loading: bool) {
             rect.center(),
             Align2::CENTER_CENTER,
             tr("Loading…"),
-            FontId::proportional(12.0),
+            theme::font(12.0),
             theme::muted(),
         );
     }
     // Where the clipping summary goes, so what follows stays put.
-    ui.label(egui::RichText::new(" ").size(11.0));
+    ui.label(egui::RichText::new(" ").size(theme::px(11.0)));
 }
 
 /// `text` in a dark pill near the bottom of the viewer's `stage`, read
 /// out by screen readers too.
 fn paint_notice(ui: &egui::Ui, stage: Rect, text: &str) {
     let painter = ui.painter();
-    let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(14.0), WHITE);
+    let galley = painter.layout_no_wrap(text.to_string(), theme::font(14.0), WHITE);
     let pill = Rect::from_center_size(
         Pos2::new(stage.center().x, stage.bottom() - 40.0),
         galley.size() + Vec2::new(28.0, 16.0),

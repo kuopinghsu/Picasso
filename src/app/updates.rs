@@ -164,7 +164,7 @@ impl PicassoApp {
             RichText::new(tr(
                 "Picasso asks GitHub for the latest version number. Nothing is downloaded or sent.",
             ))
-            .size(12.0)
+            .size(theme::px(12.0))
             .color(theme::muted()),
         );
     }

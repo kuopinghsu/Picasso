@@ -3,7 +3,7 @@
 //! Colors that depend on the theme are read through functions such as
 //! [`text`] and [`accent`]; the constants below look the same in both.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 #[cfg(not(test))]
 use std::sync::RwLock;
 
@@ -387,24 +387,104 @@ pub fn overlay(alpha: u8) -> Color32 {
     }
 }
 
-/// Fonts and spacing, set once at startup.
+/// Body text of the interface, in egui points, as bits; 0 until
+/// [`set_ui_px`], for the size the type scale was made for.
+static UI_PX: AtomicU32 = AtomicU32::new(0);
+/// Body text of the Story editor, in egui points, as bits; 0 until
+/// [`set_story_px`].
+static STORY_PX: AtomicU32 = AtomicU32::new(0);
+/// Whether the Story editor's font families are installed: before, its
+/// text is set in the interface font.
+static STORY_FAMILY: AtomicBool = AtomicBool::new(false);
+
+/// The family of the Story editor's text.
+pub const STORY: &str = "story";
+/// Its bold face, or its regular one where it has none.
+pub const STORY_BOLD: &str = "story-bold";
+
+/// Body text of the Story editor at the size its type scale was made for.
+pub const STORY_CLASSIC_PX: f32 = 16.0;
+
+/// Body text of the interface is `px` egui points from now on; [`apply`]
+/// after it has the style follow.
+pub fn set_ui_px(px: f32) {
+    UI_PX.store(px.to_bits(), Ordering::Relaxed);
+}
+
+/// Body text of the Story editor is `px` egui points from now on.
+pub fn set_story_px(px: f32) {
+    STORY_PX.store(px.to_bits(), Ordering::Relaxed);
+}
+
+/// The Story editor's own families are installed from now on, or not.
+pub fn set_story_family(installed: bool) {
+    STORY_FAMILY.store(installed, Ordering::Relaxed);
+}
+
+/// The interface size against the size the type scale was made for.
+pub fn ui_scale() -> f32 {
+    let px = f32::from_bits(UI_PX.load(Ordering::Relaxed));
+    if px > 0.0 {
+        px / super::system_fonts::CLASSIC_PX
+    } else {
+        1.0
+    }
+}
+
+/// Text of `classic` points at the interface size in use.
+pub fn px(classic: f32) -> f32 {
+    classic * ui_scale()
+}
+
+/// The interface font at `classic` points, scaled as [`px`].
+pub fn font(classic: f32) -> FontId {
+    FontId::proportional(px(classic))
+}
+
+/// The fixed-width font at `classic` points, scaled as [`px`].
+pub fn mono(classic: f32) -> FontId {
+    FontId::monospace(px(classic))
+}
+
+/// How much taller controls are than at the size the type scale was made
+/// for, so that bigger text fits: a row of text is about 1.3 times its
+/// size. Controls never shrink, as their icons keep their size.
+pub fn grow() -> f32 {
+    ((px(super::system_fonts::CLASSIC_PX) - super::system_fonts::CLASSIC_PX) * 1.3)
+        .max(0.0)
+        .round()
+}
+
+/// The Story editor's font at `classic` points, scaled to its size in use;
+/// with `bold`, its bold face.
+pub fn story_font(classic: f32, bold: bool) -> FontId {
+    let px = f32::from_bits(STORY_PX.load(Ordering::Relaxed));
+    let size = if px > 0.0 {
+        classic * px / STORY_CLASSIC_PX
+    } else {
+        classic
+    };
+    let family = if !STORY_FAMILY.load(Ordering::Relaxed) {
+        egui::FontFamily::Proportional
+    } else if bold {
+        egui::FontFamily::Name(STORY_BOLD.into())
+    } else {
+        egui::FontFamily::Name(STORY.into())
+    };
+    FontId::new(size, family)
+}
+
+/// Fonts and spacing, set at startup and when the interface size changes.
 pub fn apply(ctx: &egui::Context, dark: bool) {
     ctx.all_styles_mut(|style| {
-        style
-            .text_styles
-            .insert(TextStyle::Body, FontId::proportional(13.5));
-        style
-            .text_styles
-            .insert(TextStyle::Button, FontId::proportional(13.5));
-        style
-            .text_styles
-            .insert(TextStyle::Small, FontId::proportional(11.0));
-        style
-            .text_styles
-            .insert(TextStyle::Heading, FontId::proportional(20.0));
+        style.text_styles.insert(TextStyle::Body, font(13.5));
+        style.text_styles.insert(TextStyle::Button, font(13.5));
+        style.text_styles.insert(TextStyle::Small, font(11.0));
+        style.text_styles.insert(TextStyle::Heading, font(20.0));
+        style.text_styles.insert(TextStyle::Monospace, mono(13.0));
         style.spacing.item_spacing = egui::vec2(8.0, 6.0);
         style.spacing.button_padding = egui::vec2(12.0, 5.0);
-        style.spacing.interact_size.y = 28.0;
+        style.spacing.interact_size.y = 28.0 + grow();
         style.spacing.menu_margin = egui::Margin::same(6);
         style.spacing.window_margin = egui::Margin::same(18);
         // Scroll bars in a strip of their own beside the content. egui's

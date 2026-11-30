@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use eframe::egui::{
-    self, epaint::Vertex, Align, Color32, FontId, Layout, Margin, Mesh, Pos2, Rect, Response,
-    RichText, Sense, Shape, Stroke, StrokeKind, UiBuilder, Vec2,
+    self, epaint::Vertex, Align, Color32, Layout, Margin, Mesh, Pos2, Rect, Response, RichText,
+    Sense, Shape, Stroke, StrokeKind, UiBuilder, Vec2,
 };
 
 use crate::config::Config;
@@ -835,7 +835,7 @@ impl PicassoApp {
             let width = (focus.width() - 2.0 * INSET).min(420.0);
             let galley = ui.painter().layout(
                 hint.to_string(),
-                FontId::proportional(13.0),
+                theme::font(13.0),
                 theme::text(),
                 width - 32.0,
             );
@@ -870,7 +870,7 @@ impl PicassoApp {
                 .iter()
                 .map(|(year, tally)| (Some(*year), year.to_string(), tally.countries)),
         );
-        let font = FontId::proportional(12.5);
+        let font = theme::font(12.5);
         let widths: Vec<f32> = chips
             .iter()
             .map(|(_, label, _)| {
@@ -927,7 +927,7 @@ impl PicassoApp {
         if let Some(parent) = world.areas[area].parent {
             ui.label(
                 RichText::new(world.areas[parent].name())
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
         }
@@ -935,19 +935,19 @@ impl PicassoApp {
         if photos == 0 {
             ui.label(
                 RichText::new(tr("No photos here"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
         } else {
             ui.label(
                 RichText::new(super::photo_count(photos))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::text()),
             );
         }
         ui.label(
             RichText::new(tr("Click for details"))
-                .size(11.5)
+                .size(theme::px(11.5))
                 .color(theme::muted()),
         );
     }
@@ -972,14 +972,18 @@ impl PicassoApp {
         child.horizontal(|ui| {
             ui.label(
                 RichText::new(tr("Your travels"))
-                    .size(15.0)
+                    .size(theme::px(15.0))
                     .strong()
                     .color(theme::text()),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let button = ui.add(
-                    egui::Button::new(RichText::new("›").size(20.0).color(theme::muted()))
-                        .frame(false),
+                    egui::Button::new(
+                        RichText::new("›")
+                            .size(theme::px(20.0))
+                            .color(theme::muted()),
+                    )
+                    .frame(false),
                 );
                 hide = button.on_hover_text(tr("Hide panel")).clicked();
             });
@@ -1038,7 +1042,7 @@ impl PicassoApp {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
                     RichText::new(grouped(summary.visited()))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
             });
@@ -1067,7 +1071,7 @@ impl PicassoApp {
         if rows.is_empty() {
             ui.label(
                 RichText::new(tr("No countries match"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
         }
@@ -1130,8 +1134,12 @@ impl PicassoApp {
                     ui.label(name);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let button = ui.add(
-                            egui::Button::new(RichText::new("×").size(18.0).color(theme::muted()))
-                                .frame(false),
+                            egui::Button::new(
+                                RichText::new("×")
+                                    .size(theme::px(18.0))
+                                    .color(theme::muted()),
+                            )
+                            .frame(false),
                         );
                         close = button.on_hover_text(tr("Close")).clicked();
                     });
@@ -1140,26 +1148,27 @@ impl PicassoApp {
                     Some(parent) => world.areas[parent].name().to_string(),
                     None => tr(CONTINENTS[world.areas[area].continent]).to_string(),
                 };
-                ui.label(RichText::new(under).size(12.0).color(theme::muted()));
+                ui.label(
+                    RichText::new(under)
+                        .size(theme::px(12.0))
+                        .color(theme::muted()),
+                );
                 ui.add_space(6.0);
                 let count = match self.travel.year {
                     Some(year) => format!("{} · {}", super::photo_count(photos), year),
                     None => super::photo_count(photos),
                 };
-                ui.label(
-                    RichText::new(count)
-                        .size(14.0)
-                        .strong()
-                        .color(if photos > 0 {
-                            theme::text()
-                        } else {
-                            theme::muted()
-                        }),
-                );
+                ui.label(RichText::new(count).size(theme::px(14.0)).strong().color(
+                    if photos > 0 {
+                        theme::text()
+                    } else {
+                        theme::muted()
+                    },
+                ));
                 if let Some((first, last)) = visits.span[area] {
                     ui.label(
                         RichText::new(date_span([first, last].into_iter()))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                     );
                 }
@@ -1167,7 +1176,7 @@ impl PicassoApp {
                 if years.len() > 1 {
                     ui.label(
                         RichText::new(trf("Visited in {}", &[&years_text(&years)]))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                     );
                 }
@@ -1182,7 +1191,7 @@ impl PicassoApp {
                             "{} of {} states and provinces",
                             &[&seen, &children.len()],
                         ))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                     );
                 }
@@ -1283,7 +1292,7 @@ impl PicassoApp {
                 Pos2::new(row.right(), row.center().y),
                 egui::Align2::RIGHT_CENTER,
                 format!("{visited}/{total}"),
-                FontId::proportional(11.5),
+                theme::font(11.5),
                 theme::muted(),
             );
         }
@@ -1318,7 +1327,7 @@ fn segmented(
     labels: [&str; 2],
     chosen: usize,
 ) -> (Rect, Option<usize>) {
-    let font = FontId::proportional(13.0);
+    let font = theme::font(13.0);
     let widths: Vec<f32> = labels
         .iter()
         .map(|label| {
@@ -1390,9 +1399,9 @@ fn segmented(
 /// The pill that opens the hidden panel, right-aligned at `right_top`.
 /// Returns where it is and whether it was clicked.
 fn panel_pill(ui: &mut egui::Ui, right_top: Pos2, label: &str) -> (Rect, bool) {
-    let galley =
-        ui.painter()
-            .layout_no_wrap(label.to_string(), FontId::proportional(13.0), theme::text());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), theme::font(13.0), theme::text());
     let size = Vec2::new(galley.size().x + 44.0, 32.0);
     let rect = Rect::from_min_size(Pos2::new(right_top.x - size.x, right_top.y), size);
     let response = ui
@@ -1403,9 +1412,9 @@ fn panel_pill(ui: &mut egui::Ui, right_top: Pos2, label: &str) -> (Rect, bool) {
         ui.painter()
             .rect_filled(rect.shrink(1.0), 16, theme::hover());
     }
-    let chevron =
-        ui.painter()
-            .layout_no_wrap("‹".into(), FontId::proportional(18.0), theme::muted());
+    let chevron = ui
+        .painter()
+        .layout_no_wrap("‹".into(), theme::font(18.0), theme::muted());
     ui.painter().galley(
         Pos2::new(rect.left() + 14.0, rect.center().y - chevron.size().y / 2.0),
         chevron,
@@ -1434,7 +1443,7 @@ fn chip(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> Response {
         }
         theme::text()
     };
-    let galley = painter.layout_no_wrap(label.to_string(), FontId::proportional(12.5), color);
+    let galley = painter.layout_no_wrap(label.to_string(), theme::font(12.5), color);
     painter.galley(rect.center() - galley.size() / 2.0, galley, color);
     response
 }
@@ -1517,11 +1526,7 @@ fn legend(ui: &mut egui::Ui, at: Pos2, most: usize) {
     let painter = ui.painter();
     float_card(painter, rect, 12);
     let inner = rect.shrink2(Vec2::new(12.0, 8.0));
-    let title = painter.layout_no_wrap(
-        tr("Photos").to_string(),
-        FontId::proportional(11.5),
-        theme::muted(),
-    );
+    let title = painter.layout_no_wrap(tr("Photos").to_string(), theme::font(11.5), theme::muted());
     painter.galley(inner.min, title, theme::muted());
     let bar = Rect::from_min_size(
         Pos2::new(inner.left(), inner.top() + 18.0),
@@ -1542,8 +1547,8 @@ fn legend(ui: &mut egui::Ui, at: Pos2, most: usize) {
         }
     }
     painter.add(mesh);
-    let low = painter.layout_no_wrap("1".into(), FontId::proportional(11.0), theme::muted());
-    let high = painter.layout_no_wrap(grouped(most), FontId::proportional(11.0), theme::muted());
+    let low = painter.layout_no_wrap("1".into(), theme::font(11.0), theme::muted());
+    let high = painter.layout_no_wrap(grouped(most), theme::font(11.0), theme::muted());
     painter.galley(
         Pos2::new(inner.left(), inner.bottom() - low.size().y),
         low,
@@ -1569,17 +1574,14 @@ fn hero(ui: &mut egui::Ui, summary: &Summary, width: f32) {
     ring(painter, center, 31.0, share);
     let figure = painter.layout_no_wrap(
         format!("{}%", percent(summary.visited(), summary.total)),
-        FontId::proportional(15.0),
+        theme::font(15.0),
         theme::text(),
     );
     painter.galley(center - figure.size() / 2.0, figure, theme::text());
     let left = rect.left() + 86.0;
     let room = rect.right() - left;
-    let count = painter.layout_no_wrap(
-        grouped(summary.visited()),
-        FontId::proportional(28.0),
-        theme::text(),
-    );
+    let count =
+        painter.layout_no_wrap(grouped(summary.visited()), theme::font(28.0), theme::text());
     let count_h = count.size().y;
     painter.galley(Pos2::new(left, rect.top() + 4.0), count, theme::text());
     let label = truncated(
@@ -1613,13 +1615,13 @@ fn hero(ui: &mut egui::Ui, summary: &Summary, width: f32) {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(trf("Next goal · {} to go", &[&(next - summary.visited())]))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(
                         RichText::new(format!("{} / {}", summary.visited(), next))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::text()),
                     );
                 });
@@ -1635,7 +1637,7 @@ fn hero(ui: &mut egui::Ui, summary: &Summary, width: f32) {
         None => {
             ui.label(
                 RichText::new(format!("✓ {}", tr("Every country")))
-                    .size(12.5)
+                    .size(theme::px(12.5))
                     .color(theme::text()),
             );
         }
@@ -1658,7 +1660,7 @@ fn hero(ui: &mut egui::Ui, summary: &Summary, width: f32) {
             let inner = rect.shrink2(Vec2::new(10.0, 7.0));
             painter.galley(
                 inner.min,
-                painter.layout_no_wrap(value, FontId::proportional(16.0), theme::text()),
+                painter.layout_no_wrap(value, theme::font(16.0), theme::text()),
                 theme::text(),
             );
             let label = truncated(
@@ -1704,13 +1706,13 @@ fn continent_chip(
     total: usize,
     active: bool,
 ) -> Response {
-    let font = FontId::proportional(12.0);
+    let font = theme::font(12.0);
     let title = ui
         .painter()
         .layout_no_wrap(name.to_string(), font, theme::text());
     let count = ui.painter().layout_no_wrap(
         format!("{visited}/{total}"),
-        FontId::proportional(11.0),
+        theme::font(11.0),
         theme::muted(),
     );
     let size = Vec2::new(title.size().x + count.size().x + 30.0, 34.0);
@@ -1758,7 +1760,7 @@ fn continent_chip(
 fn heading(ui: &mut egui::Ui, text: &str) {
     ui.label(
         RichText::new(text)
-            .size(12.0)
+            .size(theme::px(12.0))
             .strong()
             .color(theme::muted()),
     );
@@ -1791,8 +1793,7 @@ fn country_row(
     }
     let top = rect.top() + 7.0;
     painter.circle_filled(Pos2::new(rect.left() + 12.0, top + 8.0), 5.0, color);
-    let figure =
-        painter.layout_no_wrap(grouped(photos), FontId::proportional(11.5), theme::muted());
+    let figure = painter.layout_no_wrap(grouped(photos), theme::font(11.5), theme::muted());
     let room = rect.width() - 34.0 - figure.size().x - 8.0;
     let title = truncated(painter, name.to_string(), 13.0, theme::text(), room);
     painter.galley(Pos2::new(rect.left() + 26.0, top), title, theme::text());

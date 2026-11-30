@@ -273,7 +273,7 @@ impl PicassoApp {
                 } else {
                     "No geotagged photos yet. Select photos, press Geotag, then click the map."
                 }),
-                FontId::proportional(14.0),
+                theme::font(14.0),
                 theme::text(),
             );
         }
@@ -611,7 +611,7 @@ impl PicassoApp {
                     "{} needs an API key. Add it in Settings → Map.",
                     &[&self.map_source.name()],
                 ),
-                FontId::proportional(13.0),
+                theme::font(13.0),
                 ink,
                 (rect.width() - 48.0).clamp(80.0, 320.0),
             );
@@ -658,7 +658,7 @@ impl PicassoApp {
             format!("{meters} m")
         };
         let ink = Color32::from_gray(50);
-        let galley = painter.layout_no_wrap(label, FontId::proportional(10.5), ink);
+        let galley = painter.layout_no_wrap(label, theme::font(10.5), ink);
         let size = Vec2::new(width.max(galley.size().x) + 8.0, galley.size().y + 11.0);
         let mut back =
             Rect::from_min_size(rect.left_bottom() + Vec2::new(6.0, -size.y - 4.0), size);
@@ -973,7 +973,7 @@ impl PicassoApp {
                             ui.label(
                                 egui::RichText::new(&title)
                                     .strong()
-                                    .size(14.0)
+                                    .size(theme::px(14.0))
                                     .color(theme::text()),
                             );
                             if count > 1 {
@@ -993,7 +993,7 @@ impl PicassoApp {
                         });
                         ui.label(
                             egui::RichText::new(&detail)
-                                .size(12.0)
+                                .size(theme::px(12.0))
                                 .color(theme::muted()),
                         );
                         ui.add_space(6.0);
@@ -1038,7 +1038,7 @@ impl PicassoApp {
                                     tile.center(),
                                     Align2::CENTER_CENTER,
                                     format!("+{}", grouped(hidden + 1)),
-                                    FontId::proportional(15.0),
+                                    theme::font(15.0),
                                     WHITE,
                                 );
                             }
@@ -1105,15 +1105,18 @@ impl PicassoApp {
             } else {
                 ui.label(
                     egui::RichText::new(tr("In this area"))
-                        .size(15.0)
+                        .size(theme::px(15.0))
                         .strong()
                         .color(theme::text()),
                 );
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let close =
-                    egui::Button::new(egui::RichText::new("×").size(18.0).color(theme::muted()))
-                        .frame(false);
+                let close = egui::Button::new(
+                    egui::RichText::new("×")
+                        .size(theme::px(18.0))
+                        .color(theme::muted()),
+                )
+                .frame(false);
                 if ui.add(close).on_hover_text(tr("Close panel")).clicked() {
                     self.toggle_side(self.side);
                 }
@@ -1126,7 +1129,11 @@ impl PicassoApp {
         };
         if self.selection.len() > 1 {
             let text = trf("{} photos selected · showing one", &[&self.selection.len()]);
-            ui.label(egui::RichText::new(text).size(12.0).color(theme::muted()));
+            ui.label(
+                egui::RichText::new(text)
+                    .size(theme::px(12.0))
+                    .color(theme::muted()),
+            );
             ui.add_space(4.0);
         }
         // The bar always shown, so the details keep one width from photo to
@@ -1173,7 +1180,7 @@ impl PicassoApp {
                 ui.add_space(2.0);
                 ui.label(
                     egui::RichText::new(tr("Zoom out or move the map to find your photos."))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
             });
@@ -1195,7 +1202,7 @@ impl PicassoApp {
             );
             ui.label(
                 egui::RichText::new(format!("{photos} · {places}"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
             let span = date_span(
@@ -1204,7 +1211,11 @@ impl PicassoApp {
                     .flat_map(|(_, members)| members.iter())
                     .map(|member| self.photos[*member].taken_at),
             );
-            ui.label(egui::RichText::new(span).size(12.0).color(theme::muted()));
+            ui.label(
+                egui::RichText::new(span)
+                    .size(theme::px(12.0))
+                    .color(theme::muted()),
+            );
         }
         ui.add_space(6.0);
 
@@ -1221,7 +1232,7 @@ impl PicassoApp {
                     ui.add_space(10.0);
                     ui.label(
                         egui::RichText::new(tr("Tracks"))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .strong()
                             .color(theme::muted()),
                     );
@@ -1294,7 +1305,7 @@ impl PicassoApp {
             } else {
                 String::new()
             },
-            FontId::proportional(12.0),
+            theme::font(12.0),
             theme::muted(),
         );
         let title = truncated(
@@ -1493,7 +1504,7 @@ impl PicassoApp {
                     pos + Vec2::new(10.0, -8.0),
                     Align2::LEFT_CENTER,
                     &photo.filename,
-                    FontId::proportional(11.0),
+                    theme::font(11.0),
                     theme::text(),
                 );
             }
@@ -1656,7 +1667,7 @@ pub(super) fn zoom_control(
     let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(area));
     ui.set_opacity(0.5 + 0.5 * presence);
     let button = |ui: &mut egui::Ui, at: Pos2, label: &str, tip: &'static str| {
-        let text = egui::RichText::new(label).size(16.0);
+        let text = egui::RichText::new(label).size(theme::px(16.0));
         ui.put(
             Rect::from_min_size(at, Vec2::splat(ZOOM_BUTTON)),
             egui::Button::new(text).fill(theme::bg()),

@@ -157,7 +157,7 @@ fn panel_contents(
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(tr("Edit"))
-                .size(16.0)
+                .size(theme::px(16.0))
                 .strong()
                 .color(theme::text()),
         );
@@ -453,7 +453,7 @@ fn segmented(ui: &mut egui::Ui, items: &[Item], width: f32) -> Option<usize> {
         };
         let mut job = egui::text::LayoutJob::simple_singleline(
             tr(item.label).to_string(),
-            egui::FontId::proportional(12.0),
+            theme::font(12.0),
             color,
         );
         job.wrap = egui::text::TextWrapping::truncate_at_width(part_w - 6.0);
@@ -476,7 +476,7 @@ fn button_row(ui: &mut egui::Ui, items: &[Item]) -> Option<usize> {
         ui.spacing_mut().item_spacing.x = gap;
         ui.spacing_mut().button_padding.x = 2.0;
         for (index, item) in items.iter().enumerate() {
-            let text = RichText::new(tr(item.label)).size(12.0);
+            let text = RichText::new(tr(item.label)).size(theme::px(12.0));
             let button = egui::Button::new(text)
                 .selected(item.selected)
                 .min_size(Vec2::new(width, 24.0));
@@ -496,7 +496,7 @@ fn section(ui: &mut egui::Ui, title: &'static str, open: bool, add: impl FnOnce(
     egui::CollapsingHeader::new(
         RichText::new(tr(title))
             .strong()
-            .size(12.5)
+            .size(theme::px(12.5))
             .color(theme::text()),
     )
     .id_salt(title)
@@ -508,7 +508,7 @@ fn subheading(ui: &mut egui::Ui, title: &'static str) {
     ui.add_space(4.0);
     ui.label(
         RichText::new(tr(title).to_uppercase())
-            .size(10.5)
+            .size(theme::px(10.5))
             .strong()
             .color(theme::muted()),
     );
@@ -578,7 +578,7 @@ fn slider_header(
         }
         let name = egui::Label::new(
             RichText::new(label)
-                .size(12.5)
+                .size(theme::px(12.5))
                 .strong()
                 .color(theme::text()),
         )
@@ -598,7 +598,7 @@ fn slider_header(
                 .show(ui, |ui| {
                     ui.label(
                         RichText::new(tr("Auto").to_lowercase())
-                            .size(10.0)
+                            .size(theme::px(10.0))
                             .color(theme::muted()),
                     )
                 });
@@ -609,7 +609,12 @@ fn slider_header(
             } else {
                 theme::muted()
             };
-            ui.label(RichText::new(value).monospace().size(11.5).color(color));
+            ui.label(
+                RichText::new(value)
+                    .monospace()
+                    .size(theme::px(11.5))
+                    .color(color),
+            );
         });
     });
     reset
@@ -736,7 +741,11 @@ fn adjust_sections(
     actions: &mut Vec<Action>,
 ) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("Profile")).size(12.0).color(theme::text()));
+        ui.label(
+            RichText::new(tr("Profile"))
+                .size(theme::px(12.0))
+                .color(theme::text()),
+        );
         let mut profile = draft.settings.get(Control::PROFILE).round() as usize;
         egui::ComboBox::from_id_salt("edit-profile")
             .width(150.0)
@@ -786,7 +795,7 @@ fn adjust_sections(
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(tr("White balance"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::text()),
             );
             egui::ComboBox::from_id_salt("edit-wb")
@@ -915,7 +924,7 @@ fn adjust_sections(
             if ui
                 .selectable_label(
                     index == applied,
-                    RichText::new(text).size(12.0).color(color),
+                    RichText::new(text).size(theme::px(12.0)).color(color),
                 )
                 .clicked()
             {
@@ -927,7 +936,7 @@ fn adjust_sections(
             RichText::new(tr(
                 "Edits are saved as steps in the library. The original file is never changed.",
             ))
-            .size(11.0)
+            .size(theme::px(11.0))
             .color(theme::muted()),
         );
     });
@@ -944,7 +953,11 @@ const HDR_NOTES: [&str; 5] = [
 
 fn hdr_section(ui: &mut egui::Ui, draft: &mut Draft) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("Method")).size(12.0).color(theme::text()));
+        ui.label(
+            RichText::new(tr("Method"))
+                .size(theme::px(12.0))
+                .color(theme::text()),
+        );
         let mut method = (draft.settings.get(Control::HDR_METHOD).round().max(0.0) as usize)
             .min(HDR_METHODS.len() - 1);
         egui::ComboBox::from_id_salt("edit-hdr-method")
@@ -963,7 +976,7 @@ fn hdr_section(ui: &mut egui::Ui, draft: &mut Draft) {
         .min(HDR_NOTES.len() - 1);
     ui.label(
         RichText::new(tr(HDR_NOTES[method]))
-            .size(11.0)
+            .size(theme::px(11.0))
             .color(theme::muted()),
     );
     slider(ui, draft, Control::HDR_STRENGTH, Kind::Adjust);
@@ -987,7 +1000,7 @@ fn presets_section(
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(presets::display_name(name))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::accent()),
             );
         });
@@ -1020,7 +1033,7 @@ fn presets_section(
                 .iter()
                 .filter(|preset| preset.group == group)
             {
-                let text = RichText::new(tr(preset.name)).size(11.5);
+                let text = RichText::new(tr(preset.name)).size(theme::px(11.5));
                 if ui
                     .selectable_label(last == Some(preset.name), text)
                     .clicked()
@@ -1034,14 +1047,17 @@ fn presets_section(
     if context.user_presets.is_empty() {
         ui.label(
             RichText::new(tr("Save the current settings as a preset to reuse them."))
-                .size(11.0)
+                .size(theme::px(11.0))
                 .color(theme::muted()),
         );
     }
     for (index, name) in context.user_presets.iter().enumerate() {
         ui.horizontal(|ui| {
             if ui
-                .selectable_label(last == Some(name.as_str()), RichText::new(name).size(12.0))
+                .selectable_label(
+                    last == Some(name.as_str()),
+                    RichText::new(name).size(theme::px(12.0)),
+                )
                 .clicked()
             {
                 actions.push(Action::Preset(name.clone()));
@@ -1092,7 +1108,7 @@ fn tone_curve_section(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut 
                 RichText::new(tr(
                     "Click to add a point, drag to move, double-click to remove.",
                 ))
-                .size(10.5)
+                .size(theme::px(10.5))
                 .color(theme::muted()),
             );
         });
@@ -1320,7 +1336,11 @@ fn grading_section(ui: &mut egui::Ui, draft: &mut Draft) {
         for (zone, name) in ZONES.iter().enumerate().take(3) {
             ui.vertical(|ui| {
                 ui.set_width(size);
-                ui.label(RichText::new(tr(name)).size(11.0).color(theme::muted()));
+                ui.label(
+                    RichText::new(tr(name))
+                        .size(theme::px(11.0))
+                        .color(theme::muted()),
+                );
                 wheel(ui, draft, zone, size);
             });
         }
@@ -1329,7 +1349,11 @@ fn grading_section(ui: &mut egui::Ui, draft: &mut Draft) {
         ui.add_space(((ui.available_width() - size) * 0.5).max(0.0));
         ui.vertical(|ui| {
             ui.set_width(size);
-            ui.label(RichText::new(tr(ZONES[3])).size(11.0).color(theme::muted()));
+            ui.label(
+                RichText::new(tr(ZONES[3]))
+                    .size(theme::px(11.0))
+                    .color(theme::muted()),
+            );
             wheel(ui, draft, 3, size);
         });
     });
@@ -1409,7 +1433,11 @@ fn crop_section(
     let before = Geometry::turn_of(&draft.settings);
     aspect_row(ui, session, draft, canvas, turns);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("Overlay")).size(12.0).color(theme::text()));
+        ui.label(
+            RichText::new(tr("Overlay"))
+                .size(theme::px(12.0))
+                .color(theme::text()),
+        );
         egui::ComboBox::from_id_salt("edit-guide")
             .width(130.0)
             .selected_text(tr(GUIDES[session.guide]))
@@ -1450,7 +1478,7 @@ fn crop_section(
     ui.add_space(6.0);
     ui.label(
         RichText::new(tr("Drag the corners or edges to crop, and inside the frame to move it. Double-click or press Enter to finish."))
-            .size(11.0)
+            .size(theme::px(11.0))
             .color(theme::muted()),
     );
 }
@@ -1466,7 +1494,11 @@ fn aspect_row(
 ) {
     let mut reshape = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("Aspect")).size(12.0).color(theme::text()));
+        ui.label(
+            RichText::new(tr("Aspect"))
+                .size(theme::px(12.0))
+                .color(theme::text()),
+        );
         egui::ComboBox::from_id_salt("edit-aspect")
             .width(100.0)
             .selected_text(tr(ASPECTS[session.aspect].0))
@@ -1566,7 +1598,7 @@ fn corners_section(
         RichText::new(tr(
             "Drag a corner to move it, the middle of a side to slide or skew that side, inside to shift the photo, and outside to turn it.",
         ))
-        .size(11.0)
+        .size(theme::px(11.0))
         .color(theme::muted()),
     );
     ui.add_space(4.0);
@@ -1691,7 +1723,11 @@ fn straighten_slider(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut D
     let response = slider(ui, draft, Control::STRAIGHTEN, Kind::Crop);
     let mut dragging = response.dragged();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr("Angle")).size(12.0).color(theme::text()));
+        ui.label(
+            RichText::new(tr("Angle"))
+                .size(theme::px(12.0))
+                .color(theme::text()),
+        );
         let mut value = draft.settings.get(Control::STRAIGHTEN);
         let exact = ui
             .add(
@@ -1780,7 +1816,7 @@ fn mask_section(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut Draft)
             RichText::new(tr(
                 "Add a gradient, then drag its handles on the photo and set what it changes.",
             ))
-            .size(11.0)
+            .size(theme::px(11.0))
             .color(theme::muted()),
         );
         return;
@@ -1794,7 +1830,7 @@ fn mask_section(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut Draft)
         ui.horizontal(|ui| {
             let selected = session.mask == Some(index);
             if ui
-                .selectable_label(selected, RichText::new(&mask.name).size(12.0))
+                .selectable_label(selected, RichText::new(&mask.name).size(theme::px(12.0)))
                 .clicked()
             {
                 session.mask = Some(index);

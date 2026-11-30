@@ -861,6 +861,9 @@ Settings apply right away.
 
 General::
 Language, color theme, thumbnail size, slideshow interval, and whether to ask before moving photos to the trash.
+*Fonts* sets the font and size of the interface and of the Story editor's text, each with a line of sample text.
+Both follow the desktop until changed: the interface uses the system font at its size, and the Story editor the interface's font, a little larger.
+Search the font family list for an installed font, pick a size from the size list, or select the circular-arrow button to restore both defaults.
 *Edit theme colors…* opens the theme editor, where any color of the light and dark themes can be changed with a picker or a hex code, seen at once on every page.
 *Themes* loads one of eight ready-made themes, such as Nord, Solarized or GitHub, or a theme file of the themes folder, which *Themes folder* opens.
 Under *More themes* it also lists the other theme files that come with every download, among them Darkroom, whose neutral greys leave photos their own colors, and two color-blind friendly themes.

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crossbeam_channel::Receiver;
-use eframe::egui::{self, Margin, RichText, Sense, Vec2};
+use eframe::egui::{self, AtomExt, Margin, RichText, Sense, Vec2};
 
 use crate::backup;
 use crate::config::Config;
@@ -176,6 +176,7 @@ struct RestoreAsk {
 
 impl PicassoApp {
     pub(super) fn open_settings(&mut self, ctx: &egui::Context) {
+        egui_extras::install_image_loaders(ctx);
         self.return_to_settings = false;
         self.settings.error.clear();
         self.settings.file_types = Some(self.config.file_types());
@@ -310,29 +311,57 @@ impl PicassoApp {
             self.settings.clearing = false;
         }
         let available = ctx.content_rect().size();
+        let nav_width = ctx
+            .fonts_mut(|fonts| {
+                Page::ALL
+                    .iter()
+                    .map(|page| {
+                        fonts
+                            .layout_no_wrap(
+                                tr(page.label()).to_string(),
+                                theme::font(13.5),
+                                egui::Color32::WHITE,
+                            )
+                            .size()
+                            .x
+                            + 24.0
+                    })
+                    .fold(NAV_WIDTH, f32::max)
+            })
+            .min((available.x - BODY_CHROME_WIDTH - 220.0 - 48.0).max(NAV_WIDTH));
         let page_width =
-            (available.x - NAV_WIDTH - BODY_CHROME_WIDTH - 48.0).clamp(220.0, MAX_PAGE_WIDTH);
+            (available.x - nav_width - BODY_CHROME_WIDTH - 48.0).clamp(220.0, MAX_PAGE_WIDTH);
         let page_height = (available.y - 120.0).clamp(240.0, MAX_PAGE_HEIGHT);
         let mut close = false;
         let response = egui::Modal::new(egui::Id::unique("settings"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(NAV_WIDTH + page_width + BODY_CHROME_WIDTH);
+                ui.set_width(nav_width + page_width + BODY_CHROME_WIDTH);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 help::title_bar(ui, tr("Settings"), &mut close);
                 egui::Frame::new().inner_margin(BODY_MARGIN).show(ui, |ui| {
                     ui.horizontal_top(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(NAV_GAP, 8.0);
                         ui.vertical(|ui| {
-                            ui.set_width(NAV_WIDTH);
+                            ui.set_width(nav_width);
                             ui.spacing_mut().item_spacing.y = 2.0;
-                            for page in Page::ALL {
-                                if nav_item(ui, tr(page.label()), self.settings.page == page)
-                                    .clicked()
-                                {
-                                    self.settings.page = page;
-                                }
-                            }
+                            egui::ScrollArea::vertical()
+                                .id_salt("settings-nav")
+                                .max_height(page_height)
+                                .show(ui, |ui| {
+                                    for page in Page::ALL {
+                                        if nav_item(
+                                            ui,
+                                            nav_width,
+                                            tr(page.label()),
+                                            self.settings.page == page,
+                                        )
+                                        .clicked()
+                                        {
+                                            self.settings.page = page;
+                                        }
+                                    }
+                                });
                         });
                         ui.vertical(|ui| {
                             ui.set_width(page_width);
@@ -433,6 +462,72 @@ impl PicassoApp {
                 });
             });
 
+        heading(ui, tr("Fonts"));
+        let mut fonts = self.fonts.clone();
+        let system = super::system_fonts::ui();
+        let system_name = if system.label.is_empty() {
+            tr("Built-in").to_string()
+        } else {
+            system.label.clone()
+        };
+        // Reserve the same space for both values, including fractional defaults.
+        let size_width = (0..=9)
+            .map(|digit| format!("{digit}{digit}.{digit} pt"))
+            .chain(
+                [fonts.ui_pt(), fonts.story_pt(), system.size]
+                    .map(|size| format!("{} pt", pt(size))),
+            )
+            .map(|value| format!("{value} · {}", tr("Auto")))
+            .map(|value| {
+                ui.painter()
+                    .layout_no_wrap(value, theme::font(13.5), theme::text())
+                    .size()
+                    .x
+            })
+            .fold(0.0, f32::max)
+            .ceil()
+            + ui.spacing().icon_width
+            + ui.spacing().item_spacing.x
+            + 2.0 * ui.spacing().button_padding.x;
+        ui.vertical(|ui| {
+            font_card(ui, tr("Interface"), theme::font(13.5), |ui| {
+                font_row(
+                    ui,
+                    ("settings-ui-font", tr("Interface")),
+                    &mut fonts.ui,
+                    &trf("System default ({})", &[&system_name]),
+                    (system.size, &trf("System ({} pt)", &[&pt(system.size)])),
+                    super::fonts::UI_SIZES,
+                    size_width,
+                );
+            });
+            let interface_pt = {
+                let mut auto = fonts.clone();
+                auto.story.size = 0.0;
+                auto.story_pt()
+            };
+            font_card(
+                ui,
+                tr("Story editor"),
+                theme::story_font(theme::STORY_CLASSIC_PX, false),
+                |ui| {
+                    font_row(
+                        ui,
+                        ("settings-story-font", tr("Story editor")),
+                        &mut fonts.story,
+                        tr("Same as the interface"),
+                        (
+                            interface_pt,
+                            &trf("Follow the interface ({} pt)", &[&pt(interface_pt)]),
+                        ),
+                        super::fonts::STORY_SIZES,
+                        size_width,
+                    );
+                },
+            );
+        });
+        self.set_fonts(ui.ctx(), fonts);
+
         heading(ui, tr("Browsing"));
         egui::Grid::new("settings-browsing")
             .num_columns(2)
@@ -517,7 +612,7 @@ impl PicassoApp {
                     });
                     ui.label(
                         RichText::new(extension_list(kind))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                     );
                     ui.end_row();
@@ -626,7 +721,7 @@ impl PicassoApp {
                         ui.add(
                             egui::Label::new(
                                 RichText::new(tr("The map stays blank until you add a key."))
-                                    .size(12.5)
+                                    .size(theme::px(12.5))
                                     .color(theme::danger()),
                             )
                             .wrap(),
@@ -1115,9 +1210,21 @@ fn released(response: &egui::Response) -> bool {
     response.drag_stopped() || (response.changed() && !response.dragged())
 }
 
-fn nav_item(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(NAV_WIDTH, 32.0), Sense::click());
+fn nav_item(ui: &mut egui::Ui, width: f32, label: &str, selected: bool) -> egui::Response {
+    let font = theme::font(13.5);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), font, theme::text());
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(width, 32.0_f32.max(galley.size().y + 12.0)),
+        Sense::click(),
+    );
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = if galley.size().x + 24.0 > width {
+        response.on_hover_text(label)
+    } else {
+        response
+    };
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::Role::Button, response.enabled(), selected, label)
     });
@@ -1136,11 +1243,11 @@ fn nav_item(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
             egui::StrokeKind::Inside,
         );
     }
-    ui.painter().text(
+    ui.painter().with_clip_rect(rect).text(
         rect.left_center() + Vec2::new(12.0, 0.0),
         egui::Align2::LEFT_CENTER,
         label,
-        egui::FontId::proportional(13.5),
+        theme::font(13.5),
         if selected {
             theme::accent()
         } else {
@@ -1156,20 +1263,268 @@ fn label_indent(ui: &egui::Ui) -> f32 {
     ui.spacing().icon_width + ui.spacing().icon_spacing
 }
 
-/// Section title, with room above it unless it opens the page.
+/// A size in points as Settings shows it: whole, or to a half point.
+fn pt(size: f32) -> String {
+    let half = (size * 2.0).round() / 2.0;
+    if half.fract() == 0.0 {
+        format!("{half:.0}")
+    } else {
+        format!("{half:.1}")
+    }
+}
+
+fn font_card(
+    ui: &mut egui::Ui,
+    title: &str,
+    font: egui::FontId,
+    controls: impl FnOnce(&mut egui::Ui),
+) {
+    egui::Frame::new()
+        .fill(theme::tray())
+        .stroke(egui::Stroke::new(1.0, theme::hairline()))
+        .corner_radius(theme::CARD_RADIUS)
+        .inner_margin(theme::CARD_MARGIN)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new(title).strong());
+            controls(ui);
+            ui.add_space(4.0);
+            ui.add(
+                egui::Label::new(
+                    RichText::new(tr("The quick brown fox jumps over the lazy dog"))
+                        .font(font)
+                        .color(theme::text()),
+                )
+                .wrap(),
+            );
+        });
+}
+
+fn paint_font_picker_arrow(ui: &egui::Ui, center: egui::Pos2, color: egui::Color32) {
+    let icon_width = ui.spacing().icon_width;
+    let rect = egui::Rect::from_center_size(center, Vec2::new(icon_width * 0.7, icon_width * 0.45));
+    ui.painter()
+        .add(egui::Shape::rotated_triangle(rect, 0.0, color));
+}
+
+/// A font of Settings: a family to pick, the default first, a size, and a
+/// button putting both back to the defaults, wrapping onto a second line
+/// where a large interface size leaves no room for them on one.
+fn font_row(
+    ui: &mut egui::Ui,
+    (id, label): (&str, &str),
+    choice: &mut super::fonts::FontChoice,
+    default_family: &str,
+    (default_pt, default_size): (f32, &str),
+    sizes: std::ops::RangeInclusive<u8>,
+    size_width: f32,
+) {
+    let family_width = ui.available_width().min(240.0);
+    let control_height = ui.spacing().interact_size.y;
+    ui.horizontal_wrapped(|ui| {
+        let family = if choice.family.is_empty() {
+            default_family.to_string()
+        } else {
+            choice.family.clone()
+        };
+        let arrow = egui::Atom::paint(Vec2::splat(ui.spacing().icon_width), |ui, args| {
+            paint_font_picker_arrow(ui, args.rect.center(), args.fallback_text_color);
+        })
+        .atom_grow(true)
+        .atom_align(egui::Align2::RIGHT_CENTER);
+        let button = ui
+            .add_sized(
+                [family_width, control_height],
+                egui::Button::new((family.as_str(), arrow)).truncate(),
+            )
+            .on_hover_text(&family);
+        button.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::Role::Button,
+                button.enabled(),
+                format!("{} — {}: {}", label, tr("Fonts"), family),
+            )
+        });
+        let popup_id = ui.make_persistent_id((id, "font-popup"));
+        let search_id = ui.make_persistent_id((id, "font-search"));
+        let mut search = ui.data_mut(|data| data.get_temp::<String>(search_id).unwrap_or_default());
+        egui::Popup::menu(&button)
+            .id(popup_id)
+            .width(button.rect.width())
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut search)
+                        .hint_text(tr("Search fonts"))
+                        .return_key(None),
+                );
+                if button.clicked() {
+                    field.request_focus();
+                }
+                let query = search.trim().to_lowercase();
+                let submit = !button.clicked()
+                    && field.has_focus()
+                    && ui.input_mut(|input| {
+                        input.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                    });
+                let mut results = egui::ScrollArea::vertical()
+                    .id_salt("font-results")
+                    .max_height(280.0)
+                    .auto_shrink([false, true]);
+                if button.clicked() || field.changed() {
+                    results = results.vertical_scroll_offset(0.0);
+                }
+                results.show(ui, |ui| {
+                    if ui
+                        .selectable_label(choice.family.is_empty(), default_family)
+                        .clicked()
+                    {
+                        choice.family.clear();
+                        search.clear();
+                        ui.close();
+                    }
+                    match super::system_fonts::families_if_ready() {
+                        Some(families) => {
+                            let mut matches = families
+                                .iter()
+                                .filter(|family| {
+                                    query.is_empty() || family.name.to_lowercase().contains(&query)
+                                })
+                                .peekable();
+                            if submit && !query.is_empty() {
+                                let mut candidates = matches.clone();
+                                if let Some(family) = candidates.next() {
+                                    if candidates.next().is_none() {
+                                        choice.family = family.name.clone();
+                                        button.request_focus();
+                                        ui.close();
+                                        return;
+                                    }
+                                }
+                            }
+                            if !query.is_empty() && matches.peek().is_none() {
+                                ui.label(
+                                    RichText::new(tr("No matching fonts")).color(theme::muted()),
+                                );
+                            }
+                            for family in matches {
+                                if ui
+                                    .selectable_label(choice.family == family.name, &family.name)
+                                    .clicked()
+                                {
+                                    choice.family = family.name.clone();
+                                    search.clear();
+                                    ui.close();
+                                }
+                            }
+                        }
+                        None => {
+                            ui.label(
+                                RichText::new(tr("Reading the installed fonts…"))
+                                    .color(theme::muted()),
+                            );
+                            ui.ctx()
+                                .request_repaint_after(std::time::Duration::from_millis(200));
+                        }
+                    }
+                });
+            });
+        if !egui::Popup::is_id_open(ui.ctx(), popup_id) {
+            search.clear();
+        }
+        ui.data_mut(|data| data.insert_temp(search_id, search));
+        let uses_default_size = choice.size <= 0.0;
+        let effective_pt = if uses_default_size {
+            default_pt
+        } else {
+            choice.size
+        };
+        let size = format!("{} pt", pt(effective_pt));
+        let size_label = if uses_default_size {
+            format!("{size} · {}", tr("Auto"))
+        } else {
+            size.clone()
+        };
+        let reset_width = 16.0 + 2.0 * ui.spacing().button_padding.x;
+        let group_width = size_width + ui.spacing().item_spacing.x + reset_width;
+        ui.allocate_ui_with_layout(
+            Vec2::new(group_width, control_height),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                let size_picker = egui::ComboBox::from_id_salt((id, "size"))
+                    .selected_text(size_label)
+                    .icon(|ui, rect, visuals, _| {
+                        paint_font_picker_arrow(ui, rect.center(), visuals.fg_stroke.color);
+                    })
+                    .width(size_width)
+                    .truncate()
+                    .height(320.0)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(uses_default_size, default_size)
+                            .clicked()
+                        {
+                            choice.size = 0.0;
+                        }
+                        for size in sizes {
+                            let size = f32::from(size);
+                            if ui
+                                .selectable_label(choice.size == size, format!("{size:.0} pt"))
+                                .clicked()
+                            {
+                                choice.size = size;
+                            }
+                        }
+                    })
+                    .response;
+                let size_details = if uses_default_size {
+                    default_size.to_string()
+                } else {
+                    size
+                };
+                theme::name_picker(
+                    &size_picker,
+                    &format!("{label} — {} — {}", tr("Fonts"), tr("Size")),
+                    size_details.clone(),
+                );
+                size_picker.on_hover_text(size_details);
+                let reset_icon = egui::Image::new(egui::include_image!("icons/reset.svg"))
+                    .fit_to_exact_size(Vec2::splat(16.0));
+                let reset = theme::named(
+                    ui.add_enabled(
+                        !choice.is_default(),
+                        egui::Button::image(reset_icon).image_tint_follows_text_color(true),
+                    ),
+                    &format!("{label} — {}", tr("Use the default font and size")),
+                );
+                if reset.clicked() {
+                    *choice = super::fonts::FontChoice::default();
+                }
+            },
+        );
+    });
+}
+
 pub(super) fn heading(ui: &mut egui::Ui, title: &str) {
     let first = ui.min_rect().height() < 1.0;
     ui.add_space(if first { 0.0 } else { 12.0 });
     ui.label(
         RichText::new(title)
-            .size(14.5)
+            .size(theme::px(14.5))
             .strong()
             .color(theme::text()),
     );
 }
 
 pub(super) fn note(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(theme::muted())).wrap());
+    ui.add(
+        egui::Label::new(
+            RichText::new(text)
+                .size(theme::px(12.5))
+                .color(theme::muted()),
+        )
+        .wrap(),
+    );
 }
 
 /// Folder path with its size and a button that opens it.
@@ -1187,7 +1542,7 @@ fn location(ui: &mut egui::Ui, path: &Path, size: &str) {
                     egui::Label::new(
                         RichText::new(&text)
                             .monospace()
-                            .size(11.5)
+                            .size(theme::px(11.5))
                             .color(theme::muted()),
                     )
                     .truncate(),
@@ -1217,7 +1572,7 @@ fn settings_file(ui: &mut egui::Ui, path: &Path) {
                     egui::Label::new(
                         RichText::new(&text)
                             .monospace()
-                            .size(11.5)
+                            .size(theme::px(11.5))
                             .color(theme::muted()),
                     )
                     .truncate(),
@@ -1284,6 +1639,60 @@ fn dir_size(dir: &Path) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn font_controls_stay_vertically_aligned() {
+        for (width, row_height) in [(520.0, 28.0), (520.0, 48.0), (320.0, 48.0)] {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            egui_extras::install_image_loaders(&ctx);
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(width + 32.0, 240.0),
+                )),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    ui.set_width(width);
+                    ui.spacing_mut().interact_size.y = row_height;
+                    font_row(
+                        ui,
+                        ("test-font-row", "Example"),
+                        &mut super::super::fonts::FontChoice::default(),
+                        "Example font",
+                        (13.0, "System (13 pt)"),
+                        super::super::fonts::UI_SIZES,
+                        100.0,
+                    );
+                });
+            });
+            output.textures_delta.clear();
+            let tree = output.platform_output.accesskit_update.unwrap();
+            let center_y = |label: String| {
+                let bounds = tree
+                    .nodes
+                    .iter()
+                    .find_map(|(_, node)| {
+                        (node.label() == Some(label.as_str()))
+                            .then(|| node.bounds())
+                            .flatten()
+                    })
+                    .unwrap_or_else(|| panic!("missing {label}"));
+                (bounds.y0 + bounds.y1) / 2.0
+            };
+            let family = center_y(format!("Example — {}: Example font", tr("Fonts")));
+            let size = center_y(format!("Example — {} — {}", tr("Fonts"), tr("Size")));
+            let reset = center_y(format!("Example — {}", tr("Use the default font and size")));
+            assert!((size - reset).abs() <= 0.5, "size {size}, reset {reset}");
+            if width >= 520.0 {
+                assert!((family - size).abs() <= 0.5, "family {family}, size {size}");
+            } else {
+                assert!(family < size, "family {family}, size {size}");
+            }
+        }
+    }
 
     #[test]
     fn a_thread_that_ends_without_an_answer_counts_as_failed() {

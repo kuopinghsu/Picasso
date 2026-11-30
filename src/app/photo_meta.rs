@@ -59,7 +59,7 @@ pub(super) fn exif(
         let response = ui.add(
             egui::Label::new(
                 RichText::new(camera)
-                    .size(14.0)
+                    .size(theme::px(14.0))
                     .strong()
                     .color(theme::text()),
             )
@@ -70,9 +70,13 @@ pub(super) fn exif(
     }
     if let Some(lens) = value("Lens") {
         let response = ui.add(
-            egui::Label::new(RichText::new(lens).size(12.0).color(theme::muted()))
-                .wrap()
-                .sense(egui::Sense::click()),
+            egui::Label::new(
+                RichText::new(lens)
+                    .size(theme::px(12.0))
+                    .color(theme::muted()),
+            )
+            .wrap()
+            .sense(egui::Sense::click()),
         );
         copy_menu(&response, lens);
     }
@@ -96,11 +100,9 @@ pub(super) fn exif(
                 // Laid out whole and placed as one piece, so a chip that
                 // doesn't fit goes to the next row rather than wrapping its
                 // words a letter at a time.
-                let galley = ui.painter().layout_no_wrap(
-                    chip.clone(),
-                    egui::FontId::proportional(12.5),
-                    theme::text(),
-                );
+                let galley =
+                    ui.painter()
+                        .layout_no_wrap(chip.clone(), theme::font(12.5), theme::text());
                 let size = galley.size() + Vec2::new(16.0, 6.0);
                 let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
                 ui.painter()
@@ -174,7 +176,7 @@ pub(super) fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui
             ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(title.to_uppercase())
-                    .size(10.5)
+                    .size(theme::px(10.5))
                     .strong()
                     .color(theme::muted()),
             );
@@ -209,24 +211,32 @@ pub(super) fn location(
     match place {
         Some((lat, lon)) => {
             let response = ui.add(
-                egui::Label::new(RichText::new(dms(lat, lon)).size(13.0).color(theme::text()))
-                    .wrap(),
+                egui::Label::new(
+                    RichText::new(dms(lat, lon))
+                        .size(theme::px(13.0))
+                        .color(theme::text()),
+                )
+                .wrap(),
             );
             copy_menu(&response, &decimal(lat, lon));
             ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(decimal(lat, lon))
-                        .size(11.5)
+                        .size(theme::px(11.5))
                         .color(theme::muted()),
                 );
-                ui.label(RichText::new("·").size(11.5).color(theme::muted()));
+                ui.label(
+                    RichText::new("·")
+                        .size(theme::px(11.5))
+                        .color(theme::muted()),
+                );
                 ui.label(
                     RichText::new(tr(if pinned {
                         "Pinned in Picasso"
                     } else {
                         "From camera GPS"
                     }))
-                    .size(11.5)
+                    .size(theme::px(11.5))
                     .color(theme::muted()),
                 );
             });
@@ -254,7 +264,7 @@ pub(super) fn location(
         None => {
             ui.label(
                 RichText::new(tr("No GPS location"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
             ui.add_space(6.0);
@@ -273,7 +283,7 @@ fn action_button(ui: &mut egui::Ui, text: &str, primary: bool) -> bool {
     let button = if primary {
         theme::primary_button(text)
     } else {
-        egui::Button::new(RichText::new(text).size(13.0))
+        egui::Button::new(RichText::new(text).size(theme::px(13.0)))
     };
     ui.add_sized(size, button).clicked()
 }
@@ -290,11 +300,19 @@ pub(super) fn grid(ui: &mut egui::Ui, id: (&str, i64, &str), rows: &[(&'static s
         .min_col_width(70.0)
         .show(ui, |ui| {
             for (label, value) in rows {
-                ui.label(RichText::new(tr(label)).size(12.0).color(theme::muted()));
+                ui.label(
+                    RichText::new(tr(label))
+                        .size(theme::px(12.0))
+                        .color(theme::muted()),
+                );
                 let response = ui.add(
-                    egui::Label::new(RichText::new(value).size(12.5).color(theme::text()))
-                        .wrap()
-                        .sense(egui::Sense::click()),
+                    egui::Label::new(
+                        RichText::new(value)
+                            .size(theme::px(12.5))
+                            .color(theme::text()),
+                    )
+                    .wrap()
+                    .sense(egui::Sense::click()),
                 );
                 copy_menu(&response, value);
                 ui.end_row();

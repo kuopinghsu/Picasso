@@ -217,7 +217,7 @@ impl PicassoApp {
                             RichText::new(tr(
                                 "Photos with GPS, such as a phone's, mark where you were, and the others take places between them. Picasso uses those among the photos and the library's others taken within a day of them.",
                             ))
-                            .size(11.5)
+                            .size(theme::px(11.5))
                             .color(theme::muted()),
                         );
                     } else {
@@ -248,10 +248,10 @@ impl PicassoApp {
                         RichText::new(tr(
                             "The camera clock's offset from UTC, such as +01:00. Add seconds for a clock that was off: +01:02:30. Leave it empty to use the offset each photo records, or this computer's time zone.",
                         ))
-                        .size(11.5)
+                        .size(theme::px(11.5))
                         .color(theme::muted())
                     } else {
-                        RichText::new(tr("Type an offset such as +01:00")).size(11.5).color(theme::danger())
+                        RichText::new(tr("Type an offset such as +01:00")).size(theme::px(11.5)).color(theme::danger())
                     };
                     ui.label(note);
                 });
@@ -290,7 +290,7 @@ impl PicassoApp {
                             });
                         }
                         each_photo(ui, report);
-                        ui.label(RichText::new(tr("Nothing has been written yet.")).size(11.5).color(theme::muted()));
+                        ui.label(RichText::new(tr("Nothing has been written yet.")).size(theme::px(11.5)).color(theme::muted()));
                     }
                     (None, None) => {}
                 }
@@ -345,7 +345,7 @@ fn tracks_list(ui: &mut egui::Ui, dialog: &mut GeotagDialog) {
     if dialog.tracks.is_empty() {
         ui.label(
             RichText::new(tr("No track beside these photos. Add .gpx, .kml or .kmz files, or use the photos that have GPS."))
-                .size(11.5)
+                .size(theme::px(11.5))
                 .color(theme::muted()),
         );
     }
@@ -526,11 +526,11 @@ fn each_photo(ui: &mut egui::Ui, report: &Report) {
                             ui.label(
                                 RichText::new(utc(item.time))
                                     .monospace()
-                                    .size(11.5)
+                                    .size(theme::px(11.5))
                                     .color(theme::muted()),
                             );
-                            ui.label(RichText::new(name).size(11.5));
-                            ui.label(RichText::new(what).size(11.5).color(
+                            ui.label(RichText::new(name).size(theme::px(11.5)));
+                            ui.label(RichText::new(what).size(theme::px(11.5)).color(
                                 if item.place.is_some() {
                                     theme::text()
                                 } else {

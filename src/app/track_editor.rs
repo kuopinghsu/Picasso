@@ -9,8 +9,7 @@ use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, TryRecvError};
 use eframe::egui::{
-    self, Align2, Color32, FontId, Key, Margin, Modifiers, Pos2, Rect, RichText, Sense, Stroke,
-    Vec2,
+    self, Align2, Color32, Key, Margin, Modifiers, Pos2, Rect, RichText, Sense, Stroke, Vec2,
 };
 
 use crate::geo;
@@ -1055,7 +1054,7 @@ impl PicassoApp {
             ui.set_width(360.0);
             ui.label(
                 RichText::new(tr("Restore the unsaved track edits?"))
-                    .size(16.0)
+                    .size(theme::px(16.0))
                     .strong(),
             );
             ui.add_space(6.0);
@@ -1536,9 +1535,11 @@ impl PicassoApp {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     for (preset, label, key) in PRESETS {
-                        let button =
-                            egui::Button::selectable(false, RichText::new(tr(label)).size(12.5))
-                                .min_size(Vec2::new(0.0, 28.0));
+                        let button = egui::Button::selectable(
+                            false,
+                            RichText::new(tr(label)).size(theme::px(12.5)),
+                        )
+                        .min_size(Vec2::new(0.0, 28.0));
                         if ui
                             .add(button)
                             .on_hover_text(format!("{} ({key})", tr(label)))
@@ -1653,7 +1654,11 @@ impl PicassoApp {
                     .inner_margin(Margin::symmetric(14, 7))
                     .shadow(theme::card_shadow())
                     .show(ui, |ui| {
-                        ui.label(RichText::new(&editor.note).size(12.5).color(WHITE))
+                        ui.label(
+                            RichText::new(&editor.note)
+                                .size(theme::px(12.5))
+                                .color(WHITE),
+                        )
                     });
             });
         let wait = if presence < 1.0 {
@@ -1686,7 +1691,7 @@ fn track_header(ui: &mut egui::Ui, editor: &mut TrackEditor, close: &mut bool) {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     ui.label(
                         RichText::new(&editor.name)
-                            .size(15.0)
+                            .size(theme::px(15.0))
                             .strong()
                             .color(theme::text()),
                     );
@@ -1708,7 +1713,11 @@ fn track_header(ui: &mut egui::Ui, editor: &mut TrackEditor, close: &mut bool) {
                     .parent()
                     .map(|dir| folder_label(&dir.to_string_lossy()))
                     .unwrap_or_default();
-                ui.label(RichText::new(folder).size(11.5).color(theme::muted()));
+                ui.label(
+                    RichText::new(folder)
+                        .size(theme::px(11.5))
+                        .color(theme::muted()),
+                );
             });
             if editor.busy() {
                 theme::spinner(ui, 14.0);
@@ -1794,7 +1803,14 @@ fn track_message(ui: &mut egui::Ui, rect: Rect, text: &str, loading: bool) -> bo
         ui.label(RichText::new(text).color(theme::muted()));
         return false;
     }
-    ui.add(egui::Label::new(RichText::new(text).size(14.0).color(theme::text())).wrap());
+    ui.add(
+        egui::Label::new(
+            RichText::new(text)
+                .size(theme::px(14.0))
+                .color(theme::text()),
+        )
+        .wrap(),
+    );
     ui.button(tr("‹  Back")).clicked()
 }
 
@@ -1871,7 +1887,7 @@ fn ask_overwrite(ctx: &egui::Context, editor: &mut TrackEditor) -> bool {
         ui.set_width(360.0);
         ui.label(
             RichText::new(tr("Overwrite the original track?"))
-                .size(16.0)
+                .size(theme::px(16.0))
                 .strong(),
         );
         ui.add_space(6.0);
@@ -1901,7 +1917,7 @@ fn ask_discard(ctx: &egui::Context, editor: &mut TrackEditor) -> bool {
         ui.set_width(340.0);
         ui.label(
             RichText::new(tr("Discard the changes to this track?"))
-                .size(16.0)
+                .size(theme::px(16.0))
                 .strong(),
         );
         ui.add_space(6.0);
@@ -1967,7 +1983,7 @@ fn track_panel(
 
             if let Some((low, high)) = measures.heights {
                 section(ui, tr("Elevation"), |ui| {
-                    ui.label(RichText::new(format!("{low:.0} – {high:.0} m")).size(11.5).color(theme::muted()));
+                    ui.label(RichText::new(format!("{low:.0} – {high:.0} m")).size(theme::px(11.5)).color(theme::muted()));
                 });
                 let (hovered, picked) = elevation_profile(ui, &editor.points, &measures.along, (low, high), editor.focus, editor.map_hover);
                 editor.profile_hover = hovered;
@@ -1997,7 +2013,7 @@ fn track_panel(
             cleanup_section(ui, editor, config);
 
             ui.add_space(8.0);
-            egui::CollapsingHeader::new(RichText::new(tr("Editing")).strong().size(12.5).color(theme::text()))
+            egui::CollapsingHeader::new(RichText::new(tr("Editing")).strong().size(theme::px(12.5)).color(theme::text()))
                 .id_salt("track-tips")
                 .default_open(false)
                 .show(ui, |ui| {
@@ -2033,7 +2049,7 @@ fn point_section(ui: &mut egui::Ui, editor: &mut TrackEditor, heights: bool) {
         }
         ui.label(
             RichText::new(format!("{} / {}", grouped(index + 1), grouped(count)))
-                .size(11.5)
+                .size(theme::px(11.5))
                 .color(theme::muted()),
         );
         if nav_button(ui, "‹", index > 0, tr("Previous point (←)")) {
@@ -2090,7 +2106,7 @@ fn cleanup_section(
     let mut defaults = false;
     section(ui, tr("Cleanup"), |ui| {
         let link = RichText::new(tr("Defaults"))
-            .size(12.0)
+            .size(theme::px(12.0))
             .color(ui.visuals().hyperlink_color);
         defaults = ui
             .add(egui::Button::new(link).frame_when_inactive(false))
@@ -2103,7 +2119,7 @@ fn cleanup_section(
     if editor.settings_from_file {
         ui.label(
             RichText::new(tr("These settings were saved in the file."))
-                .size(12.0)
+                .size(theme::px(12.0))
                 .color(theme::accent()),
         );
     }
@@ -2270,7 +2286,7 @@ fn elevation_profile(
         );
         painter.circle(pos, 4.5, WHITE, Stroke::new(2.0, LINE));
         let text = format!("{ele:.0} m · {}", format_distance(along[index]));
-        let galley = painter.layout_no_wrap(text, FontId::proportional(11.0), theme::text());
+        let galley = painter.layout_no_wrap(text, theme::font(11.0), theme::text());
         let width = galley.size().x + 10.0;
         let left = (pos.x - width / 2.0).clamp(rect.left() + 4.0, rect.right() - 4.0 - width);
         let label = Rect::from_min_size(
@@ -2332,7 +2348,7 @@ fn section(ui: &mut egui::Ui, title: &str, right: impl FnOnce(&mut egui::Ui)) {
         ui.set_min_height(24.0);
         ui.label(
             RichText::new(title.to_uppercase())
-                .size(10.5)
+                .size(theme::px(10.5))
                 .strong()
                 .color(theme::muted()),
         );
@@ -2356,7 +2372,7 @@ fn badge(ui: &mut egui::Ui, text: &str) {
         .show(ui, |ui| {
             ui.label(
                 RichText::new(text)
-                    .size(10.5)
+                    .size(theme::px(10.5))
                     .strong()
                     .color(theme::muted()),
             )
@@ -2433,7 +2449,7 @@ fn glyph_button(ui: &mut egui::Ui, glyph: Glyph, hint: &str) -> egui::Response {
 }
 
 fn nav_button(ui: &mut egui::Ui, text: &str, enabled: bool, hint: &str) -> bool {
-    let button = egui::Button::new(RichText::new(text).size(15.0))
+    let button = egui::Button::new(RichText::new(text).size(theme::px(15.0)))
         .frame_when_inactive(false)
         .min_size(Vec2::new(24.0, 24.0));
     ui.add_enabled(enabled, button)
@@ -2564,7 +2580,7 @@ fn paint_point_card(
 ) {
     let title = painter.layout_no_wrap(
         format!("{} {}", tr("Point"), grouped(index + 1)),
-        FontId::proportional(12.5),
+        theme::font(12.5),
         theme::text(),
     );
     let mut details = Vec::new();
@@ -2574,13 +2590,8 @@ fn paint_point_card(
     if let Some(ele) = point.ele.filter(|_| heights) {
         details.push(format!("{ele:.0} m"));
     }
-    let detail = (!details.is_empty()).then(|| {
-        painter.layout_no_wrap(
-            details.join("  ·  "),
-            FontId::proportional(11.5),
-            theme::muted(),
-        )
-    });
+    let detail = (!details.is_empty())
+        .then(|| painter.layout_no_wrap(details.join("  ·  "), theme::font(11.5), theme::muted()));
     let width = title
         .size()
         .x
@@ -2651,7 +2662,11 @@ pub(super) fn settings_form(ui: &mut egui::Ui, id: &str, settings: &mut Settings
 }
 
 fn note(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).size(12.0).color(theme::muted()));
+    ui.label(
+        RichText::new(text)
+            .size(theme::px(12.0))
+            .color(theme::muted()),
+    );
 }
 
 fn row(ui: &mut egui::Ui, label: &str, value: String) {

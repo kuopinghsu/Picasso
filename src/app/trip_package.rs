@@ -388,7 +388,7 @@ impl PicassoApp {
     /// progress bar, and Cancel.
     pub(super) fn trip_job_status(&mut self, ui: &mut egui::Ui) {
         let Some(job) = &self.trip_job else { return };
-        let small = |text: String| RichText::new(text).size(12.0);
+        let small = |text: String| RichText::new(text).size(theme::px(12.0));
         let (done, total) = (
             job.progress.done.load(Ordering::Relaxed),
             job.progress.total.load(Ordering::Relaxed),

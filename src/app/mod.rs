@@ -7,6 +7,7 @@ mod editor;
 mod editor_panel;
 mod editor_stage;
 mod export;
+mod fonts;
 mod frame_stats;
 mod geotagging;
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod similar;
 mod stacks;
 mod stats;
 mod story;
+mod system_fonts;
 mod theme;
 mod theme_editor;
 mod theme_file;
@@ -435,6 +437,8 @@ pub struct PicassoApp {
     /// Language picked in Settings, or `None` to follow the system.
     language: Option<Lang>,
     theme_mode: ThemeMode,
+    /// The interface and Story editor fonts of Settings.
+    fonts: fonts::Fonts,
     /// The colors of the light and dark themes changed in the theme editor.
     custom_theme: (theme_file::CustomTheme, theme_file::CustomTheme),
     /// The theme editor, while it is open.
@@ -604,6 +608,8 @@ impl PicassoApp {
         let mut config = Config::load(config_dir, &database);
         FileType::set_enabled(&config.file_types());
         let theme_mode = ThemeMode::from_code(config.text("theme").unwrap_or_default());
+        let fonts = fonts::Fonts::load(&config);
+        fonts.install(ctx);
         theme::apply(ctx, theme_mode.is_dark(system_dark(ctx)));
         let custom_theme = theme_file::from_setting(config.value("theme_colors"));
         theme::set_custom(ctx, &custom_theme.0, &custom_theme.1);
@@ -774,6 +780,7 @@ impl PicassoApp {
             caption_photo: None,
             language,
             theme_mode,
+            fonts,
             custom_theme,
             theme_editor: None,
             return_to_settings: false,
@@ -1871,7 +1878,7 @@ impl PicassoApp {
             let name = ui.add(
                 egui::Label::new(
                     egui::RichText::new("Picasso")
-                        .size(17.0)
+                        .size(theme::px(17.0))
                         .strong()
                         .color(theme::text()),
                 )
@@ -1990,6 +1997,17 @@ impl PicassoApp {
         theme::set_dark(ctx, mode.is_dark(system_dark(ctx)));
     }
 
+    /// Uses `fonts` from now on and keeps them for the next start.
+    fn set_fonts(&mut self, ctx: &egui::Context, fonts: fonts::Fonts) {
+        if fonts == self.fonts {
+            return;
+        }
+        fonts.save(&mut self.config);
+        fonts.install(ctx);
+        self.fonts = fonts;
+        theme::apply(ctx, theme::is_dark());
+    }
+
     /// Hides Settings while the editor previews colors on the app behind it.
     pub(super) fn open_theme_editor(&mut self) {
         if matches!(self.modal, Modal::Settings) {
@@ -2097,7 +2115,11 @@ impl PicassoApp {
                 }
                 if !charts && self.nav != Nav::Places {
                     ui.add_space(12.0);
-                    ui.label(egui::RichText::new("▮").size(16.0).color(theme::muted()));
+                    ui.label(
+                        egui::RichText::new("▮")
+                            .size(theme::px(16.0))
+                            .color(theme::muted()),
+                    );
                     let mut size = self.thumb_size;
                     let response = ui
                         .add(egui::Slider::new(&mut size, MIN_THUMB..=MAX_THUMB).show_value(false));
@@ -2105,7 +2127,11 @@ impl PicassoApp {
                         egui::WidgetInfo::slider(true, f64::from(size), tr("Thumbnail size"))
                     });
                     let response = response.on_hover_text(tr("Thumbnail size"));
-                    ui.label(egui::RichText::new("▮").size(10.0).color(theme::muted()));
+                    ui.label(
+                        egui::RichText::new("▮")
+                            .size(theme::px(10.0))
+                            .color(theme::muted()),
+                    );
                     self.set_thumb_size(size, &response);
                     ui.add_space(12.0);
                 }
@@ -2129,7 +2155,7 @@ impl PicassoApp {
         ui.label(
             egui::RichText::new(tr("Photo Tray"))
                 .strong()
-                .size(12.0)
+                .size(theme::px(12.0))
                 .color(theme::muted()),
         );
         let mut rest = ui.cursor().min.x - start;
@@ -2186,7 +2212,7 @@ impl PicassoApp {
             ui.label(
                 egui::RichText::new(format!("+{extra}"))
                     .color(theme::muted())
-                    .size(12.0),
+                    .size(theme::px(12.0)),
             );
         }
         if !self.selection.is_empty() {
@@ -2216,13 +2242,21 @@ impl PicassoApp {
             text.push_str("  ·  ");
             text.push_str(&self.activity);
         }
-        ui.label(egui::RichText::new(text).color(theme::muted()).size(12.0));
+        ui.label(
+            egui::RichText::new(text)
+                .color(theme::muted())
+                .size(theme::px(12.0)),
+        );
         let unreadable = self.unreadable_count();
         if unreadable > 0 {
-            ui.label(egui::RichText::new("·").color(theme::muted()).size(12.0));
+            ui.label(
+                egui::RichText::new("·")
+                    .color(theme::muted())
+                    .size(theme::px(12.0)),
+            );
             let note = trf("{} files could not be read", &[&unreadable]);
             if ui
-                .link(egui::RichText::new(note).size(12.0))
+                .link(egui::RichText::new(note).size(theme::px(12.0)))
                 .on_hover_text(tr("Show the files that could not be read"))
                 .clicked()
             {
@@ -2240,10 +2274,10 @@ impl PicassoApp {
                 ui.label(
                     egui::RichText::new(format!("·  {note}"))
                         .color(theme::muted())
-                        .size(12.0),
+                        .size(theme::px(12.0)),
                 );
                 if ui
-                    .link(egui::RichText::new(tr("Undo")).size(12.0))
+                    .link(egui::RichText::new(tr("Undo")).size(theme::px(12.0)))
                     .on_hover_text(tr("Put these files back where they were"))
                     .clicked()
                 {
@@ -2419,7 +2453,7 @@ impl PicassoApp {
                 egui::pos2(rect.right() - 10.0, rect.center().y),
                 egui::Align2::RIGHT_CENTER,
                 count.to_string(),
-                egui::FontId::proportional(12.0),
+                theme::font(12.0),
                 theme::muted(),
             );
             text_right = count_rect.left() - 8.0;
@@ -2429,7 +2463,7 @@ impl PicassoApp {
             rect.left_center() + Vec2::new(32.0, 0.0),
             egui::Align2::LEFT_CENTER,
             label,
-            egui::FontId::proportional(13.5),
+            theme::font(13.5),
             if selected {
                 theme::accent()
             } else {
@@ -2687,7 +2721,7 @@ impl PicassoApp {
                     "This takes {} out of the library; the files stay where they are. Stars, captions, albums, and edits are kept for 90 days and come back if you add the folder again, even from a new place.",
                     &[&photos],
                 );
-                ui.add(egui::Label::new(egui::RichText::new(note).size(12.5).color(theme::muted())).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(note).size(theme::px(12.5)).color(theme::muted())).wrap());
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.add(theme::danger_button(tr("Remove from Picasso"))).clicked() {
@@ -2858,7 +2892,7 @@ impl PicassoApp {
                 } else {
                     "To undo it, put the files back from the Trash. Stars, captions, albums, and edits are kept for 90 days in case the files come back."
                 };
-                ui.add(egui::Label::new(egui::RichText::new(tr(undo)).size(12.5).color(theme::muted())).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(tr(undo)).size(theme::px(12.5)).color(theme::muted())).wrap());
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
@@ -3814,7 +3848,7 @@ fn tree_section(ui: &mut egui::Ui, title: &str) {
         ui.add_space(10.0);
         ui.label(
             egui::RichText::new(title.to_uppercase())
-                .size(11.0)
+                .size(theme::px(11.0))
                 .strong()
                 .color(theme::muted()),
         );
@@ -3868,7 +3902,7 @@ fn paint_glyph(painter: &egui::Painter, center_left: egui::Pos2, glyph: Glyph) {
                 origin + Vec2::new(7.0, 7.0),
                 egui::Align2::CENTER_CENTER,
                 "★",
-                egui::FontId::proportional(14.0),
+                theme::font(14.0),
                 theme::star(),
             );
         }

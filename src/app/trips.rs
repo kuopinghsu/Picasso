@@ -435,7 +435,7 @@ impl PicassoApp {
             ui.add_space(8.0);
             ui.checkbox(&mut self.show_archived_trips, tr("Archived trips"));
             if !query.search.is_empty() {
-                ui.label(RichText::new(trf("{} found", &[&trips.len()])).size(13.0).color(theme::muted()));
+                ui.label(RichText::new(trf("{} found", &[&trips.len()])).size(theme::px(13.0)).color(theme::muted()));
             }
         });
         ui.add_space(8.0);
@@ -731,9 +731,9 @@ impl PicassoApp {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(parts.join("  ·  ")).size(13.0).color(theme::muted()));
+            ui.label(RichText::new(parts.join("  ·  ")).size(theme::px(13.0)).color(theme::muted()));
             if missing > 0 {
-                let unavailable = ui.link(RichText::new(format!("⚠ {}", trf("{} unavailable", &[&missing]))).size(13.0).color(theme::danger()));
+                let unavailable = ui.link(RichText::new(format!("⚠ {}", trf("{} unavailable", &[&missing]))).size(theme::px(13.0)).color(theme::danger()));
                 let unavailable = unavailable.on_hover_text(tr(
                     "Photos of this trip that are no longer in the library. They stay in the trip and come back when their files do.",
                 ));
@@ -742,7 +742,7 @@ impl PicassoApp {
                 }
             }
             if archived {
-                ui.label(RichText::new(tr("Archived")).size(13.0).color(theme::muted()));
+                ui.label(RichText::new(tr("Archived")).size(theme::px(13.0)).color(theme::muted()));
             }
         });
         if stories_tab {
@@ -844,7 +844,7 @@ impl PicassoApp {
                 let shown = self.members_counted(trip_id, filter);
                 ui.label(
                     RichText::new(trf("{} of {}", &[&shown, &trip_members]))
-                        .size(13.0)
+                        .size(theme::px(13.0))
                         .color(theme::muted()),
                 );
             }
@@ -998,7 +998,10 @@ impl PicassoApp {
                 self.suggesting_status(ui);
             }
             if let Some((undo_trip, _)) = &self.day_undo {
-                if *undo_trip == trip_id && ui.link(RichText::new(tr("Undo")).size(13.0)).clicked()
+                if *undo_trip == trip_id
+                    && ui
+                        .link(RichText::new(tr("Undo")).size(theme::px(13.0)))
+                        .clicked()
                 {
                     self.undo_day_move();
                 }
@@ -1081,7 +1084,10 @@ impl PicassoApp {
                 // two places to click, and screen readers get a name for only the first.
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 if ui
-                    .link(RichText::new(trf("All {} stories ›", &[&stories.len()])).size(13.0))
+                    .link(
+                        RichText::new(trf("All {} stories ›", &[&stories.len()]))
+                            .size(theme::px(13.0)),
+                    )
                     .clicked()
                 {
                     all = true;
@@ -1217,7 +1223,7 @@ impl PicassoApp {
                 } else {
                     tr("A blank story. Add photos… shows the photos of these dates first.")
                 };
-                ui.label(RichText::new(hint).size(12.0).color(theme::muted()));
+                ui.label(RichText::new(hint).size(theme::px(12.0)).color(theme::muted()));
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
@@ -1316,11 +1322,7 @@ impl PicassoApp {
                 };
                 // The title, cut short of the status badge at the right.
                 let line = cover.bottom() + 15.0;
-                let badge = painter.layout_no_wrap(
-                    status.to_string(),
-                    egui::FontId::proportional(11.0),
-                    color,
-                );
+                let badge = painter.layout_no_wrap(status.to_string(), theme::font(11.0), color);
                 let badge_rect = egui::Rect::from_min_size(
                     egui::pos2(
                         rect.right() - CARD_TEXT_MARGIN - badge.size().x - 12.0,
@@ -1334,11 +1336,7 @@ impl PicassoApp {
                     color.gamma_multiply(0.15),
                 );
                 painter.galley(badge_rect.min + Vec2::new(6.0, 2.0), badge, color);
-                let title = painter.layout_no_wrap(
-                    name.clone(),
-                    egui::FontId::proportional(13.5),
-                    theme::text(),
-                );
+                let title = painter.layout_no_wrap(name.clone(), theme::font(13.5), theme::text());
                 let left = rect.left() + CARD_TEXT_MARGIN;
                 let clip = egui::Rect::from_min_max(
                     egui::pos2(left, line - title.size().y / 2.0),
@@ -1393,14 +1391,14 @@ impl PicassoApp {
                 rect.center() - Vec2::new(0.0, 10.0),
                 egui::Align2::CENTER_CENTER,
                 "+",
-                egui::FontId::proportional(22.0),
+                theme::font(22.0),
                 color,
             );
             painter.text(
                 rect.center() + Vec2::new(0.0, 14.0),
                 egui::Align2::CENTER_CENTER,
                 tr("New story"),
-                egui::FontId::proportional(13.0),
+                theme::font(13.0),
                 color,
             );
             new_story = Some(button);
@@ -1607,7 +1605,7 @@ impl PicassoApp {
                             ui.vertical(|ui| {
                                 ui.set_width(430.0);
                                 ui.label(&member.filename);
-                                ui.label(RichText::new(&member.path).size(12.0).color(theme::muted()));
+                                ui.label(RichText::new(&member.path).size(theme::px(12.0)).color(theme::muted()));
                             });
                             if ui.button(tr("Locate…")).clicked() {
                                 locate = Some(member.media_id);
@@ -1709,12 +1707,12 @@ impl PicassoApp {
         if total > 0 && done < total {
             ui.label(
                 RichText::new(trf("Reading times: {} of {}", &[&done, &total]))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
         }
         if ui
-            .link(RichText::new(tr("Cancel")).size(13.0))
+            .link(RichText::new(tr("Cancel")).size(theme::px(13.0)))
             .on_hover_text(tr("Stop; the times read so far are kept for next time"))
             .clicked()
         {
@@ -2252,7 +2250,7 @@ impl PicassoApp {
                             let shown = if resource.reference.is_empty() { tr("No file chosen").to_string() } else { resource.reference.clone() };
                             ui.add(egui::Label::new(RichText::new(shown).color(theme::muted())).truncate());
                         });
-                        ui.label(RichText::new(tr("Picasso keeps where the file is, not a copy.")).size(12.5).color(theme::muted()));
+                        ui.label(RichText::new(tr("Picasso keeps where the file is, not a copy.")).size(theme::px(12.5)).color(theme::muted()));
                     }
                 }
                 ui.label(tr("Notes"));
@@ -2264,7 +2262,7 @@ impl PicassoApp {
                 } else {
                     tr("Private: it never goes into anything you publish or export.")
                 };
-                ui.label(RichText::new(privacy).size(12.5).color(theme::muted()));
+                ui.label(RichText::new(privacy).size(theme::px(12.5)).color(theme::muted()));
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
@@ -2697,7 +2695,7 @@ impl PicassoApp {
                 });
                 ui.label(
                     RichText::new(tr("Days are counted in this time zone: a name such as Asia/Taipei, or an offset such as +08:00."))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
                 ui.checkbox(&mut dialog.trip_time, tr("Cameras that record no time zone were set to this one"))
@@ -2936,7 +2934,11 @@ fn row_label(ui: &mut egui::Ui, text: &str) {
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.set_min_width(ROW_LABEL);
-            ui.label(RichText::new(text).size(13.0).color(theme::muted()));
+            ui.label(
+                RichText::new(text)
+                    .size(theme::px(13.0))
+                    .color(theme::muted()),
+            );
         },
     );
 }
@@ -3161,7 +3163,7 @@ pub(super) fn date_range(
             None => {
                 ui.label(
                     RichText::new(tr("Type dates such as 2026-03-01"))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::danger()),
                 );
             }
@@ -3443,7 +3445,7 @@ fn calendar(
                 .show(ui, |ui| {
                     for weekday in 0..7 {
                         let name = RichText::new(crate::types::short_weekday(weekday))
-                            .size(11.0)
+                            .size(theme::px(11.0))
                             .color(theme::muted());
                         ui.add_sized([CELL, 16.0], egui::Label::new(name));
                     }
@@ -3453,7 +3455,8 @@ fn calendar(
                     for _ in 0..6 {
                         for _ in 0..7 {
                             let in_month = day.month() == first.month();
-                            let mut label = RichText::new(day.day().to_string()).size(12.5);
+                            let mut label =
+                                RichText::new(day.day().to_string()).size(theme::px(12.5));
                             if !in_month {
                                 label = label.color(theme::muted().gamma_multiply(0.6));
                             }
@@ -3514,7 +3517,7 @@ fn calendar(
                                 view.zoomed_in(year, shown.month()),
                             )
                         };
-                        let mut label = RichText::new(text).size(13.0);
+                        let mut label = RichText::new(text).size(theme::px(13.0));
                         if !inside {
                             label = label.color(theme::muted().gamma_multiply(0.6));
                         }

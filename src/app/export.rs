@@ -362,7 +362,7 @@ impl PicassoApp {
     /// Open folder.
     pub(super) fn export_status(&mut self, ui: &mut egui::Ui) {
         let Some(run) = &self.export_run else { return };
-        let small = |text: String| RichText::new(text).size(12.0);
+        let small = |text: String| RichText::new(text).size(theme::px(12.0));
         ui.label(small("·".into()).color(theme::muted()));
         let Some(at) = run.finished else {
             theme::spinner(ui, 12.0);

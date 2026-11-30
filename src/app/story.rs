@@ -321,7 +321,7 @@ fn elevation_chart(painter: &egui::Painter, rect: Rect, profile: &[[f32; 2]]) {
         egui::Stroke::new(2.0, theme::button()),
     ));
     let ink = egui::Color32::from_gray(58);
-    let font = egui::FontId::proportional(12.0);
+    let font = theme::font(12.0);
     painter.text(
         egui::pos2(panel.left() + 10.0, chart.top()),
         egui::Align2::LEFT_TOP,
@@ -831,7 +831,7 @@ impl PicassoApp {
             } else {
                 (tr("Draft").to_string(), theme::muted(), theme::well())
             };
-            let pill = egui::Button::new(RichText::new(label).size(12.0).color(ink)).fill(fill).small().min_size(Vec2::new(0.0, 20.0)).corner_radius(10);
+            let pill = egui::Button::new(RichText::new(label).size(theme::px(12.0)).color(ink)).fill(fill).small().min_size(Vec2::new(0.0, 20.0)).corner_radius(10);
             let hint = if finished { tr("Finished. Click to make it a draft again.") } else { tr("A draft until you mark it finished. Click when it is done.") };
             if ui.add(pill).on_hover_text(hint).clicked() {
                 editor.story.finished = !finished;
@@ -843,17 +843,17 @@ impl PicassoApp {
                 (None, Some(_)) => (tr("Saving…").to_string(), theme::muted()),
                 (None, None) => (tr("Saved").to_string(), theme::muted()),
             };
-            ui.label(RichText::new(status).size(13.0).color(color));
+            ui.label(RichText::new(status).size(theme::px(13.0)).color(color));
             let words = story_words(editor);
             let minutes = words.div_ceil(WORDS_A_MINUTE).max(1);
-            ui.label(RichText::new(trf("{} words · {} min read", &[&words, &minutes])).size(13.0).color(theme::muted()));
+            ui.label(RichText::new(trf("{} words · {} min read", &[&words, &minutes])).size(theme::px(13.0)).color(theme::muted()));
             if let Some((folder, stale)) = &last_export {
                 let (label, hint) = if *stale {
                     (tr("Changed since the export"), trf("The export in {} shows the story as it was. Click to export it again.", &[&folder.display()]))
                 } else {
                     (tr("Exported"), trf("The export in {} shows the story as it is now. Click to open its folder.", &[&folder.display()]))
                 };
-                let link = egui::Button::new(RichText::new(label).size(13.0).color(theme::muted())).frame(false);
+                let link = egui::Button::new(RichText::new(label).size(theme::px(13.0)).color(theme::muted())).frame(false);
                 if ui.add(link).on_hover_text(hint).clicked() {
                     if *stale {
                         export = true;
@@ -901,7 +901,7 @@ impl PicassoApp {
                         0 => trf("Rendering photos: {} of {}", &[&done, &total]),
                         percent => trf("Making a video for the web: {}%", &[&(percent - 1)]),
                     };
-                    ui.label(RichText::new(status).size(13.0).color(theme::muted()));
+                    ui.label(RichText::new(status).size(theme::px(13.0)).color(theme::muted()));
                     if tool_button(ui, true, tr("Cancel")).clicked() {
                         job.cancel.store(true, Ordering::Relaxed);
                     }
@@ -1032,7 +1032,11 @@ impl PicassoApp {
                             });
                             ui.add_space(4.0);
                             let hint = tr("Or select photos in the trip and choose Add to Story.");
-                            ui.label(RichText::new(hint).size(12.5).color(theme::muted()));
+                            ui.label(
+                                RichText::new(hint)
+                                    .size(theme::px(12.5))
+                                    .color(theme::muted()),
+                            );
                         });
                 }
                 for index in 0..count {
@@ -1044,7 +1048,7 @@ impl PicassoApp {
                 // An empty story offers its own beginnings above instead.
                 let start = egui::Button::new(
                     RichText::new(tr("Start writing, or type / to choose a block"))
-                        .size(15.0)
+                        .size(theme::px(15.0))
                         .color(theme::muted()),
                 )
                 .frame(false);
@@ -1410,7 +1414,7 @@ impl PicassoApp {
                     RichText::new(tr(
                         "A new folder is made there for the story; nothing already there is replaced. Photos are rendered from your edits, without camera details or location.",
                     ))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
                 );
                 let check = &dialog.check;
@@ -1740,7 +1744,7 @@ impl PicassoApp {
                         tool_bar(ui, Surface::Photo, |ui| {
                             if let Some(shape) = &shape {
                                 ui.add_space(6.0);
-                                ui.label(RichText::new(shape).size(12.0).color(egui::Color32::from_white_alpha(200)));
+                                ui.label(RichText::new(shape).size(theme::px(12.0)).color(egui::Color32::from_white_alpha(200)));
                                 tool_divider(ui);
                             }
                             let framer = tool_button(ui, true, format!("⛶  {}", tr("Frame cover…"))).on_hover_text(tr("Choose the part of the photo the cover shows, in this story only"));
@@ -1775,10 +1779,10 @@ impl PicassoApp {
         let title = heading_edit(&mut story.title)
             .hint_text(
                 RichText::new(tr("Untitled story"))
-                    .size(32.0)
+                    .font(theme::story_font(32.0, false))
                     .color(theme::muted()),
             )
-            .font(egui::FontId::proportional(32.0));
+            .font(theme::story_font(32.0, false));
         let title = ui.add(title);
         if title.changed() {
             one_line(&mut story.title);
@@ -1790,10 +1794,10 @@ impl PicassoApp {
         let subtitle = heading_edit(&mut story.subtitle)
             .hint_text(
                 RichText::new(tr("Subtitle"))
-                    .size(18.0)
+                    .font(theme::story_font(18.0, false))
                     .color(theme::muted()),
             )
-            .font(egui::FontId::proportional(18.0))
+            .font(theme::story_font(18.0, false))
             .text_color(theme::muted());
         let subtitle = ui.add(subtitle);
         if subtitle.changed() {
@@ -1821,7 +1825,7 @@ impl PicassoApp {
         });
         // The dates it is about, shown in the byline and offered first by Add photos….
         ui.horizontal(|ui| {
-            ui.label(RichText::new(tr("Dates")).size(13.0).color(theme::muted()))
+            ui.label(RichText::new(tr("Dates")).size(theme::px(13.0)).color(theme::muted()))
                 .on_hover_text(tr("The dates this story is about, shown under its title. Add photos… shows the photos taken on them first. Leave them empty for the whole trip."));
             tool_style(ui, Surface::Page);
             super::trips::date_range(ui, &format!("story-dates-{}", story.id), &mut story.dates, span.map(|span| span.0));
@@ -1885,7 +1889,7 @@ impl PicassoApp {
             ui.add_space(6.0);
             ui.label(
                 RichText::new(tr("Click a photo to make it the cover."))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
             egui::ScrollArea::horizontal()
@@ -1953,7 +1957,7 @@ impl PicassoApp {
         // words or the keys, its room kept so the page doesn't jump then.
         let id = field_id("story", usize::from(field));
         let named = !text.is_empty() || ui.memory(|memory| memory.has_focus(id));
-        ui.label(RichText::new(label).size(13.0).color(if named {
+        ui.label(RichText::new(label).size(theme::px(13.0)).color(if named {
             theme::muted()
         } else {
             egui::Color32::TRANSPARENT
@@ -2100,7 +2104,11 @@ impl PicassoApp {
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         }
-        ui.label(RichText::new(tr(label)).size(12.0).color(theme::muted()));
+        ui.label(
+            RichText::new(tr(label))
+                .size(theme::px(12.0))
+                .color(theme::muted()),
+        );
         ui.add_space(4.0);
         // Groups: what the block is; how it looks; where it is; the rest.
         let styles = active && (is_text(block) || table.is_some());
@@ -2454,7 +2462,7 @@ impl PicassoApp {
                             "{} more photos than places: they make more rows",
                             &[&(media.len() - places)],
                         ))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                     );
                 }
@@ -2604,11 +2612,8 @@ impl PicassoApp {
         }
         self.paint_map_notes(&painter, rect, map);
         let length = crate::track::format_distance(crate::trip::route_meters(route));
-        let galley = painter.layout_no_wrap(
-            length,
-            egui::FontId::proportional(12.0),
-            egui::Color32::from_gray(40),
-        );
+        let galley =
+            painter.layout_no_wrap(length, theme::font(12.0), egui::Color32::from_gray(40));
         let corner = Rect::from_min_size(
             rect.left_top() + Vec2::new(8.0, 8.0),
             galley.size() + Vec2::new(10.0, 4.0),
@@ -2642,7 +2647,7 @@ impl PicassoApp {
         if links.is_empty() {
             ui.label(
                 RichText::new(tr("Link a GPS track to the trip first, in its Tracks row."))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
             return None;
@@ -2789,7 +2794,7 @@ impl PicassoApp {
             });
             ui.label(
                 RichText::new(tr("Click a photo to add it, again to take it out."))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
         } else if page_button(ui, tr("Add photos…"), true)
@@ -2890,7 +2895,7 @@ impl PicassoApp {
                                 rect.right_top() + Vec2::new(-11.0, 11.0),
                                 egui::Align2::CENTER_CENTER,
                                 "✓",
-                                egui::FontId::proportional(11.0),
+                                theme::font(11.0),
                                 egui::Color32::WHITE,
                             );
                         } else if elsewhere.contains(&media_id) {
@@ -3145,7 +3150,7 @@ impl PicassoApp {
                 ui.add_space(6.0);
                 ui.label(
                     RichText::new(tr("Drag the corners and edges to any shape"))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
                 ui.add_space(6.0);
@@ -3175,7 +3180,7 @@ impl PicassoApp {
                 .clicked();
         });
         ui.add_space(4.0);
-        ui.label(RichText::new(tr("Drag the frame to choose what the cover shows. Only this story's cover changes; the photo and its edits stay as they are.")).size(12.0).color(theme::muted()));
+        ui.label(RichText::new(tr("Drag the frame to choose what the cover shows. Only this story's cover changes; the photo and its edits stay as they are.")).size(theme::px(12.0)).color(theme::muted()));
         ui.add_space(12.0);
         let Some(editor) = &mut self.story else {
             return;
@@ -3207,7 +3212,7 @@ impl PicassoApp {
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
                 tr("Unavailable"),
-                egui::FontId::proportional(12.0),
+                theme::font(12.0),
                 theme::muted(),
             );
             return;
@@ -3330,11 +3335,7 @@ impl PicassoApp {
             } else {
                 length
             };
-            let text = painter.layout_no_wrap(
-                label,
-                egui::FontId::proportional(12.0),
-                egui::Color32::WHITE,
-            );
+            let text = painter.layout_no_wrap(label, theme::font(12.0), egui::Color32::WHITE);
             let chip = Rect::from_min_size(
                 rect.right_bottom() - text.size() - Vec2::new(18.0, 12.0),
                 text.size() + Vec2::new(12.0, 4.0),
@@ -3364,7 +3365,7 @@ impl PicassoApp {
                 let times = format!("{} – {}", clip_time(from), clip_time(to));
                 ui.label(
                     RichText::new(times)
-                        .size(12.5)
+                        .size(theme::px(12.5))
                         .color(theme::muted())
                         .monospace(),
                 );
@@ -3586,7 +3587,7 @@ impl PicassoApp {
                             let video = self.story_photo(media_id);
                             if let Some(video) = &video {
                                 let painter = ui.painter_at(tile);
-                                let text = painter.layout_no_wrap(crate::types::format_duration(video.duration), egui::FontId::proportional(11.0), egui::Color32::WHITE);
+                                let text = painter.layout_no_wrap(crate::types::format_duration(video.duration), theme::font(11.0), egui::Color32::WHITE);
                                 let chip = Rect::from_min_size(tile.right_bottom() - text.size() - Vec2::new(10.0, 8.0), text.size() + Vec2::new(8.0, 4.0));
                                 painter.rect_filled(chip, 3, egui::Color32::from_black_alpha(170));
                                 painter.galley(chip.min + Vec2::new(4.0, 2.0), text, egui::Color32::WHITE);
@@ -3868,7 +3869,7 @@ fn styled_job(
     let mut job = egui::text::LayoutJob::default();
     job.wrap.max_width = wrap;
     let mut plain = egui::TextFormat::simple(
-        egui::FontId::proportional(size),
+        theme::story_font(size, bold),
         if bold { strong } else { normal },
     );
     if bold {
@@ -3888,11 +3889,15 @@ fn styled_job(
                 format.color = theme::muted().gamma_multiply(0.6);
             } else {
                 if style.code {
-                    format.font_id = egui::FontId::monospace(size * 0.9);
+                    format.font_id =
+                        egui::FontId::monospace(theme::story_font(size * 0.9, false).size);
                     format.background = visuals.faint_bg_color;
                 }
                 if style.bold {
                     format.color = strong;
+                    if !style.code {
+                        format.font_id = theme::story_font(size, true);
+                    }
                     format.coords = egui::epaint::text::VariationCoords::new([(b"wght", 700.0)]);
                 }
                 format.italics = style.italic;
@@ -3991,8 +3996,12 @@ fn styled_field(
     let edit = edit
         .id(id)
         .frame(egui::Frame::NONE)
-        .font(egui::FontId::proportional(size))
-        .hint_text(RichText::new(hint).size(size).color(theme::muted()))
+        .font(theme::story_font(size, bold))
+        .hint_text(
+            RichText::new(hint)
+                .font(theme::story_font(size, false))
+                .color(theme::muted()),
+        )
         .desired_width(f32::INFINITY)
         .layouter(&mut layouter);
     let output = edit.show(ui);
@@ -4098,7 +4107,11 @@ fn slash_menu(
                 .show(ui, |ui| {
                     ui.set_min_width(300.0);
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(RichText::new(tr("Blocks")).size(11.0).color(theme::muted()));
+                    ui.label(
+                        RichText::new(tr("Blocks"))
+                            .size(theme::px(11.0))
+                            .color(theme::muted()),
+                    );
                     // Only a pointer that moves takes the choice from ↑ and ↓,
                     // not one left resting where the menu opened.
                     let moved = ui.input(|input| input.pointer.delta() != Vec2::ZERO);
@@ -4119,7 +4132,7 @@ fn slash_menu(
                                 at,
                                 egui::Align2::RIGHT_CENTER,
                                 "↵",
-                                egui::FontId::proportional(13.0),
+                                theme::font(13.0),
                                 theme::muted(),
                             );
                         }
@@ -4131,7 +4144,7 @@ fn slash_menu(
                     ui.separator();
                     ui.label(
                         RichText::new(tr("↑ ↓ to choose, Enter to add"))
-                            .size(11.0)
+                            .size(theme::px(11.0))
                             .color(theme::muted()),
                     );
                 });
@@ -4160,7 +4173,7 @@ fn story_settings(ui: &mut egui::Ui, story: &mut Story) {
             ui.set_min_width(260.0);
             ui.label(
                 RichText::new(tr("Template"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
             );
             for code in crate::trip::TEMPLATES {
@@ -4174,7 +4187,7 @@ fn story_settings(ui: &mut egui::Ui, story: &mut Story) {
                 RichText::new(tr(
                     "How the preview and export look. The blocks stay the same.",
                 ))
-                .size(11.5)
+                .size(theme::px(11.5))
                 .color(theme::muted()),
             );
             ui.separator();
@@ -4378,13 +4391,13 @@ fn block_row(
     };
     let visuals = ui.visuals();
     let ink = visuals.strong_text_color();
-    let name =
-        ui.painter()
-            .layout_no_wrap(label.to_string(), egui::FontId::proportional(14.0), ink);
+    let name = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), theme::font(14.0), ink);
     let note = hint.map(|hint| {
         let mut job = egui::text::LayoutJob::simple_singleline(
             hint.to_string(),
-            egui::FontId::proportional(11.5),
+            theme::font(11.5),
             theme::muted(),
         );
         job.wrap = egui::text::TextWrapping::truncate_at_width(HINT_WIDTH);
@@ -4596,7 +4609,7 @@ fn cover_chip(ui: &egui::Ui, rect: Rect) {
     let painter = ui.painter_at(rect);
     let text = painter.layout_no_wrap(
         tr("Cover").to_string(),
-        egui::FontId::proportional(11.0),
+        theme::font(11.0),
         egui::Color32::WHITE,
     );
     let chip = Rect::from_min_size(
@@ -4869,7 +4882,7 @@ fn list_block(
             let left = field.rect.left() - LIST_INDENT;
             let color = ui.visuals().text_color();
             if ordered {
-                let font = egui::FontId::proportional(16.0);
+                let font = theme::font(16.0);
                 ui.painter().text(
                     egui::pos2(left, line.top()),
                     egui::Align2::LEFT_TOP,
@@ -4958,7 +4971,7 @@ fn info_block(
         ui.set_width(ui.available_width());
         let edit = egui::TextEdit::singleline(title)
             .hint_text(tr("Practical info"))
-            .font(egui::FontId::proportional(16.0))
+            .font(theme::font(16.0))
             .frame(egui::Frame::NONE)
             .desired_width(f32::INFINITY);
         if ui.add(edit).changed() {
@@ -5024,7 +5037,7 @@ fn link_block(
         ui.set_width(ui.available_width());
         let edit = egui::TextEdit::singleline(title)
             .hint_text(tr("Link title"))
-            .font(egui::FontId::proportional(16.0))
+            .font(theme::font(16.0))
             .frame(egui::Frame::NONE)
             .desired_width(f32::INFINITY);
         if ui.add(edit).changed() {
@@ -5064,7 +5077,7 @@ fn link_block(
         if !url.trim().is_empty() && crate::trip::web_address(url).is_none() {
             ui.label(
                 RichText::new(tr("Type a web address starting with https://"))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::danger()),
             );
         }
@@ -5135,7 +5148,7 @@ fn youtube_block(
                 egui::pos2(center.x, rect.bottom() - 18.0),
                 egui::Align2::CENTER_CENTER,
                 text,
-                egui::FontId::proportional(12.0),
+                theme::font(12.0),
                 egui::Color32::from_gray(200),
             );
         }
@@ -5151,14 +5164,14 @@ fn youtube_block(
                 center - Vec2::new(0.0, 12.0),
                 egui::Align2::CENTER_CENTER,
                 "▶",
-                egui::FontId::proportional(28.0),
+                theme::font(28.0),
                 theme::muted(),
             );
             painter.text(
                 center + Vec2::new(0.0, 18.0),
                 egui::Align2::CENTER_CENTER,
                 tr("A YouTube video"),
-                egui::FontId::proportional(13.0),
+                theme::font(13.0),
                 theme::muted(),
             );
         }
@@ -5188,7 +5201,7 @@ fn youtube_block(
     if !url.trim().is_empty() && video.is_none() {
         ui.label(
             RichText::new(tr("Paste the address of a video on YouTube"))
-                .size(12.0)
+                .size(theme::px(12.0))
                 .color(theme::danger()),
         );
     }
@@ -5530,7 +5543,11 @@ fn table_block(
                     "A table has at most {} columns and {} rows",
                     &[&TABLE_COLUMNS_MAX, &TABLE_ROWS_MAX],
                 );
-                ui.label(RichText::new(limit).size(12.0).color(theme::muted()));
+                ui.label(
+                    RichText::new(limit)
+                        .size(theme::px(12.0))
+                        .color(theme::muted()),
+                );
             }
         });
     }
@@ -5557,7 +5574,7 @@ fn text_tools(ui: &mut egui::Ui, index: usize, block: &Block, actions: &mut Vec<
             name(tr("Strikethrough"), "Ctrl+Shift+X"),
         ),
         (
-            RichText::new("</>").monospace().size(12.0),
+            RichText::new("</>").monospace().size(theme::px(12.0)),
             Mark::Code,
             name(tr("Code"), "Ctrl+E"),
         ),
@@ -5630,7 +5647,7 @@ fn color_tool(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             center - Vec2::new(0.0, 2.0),
             egui::Align2::CENTER_CENTER,
             "A",
-            egui::FontId::proportional(14.0),
+            theme::font(14.0),
             ink,
         );
         let bar = Rect::from_center_size(center + Vec2::new(0.0, 7.0), Vec2::new(12.0, 3.0));
@@ -5739,7 +5756,7 @@ fn inserter(ui: &mut egui::Ui, at: usize, actions: &mut Vec<Action>) {
             plus,
             egui::Align2::CENTER_CENTER,
             "+",
-            egui::FontId::proportional(14.0),
+            theme::font(14.0),
             egui::Color32::WHITE,
         );
     }
@@ -5822,7 +5839,7 @@ fn size_grid(ui: &mut egui::Ui, cells: Option<&[Vec<String>]>) -> Option<(usize,
         (current.map_or(0, |(_, rows)| rows).max(reached) + 1).clamp(SHOWN_ROWS, TABLE_ROWS_MAX);
     ui.label(
         RichText::new(tr("Columns × rows"))
-            .size(12.0)
+            .size(theme::px(12.0))
             .color(theme::muted()),
     );
     let (rect, response) = ui.allocate_exact_size(
@@ -5900,7 +5917,7 @@ fn size_grid(ui: &mut egui::Ui, cells: Option<&[Vec<String>]>) -> Option<(usize,
         info.current_text_value = Some(size.clone());
         info
     });
-    ui.label(RichText::new(&size).size(13.0));
+    ui.label(RichText::new(&size).size(theme::px(13.0)));
     if pointed.is_some_and(|pointed| pointed != fit(pointed)) {
         ui.scope(|ui| {
             ui.set_max_width(rect.width());
@@ -5908,7 +5925,7 @@ fn size_grid(ui: &mut egui::Ui, cells: Option<&[Vec<String>]>) -> Option<(usize,
                 RichText::new(tr(
                     "Rows and columns with text stay. Remove them from a cell's menu.",
                 ))
-                .size(11.5)
+                .size(theme::px(11.5))
                 .color(theme::muted()),
             );
         });
@@ -6234,11 +6251,8 @@ fn timeline(
         }
     }
     for (at, seconds) in times {
-        let text = painter.layout_no_wrap(
-            clip_time(seconds),
-            egui::FontId::monospace(11.5),
-            egui::Color32::WHITE,
-        );
+        let text =
+            painter.layout_no_wrap(clip_time(seconds), theme::mono(11.5), egui::Color32::WHITE);
         let size = text.size() + Vec2::new(10.0, 4.0);
         let left = (at - size.x / 2.0).clamp(rect.left(), (rect.right() - size.x).max(rect.left()));
         let chip = Rect::from_min_size(egui::pos2(left, rect.top() - size.y - 2.0), size);
@@ -7144,7 +7158,7 @@ mod tests {
             },
             |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    let font = egui::FontId::proportional(32.0);
+                    let font = theme::font(32.0);
                     let short =
                         ui.add(heading_edit(&mut String::from("Harbour")).font(font.clone()));
                     let long = ui.add(

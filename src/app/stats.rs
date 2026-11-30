@@ -668,8 +668,7 @@ impl PicassoApp {
         let painter = ui.painter().clone();
         painter.add(soft_shadow().as_shape(rect, RADIUS));
         self.photo_tile(ui, &painter, rect, card.cover, RADIUS, card.tint);
-        let kicker =
-            painter.layout_no_wrap(card.kicker.to_string(), FontId::proportional(11.5), WHITE);
+        let kicker = painter.layout_no_wrap(card.kicker.to_string(), theme::font(11.5), WHITE);
         let pill = Rect::from_min_size(
             rect.min + Vec2::new(12.0, 12.0),
             kicker.size() + Vec2::new(18.0, 8.0),
@@ -784,7 +783,7 @@ impl PicassoApp {
                     "{}% of photos have a location",
                     &[&percent(stats.geotagged, total)],
                 ))
-                .size(13.0)
+                .size(theme::px(13.0))
                 .color(theme::text()),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -793,7 +792,7 @@ impl PicassoApp {
                         "{} of {} photos",
                         &[&grouped(stats.geotagged), &grouped(total)],
                     ))
-                    .size(12.0)
+                    .size(theme::px(12.0))
                     .color(theme::muted()),
                 );
             });
@@ -1113,7 +1112,7 @@ fn year_chips(ui: &mut egui::Ui, scope: &Scope) -> Option<Option<i32>> {
 }
 
 fn chip(ui: &mut egui::Ui, label: &str, active: bool) -> Response {
-    let font = FontId::proportional(13.0);
+    let font = theme::font(13.0);
     let size = ui
         .painter()
         .layout_no_wrap(label.to_string(), font.clone(), theme::text())
@@ -1388,7 +1387,7 @@ fn calendar(ui: &mut egui::Ui, days: &HashMap<i32, usize>, year: i32, grow: f32)
         let offset = column as i64 * 7 + row as i64 - lead;
         (0..length).contains(&offset).then_some(offset)
     });
-    let font = FontId::proportional(10.5);
+    let font = theme::font(10.5);
     for row in [0, 2, 4] {
         painter.text(
             Pos2::new(rect.left(), origin.y + (row as f32 + 0.5) * cell),
@@ -1581,7 +1580,7 @@ fn punch_card(ui: &mut egui::Ui, grid: &[[usize; 24]; 7], most: usize, grow: f32
         ((0.0..24.0).contains(&column) && (0.0..7.0).contains(&row))
             .then_some((row as usize, column as usize))
     });
-    let font = FontId::proportional(10.5);
+    let font = theme::font(10.5);
     for (day, hours) in grid.iter().enumerate() {
         painter.text(
             Pos2::new(rect.left(), origin.y + (day as f32 + 0.5) * cell_h),
@@ -1688,7 +1687,7 @@ fn ranked_card(
             ui.add_space(6.0);
             ui.label(
                 RichText::new(trf(text.unknown, &[&grouped(ranked.unknown)]))
-                    .size(11.5)
+                    .size(theme::px(11.5))
                     .color(theme::muted()),
             );
         }
@@ -1886,7 +1885,7 @@ fn mix_chart(
                 };
                 ui.label(
                     RichText::new(format!("{name} · {}", grouped(*count)))
-                        .size(11.5)
+                        .size(theme::px(11.5))
                         .color(tint),
                 );
             });
@@ -1916,7 +1915,11 @@ fn focal_card(ui: &mut egui::Ui, scope: &Scope) {
             trf("Most used: {} mm ({})", &[&mm, &super::photo_count(count)])
         );
     }
-    ui.label(RichText::new(note).size(11.5).color(theme::muted()));
+    ui.label(
+        RichText::new(note)
+            .size(theme::px(11.5))
+            .color(theme::muted()),
+    );
 }
 
 /// Cards side by side, each `shares` of `width`, as tall as the tallest
@@ -1992,9 +1995,8 @@ fn card_title(ui: &mut egui::Ui, mark: Mark, tint: Color32, title: &str, aside: 
         mark,
         tint,
     );
-    let aside = aside.map(|text| {
-        painter.layout_no_wrap(text.to_string(), FontId::proportional(12.0), theme::muted())
-    });
+    let aside = aside
+        .map(|text| painter.layout_no_wrap(text.to_string(), theme::font(12.0), theme::muted()));
     let aside_w = aside.as_ref().map_or(0.0, |aside| aside.size().x + 12.0);
     let title = truncated(
         painter,
@@ -2215,7 +2217,7 @@ fn columns(
         .max(1);
     let step = nice_step(most as f32 / 3.0);
     let top = (most as f32 / step).ceil() * step;
-    let small = FontId::proportional(10.5);
+    let small = theme::font(10.5);
     painter.hline(
         plot.x_range(),
         plot.bottom(),
@@ -2244,7 +2246,7 @@ fn columns(
         .hover_pos()
         .filter(|pos| plot.x_range().contains(pos.x))
         .map(|pos| (((pos.x - plot.left()) / slot).floor() as usize).min(bars.len() - 1));
-    let label_font = FontId::proportional(11.0);
+    let label_font = theme::font(11.0);
     let widest = bars
         .iter()
         .map(|(label, _)| {
@@ -2404,7 +2406,7 @@ fn donut(
             center + Vec2::new(0.0, size * 0.1),
             Align2::CENTER_CENTER,
             label,
-            FontId::proportional(11.0),
+            theme::font(11.0),
             theme::muted(),
         );
     }
@@ -2455,7 +2457,7 @@ fn legend_row(
     painter.circle_filled(Pos2::new(rect.left() + 10.0, rect.center().y), 4.5, color);
     let figure = painter.layout_no_wrap(
         format!("{}  {}%", grouped(count), percent(count, total)),
-        FontId::proportional(12.0),
+        theme::font(12.0),
         theme::text(),
     );
     let figure_w = figure.size().x;
@@ -2489,16 +2491,10 @@ fn hover_card(ui: &egui::Ui, anchor: Pos2, title: &str, body: &str, foot: Option
         egui::Order::Tooltip,
         egui::Id::unique("stats-hover"),
     ));
-    let title =
-        painter.layout_no_wrap(title.to_string(), FontId::proportional(12.5), theme::text());
-    let body = painter.layout_no_wrap(body.to_string(), FontId::proportional(11.5), theme::muted());
-    let foot = foot.map(|text| {
-        painter.layout_no_wrap(
-            text.to_string(),
-            FontId::proportional(11.0),
-            theme::accent(),
-        )
-    });
+    let title = painter.layout_no_wrap(title.to_string(), theme::font(12.5), theme::text());
+    let body = painter.layout_no_wrap(body.to_string(), theme::font(11.5), theme::muted());
+    let foot = foot
+        .map(|text| painter.layout_no_wrap(text.to_string(), theme::font(11.0), theme::accent()));
     let inner_w = title
         .size()
         .x
@@ -2668,13 +2664,17 @@ fn paint_card(painter: &egui::Painter, rect: Rect, radius: u8) {
 }
 
 fn muted(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).size(12.0).color(theme::muted()));
+    ui.label(
+        RichText::new(text)
+            .size(theme::px(12.0))
+            .color(theme::muted()),
+    );
 }
 
 fn subheading(ui: &mut egui::Ui, text: &str) {
     ui.label(
         RichText::new(text)
-            .size(12.0)
+            .size(theme::px(12.0))
             .strong()
             .color(theme::muted()),
     );
@@ -2698,7 +2698,7 @@ fn bar_row(ui: &mut egui::Ui, name: &str, count: usize, most: usize, total: usiz
     }
     let inner = rect.shrink2(Vec2::new(8.0, 6.0));
     let figure = format!("{}  {}%", grouped(count), percent(count, total));
-    let figure = painter.layout_no_wrap(figure, FontId::proportional(12.0), theme::muted());
+    let figure = painter.layout_no_wrap(figure, theme::font(12.0), theme::muted());
     let title = truncated(
         painter,
         name.to_string(),
@@ -2745,15 +2745,23 @@ fn more_line(ui: &mut egui::Ui, more: usize, photos: usize) {
         "and {} more · {}",
         &[&grouped(more), &super::photo_count(photos)],
     );
-    ui.label(RichText::new(text).size(11.5).color(theme::muted()));
+    ui.label(
+        RichText::new(text)
+            .size(theme::px(11.5))
+            .color(theme::muted()),
+    );
 }
 
 /// The line under a ranked list that shows all of it or cuts it short
 /// again. Returns whether it was clicked.
 fn more_link(ui: &mut egui::Ui, text: String, hint: &str) -> bool {
     ui.add(
-        egui::Label::new(RichText::new(text).size(11.5).color(theme::accent()))
-            .sense(Sense::click()),
+        egui::Label::new(
+            RichText::new(text)
+                .size(theme::px(11.5))
+                .color(theme::accent()),
+        )
+        .sense(Sense::click()),
     )
     .on_hover_cursor(egui::CursorIcon::PointingHand)
     .on_hover_text(hint)

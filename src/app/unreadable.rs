@@ -172,11 +172,13 @@ fn row(ui: &mut egui::Ui, item: &Unreadable) -> Option<Action> {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space(5.0);
             let name = RichText::new(file_name(&item.path))
-                .size(13.5)
+                .size(theme::px(13.5))
                 .color(theme::text());
             ui.add(egui::Label::new(name).truncate())
                 .on_hover_text(&plain);
-            let reason = RichText::new(&detail).size(12.0).color(theme::muted());
+            let reason = RichText::new(&detail)
+                .size(theme::px(12.0))
+                .color(theme::muted());
             ui.add(egui::Label::new(reason).truncate())
                 .on_hover_text(&detail);
         });

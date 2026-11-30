@@ -96,9 +96,12 @@ impl PicassoApp {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let close =
-                    egui::Button::new(egui::RichText::new("×").size(18.0).color(theme::muted()))
-                        .frame(false);
+                let close = egui::Button::new(
+                    egui::RichText::new("×")
+                        .size(theme::px(18.0))
+                        .color(theme::muted()),
+                )
+                .frame(false);
                 if ui.add(close).on_hover_text(tr("Close panel")).clicked() {
                     self.toggle_side(self.side);
                 }
@@ -118,7 +121,11 @@ impl PicassoApp {
         };
         if self.selection.len() > 1 {
             let text = trf("{} photos selected · showing one", &[&self.selection.len()]);
-            ui.label(egui::RichText::new(text).size(12.0).color(theme::muted()));
+            ui.label(
+                egui::RichText::new(text)
+                    .size(theme::px(12.0))
+                    .color(theme::muted()),
+            );
             ui.add_space(4.0);
         }
         // The details scroll; the actions stay pinned at the bottom.
@@ -158,7 +165,7 @@ impl PicassoApp {
         ui.add(
             egui::Label::new(
                 egui::RichText::new(&photo.filename)
-                    .size(15.0)
+                    .size(theme::px(15.0))
                     .strong()
                     .color(theme::text()),
             )
@@ -169,7 +176,7 @@ impl PicassoApp {
             ui.add(
                 egui::Label::new(
                     egui::RichText::new(folder.trim_start_matches(r"\\?\"))
-                        .size(11.5)
+                        .size(theme::px(11.5))
                         .color(theme::muted()),
                 )
                 .wrap(),
@@ -240,14 +247,14 @@ impl PicassoApp {
             ui.vertical_centered(|ui| {
                 ui.label(
                     egui::RichText::new(tr("No GPS location"))
-                        .size(15.0)
+                        .size(theme::px(15.0))
                         .strong()
                         .color(theme::text()),
                 );
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(tr("This photo's EXIF has no GPS coordinates."))
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
                 ui.add_space(10.0);
@@ -495,7 +502,7 @@ pub(super) fn exif_card(ui: &mut egui::Ui, photo: &Photo, exif: Option<&[(&'stat
                     theme::spinner(ui, 12.0);
                     ui.label(
                         egui::RichText::new(tr("Reading EXIF…"))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                     );
                 });
@@ -511,7 +518,7 @@ pub(super) fn exif_card(ui: &mut egui::Ui, photo: &Photo, exif: Option<&[(&'stat
                 {
                     ui.label(
                         egui::RichText::new(tr("No EXIF data in this file"))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                     );
                 } else {

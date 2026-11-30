@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Vec2};
+use eframe::egui::{self, Align2, Color32, Rect, Sense, Vec2};
 
 use crate::burst::{self, StackRules, Tile};
 use crate::i18n::{tr, trf};
@@ -451,7 +451,7 @@ impl PicassoApp {
                     &[&finding.done, &finding.total],
                 ))
                 .color(theme::muted())
-                .size(12.0),
+                .size(theme::px(12.0)),
             );
         }
         let after = (
@@ -477,7 +477,7 @@ impl PicassoApp {
             ui.label(
                 egui::RichText::new(tr("Stacks show when sorted by date"))
                     .color(theme::muted())
-                    .size(12.0),
+                    .size(theme::px(12.0)),
             );
         }
     }
@@ -488,7 +488,7 @@ impl PicassoApp {
             return;
         };
         let painter = ui.painter();
-        let galley = painter.layout_no_wrap(count.to_string(), FontId::proportional(11.5), WHITE);
+        let galley = painter.layout_no_wrap(count.to_string(), theme::font(11.5), WHITE);
         let icon = Vec2::new(12.0, 10.0);
         let size = Vec2::new(
             icon.x + galley.size().x + 16.0,
@@ -528,7 +528,7 @@ impl PicassoApp {
             pill.right_center() - Vec2::new(6.0, 0.0),
             Align2::RIGHT_CENTER,
             count.to_string(),
-            FontId::proportional(11.5),
+            theme::font(11.5),
             WHITE,
         );
         if response.on_hover_text(&name).clicked() {

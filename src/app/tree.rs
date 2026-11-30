@@ -320,7 +320,7 @@ fn tree_line(ui: &mut egui::Ui, row: &Row, selected: bool) -> (egui::Response, b
         egui::pos2(rect.right() - 10.0, cy),
         egui::Align2::RIGHT_CENTER,
         row.count.to_string(),
-        egui::FontId::proportional(12.0),
+        theme::font(12.0),
         theme::muted(),
     );
     let clip = Rect::from_min_max(rect.min, egui::pos2(count_rect.left() - 8.0, rect.max.y));
@@ -328,7 +328,7 @@ fn tree_line(ui: &mut egui::Ui, row: &Row, selected: bool) -> (egui::Response, b
         egui::pos2(icon.x + 21.0, cy),
         egui::Align2::LEFT_CENTER,
         &row.label,
-        egui::FontId::proportional(13.5),
+        theme::font(13.5),
         if selected {
             theme::accent()
         } else {

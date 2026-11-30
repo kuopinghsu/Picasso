@@ -175,7 +175,7 @@ impl ThemeEditor {
             } else {
                 theme::accent()
             };
-            ui.add(egui::Label::new(RichText::new(text).size(12.5).color(color)).wrap());
+            ui.add(egui::Label::new(RichText::new(text).size(theme::px(12.5)).color(color)).wrap());
         }
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
@@ -266,7 +266,7 @@ impl ThemeEditor {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new(tr(heading))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .strong()
                             .color(theme::muted()),
                     );
@@ -285,7 +285,7 @@ impl ThemeEditor {
         } else {
             Color32::TRANSPARENT
         };
-        let mono = FontId::monospace(12.5);
+        let mono = theme::mono(12.5);
         egui::Frame::new()
             .fill(fill)
             .corner_radius(theme::CHIP_RADIUS)
@@ -308,8 +308,12 @@ impl ThemeEditor {
                     label.on_hover_text(RichText::new(key).font(mono.clone()));
                     if changed {
                         // A dot says the color is set, not built in.
-                        ui.label(RichText::new("●").size(9.0).color(theme::accent()))
-                            .on_hover_text(tr("Set in this theme"));
+                        ui.label(
+                            RichText::new("●")
+                                .size(theme::px(9.0))
+                                .color(theme::accent()),
+                        )
+                        .on_hover_text(tr("Set in this theme"));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let reset = ui.add_enabled(changed, egui::Button::new("↺"));
@@ -393,7 +397,7 @@ impl ThemeEditor {
                             RichText::new(tr(
                                 "No theme files yet. Export a theme, or put theme files in the themes folder.",
                             ))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                         )
                         .wrap(),
@@ -611,7 +615,7 @@ fn theme_entry(
         (None, None) => theme::built_in(dark),
     };
     let swatches = [p.bg, p.sidebar, p.text, p.accent, p.button];
-    let font = FontId::proportional(13.0);
+    let font = theme::font(13.0);
     let (swatch, gap, pad) = (14.0, 2.0, 8.0);
     let strip = swatches.len() as f32 * (swatch + gap);
     let galley = ui
@@ -661,8 +665,8 @@ fn theme_entry(
 fn preview(ui: &egui::Ui, rect: Rect, p: &Palette) {
     let width = rect.width();
     let painter = ui.painter_at(rect);
-    let small = FontId::proportional(11.0);
-    let body = FontId::proportional(12.0);
+    let small = theme::font(11.0);
+    let body = theme::font(12.0);
     painter.rect_filled(rect, 6, p.bg);
     let header = Rect::from_min_size(rect.min, Vec2::new(width, 26.0));
     painter.rect_filled(
@@ -804,7 +808,7 @@ fn preview(ui: &egui::Ui, rect: Rect, p: &Palette) {
         photo.left_top() + Vec2::new(3.0, 2.0),
         egui::Align2::LEFT_TOP,
         "★",
-        FontId::proportional(11.0),
+        theme::font(11.0),
         p.star,
     );
 
@@ -940,7 +944,7 @@ mod tests {
                         let id = ui.make_persistent_id(("theme-hex", false, "accent"));
                         ui.memory_mut(|memory| memory.request_focus(id));
                     }
-                    editor.hex_field(ui, "accent", Color32::BLACK, &FontId::monospace(12.0));
+                    editor.hex_field(ui, "accent", Color32::BLACK, &theme::mono(12.0));
                 },
             );
             output.textures_delta.clear();

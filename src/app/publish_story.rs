@@ -605,7 +605,7 @@ impl PicassoApp {
 
                     if dialog.earlier_gone && !dialog.by_day {
                         ui.label("");
-                        ui.label(RichText::new(tr("The earlier post is gone from the site, so a new one will be made.")).size(12.0).color(theme::muted()));
+                        ui.label(RichText::new(tr("The earlier post is gone from the site, so a new one will be made.")).size(theme::px(12.0)).color(theme::muted()));
                         ui.end_row();
                     }
 
@@ -639,7 +639,7 @@ impl PicassoApp {
                             ui.end_row();
                             if dialog.at_time && schedule_of(&dialog.date, &dialog.time).is_none() {
                                 ui.label("");
-                                ui.label(RichText::new(tr("Type the date as 2026-11-01 and the time as 09:00.")).color(theme::danger()).size(12.0));
+                                ui.label(RichText::new(tr("Type the date as 2026-11-01 and the time as 09:00.")).color(theme::danger()).size(theme::px(12.0)));
                                 ui.end_row();
                             }
                         }
@@ -1924,7 +1924,14 @@ fn usable(site: &Site) -> bool {
 }
 
 fn note(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(12.0).color(theme::muted())).wrap());
+    ui.add(
+        egui::Label::new(
+            RichText::new(text)
+                .size(theme::px(12.0))
+                .color(theme::muted()),
+        )
+        .wrap(),
+    );
 }
 
 /// The site's API and the account's credentials from the password store.
@@ -2145,7 +2152,7 @@ fn terms_picker(
         columns[0].label(
             RichText::new(tr("Categories"))
                 .color(theme::muted())
-                .size(12.0),
+                .size(theme::px(12.0)),
         );
         egui::ScrollArea::vertical()
             .max_height(140.0)
@@ -2171,7 +2178,11 @@ fn terms_picker(
                     });
                 }
             });
-        columns[1].label(RichText::new(tr("Tags")).color(theme::muted()).size(12.0));
+        columns[1].label(
+            RichText::new(tr("Tags"))
+                .color(theme::muted())
+                .size(theme::px(12.0)),
+        );
         egui::ScrollArea::vertical()
             .max_height(140.0)
             .id_salt("publish-tags")

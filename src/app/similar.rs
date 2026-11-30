@@ -156,7 +156,7 @@ impl PicassoApp {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 ui.label(
                     RichText::new(tr("Photos taken close together that look alike, such as a burst. Select a group to compare its photos in the grid; nothing is deleted, moved, or starred."))
-                        .size(12.5)
+                        .size(theme::px(12.5))
                         .color(theme::muted()),
                 );
                 let Some((shots, photos)) = &scan.found else {
@@ -266,7 +266,7 @@ impl PicassoApp {
                 let when = crate::types::format_timestamp(first);
                 ui.label(
                     RichText::new(format!("{} · {when}", trf("{} photos", &[&group.len()])))
-                        .size(12.5)
+                        .size(theme::px(12.5))
                         .color(theme::muted()),
                 );
             });

@@ -80,7 +80,11 @@ pub(super) fn title_bar(
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
                 theme::paint_logo(ui.painter(), logo, rect);
-                ui.label(RichText::new(title).size(13.0).color(theme::text()));
+                ui.label(
+                    RichText::new(title)
+                        .size(theme::px(13.0))
+                        .color(theme::text()),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if close_button(ui).on_hover_text(tr("Close")).clicked() {
                         *close = true;
@@ -121,11 +125,11 @@ fn body(ui: &mut egui::Ui) {
     let mut title = egui::text::LayoutJob::default();
     let parts = [
         RichText::new(format!("Picasso {}  ", env!("CARGO_PKG_VERSION")))
-            .size(26.0)
+            .size(theme::px(26.0))
             .strong()
             .color(theme::text()),
         RichText::new(trf("(Build {})", &[&build]))
-            .size(16.0)
+            .size(theme::px(16.0))
             .color(theme::muted()),
     ];
     for part in parts {
@@ -164,7 +168,7 @@ fn body(ui: &mut egui::Ui) {
     heading(ui, tr("License"));
     let repository = env!("CARGO_PKG_REPOSITORY");
     let label = RichText::new(repository.trim_start_matches("https://"))
-        .size(13.5)
+        .size(theme::px(13.5))
         .color(ui.visuals().hyperlink_color);
     ui.hyperlink_to(label, repository);
     let year = build.get(..4).unwrap_or(&build);
@@ -181,7 +185,7 @@ fn heading(ui: &mut egui::Ui, title: &str) {
     ui.add_space(12.0);
     ui.label(
         RichText::new(title)
-            .size(17.0)
+            .size(theme::px(17.0))
             .strong()
             .color(theme::text()),
     );
@@ -189,5 +193,9 @@ fn heading(ui: &mut egui::Ui, title: &str) {
 }
 
 fn text(ui: &mut egui::Ui, line: &str) {
-    ui.label(RichText::new(line).size(13.5).color(theme::text()));
+    ui.label(
+        RichText::new(line)
+            .size(theme::px(13.5))
+            .color(theme::text()),
+    );
 }

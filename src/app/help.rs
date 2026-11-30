@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use eframe::egui::{self, Color32, FontId, Key, Margin, Modifiers, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, Key, Margin, Modifiers, RichText, Sense, Stroke, Vec2};
 
 use crate::i18n::{tr, trf};
 
@@ -234,7 +234,7 @@ pub(super) fn show(ctx: &egui::Context, library: &Path) -> bool {
                     let path = path.trim_start_matches(r"\\?\");
                     ui.label(
                         RichText::new(trf("Library: {}", &[&path]))
-                            .size(11.5)
+                            .size(theme::px(11.5))
                             .color(theme::muted()),
                     );
                 });
@@ -260,7 +260,7 @@ pub(super) fn title_bar(ui: &mut egui::Ui, title: &str, close: &mut bool) {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(title)
-                        .size(15.0)
+                        .size(theme::px(15.0))
                         .strong()
                         .color(theme::text()),
                 );
@@ -320,7 +320,7 @@ fn panel(ui: &mut egui::Ui, title: &str, sections: &[Section], mouse: bool) {
                 ui.spacing_mut().interact_size.y = 18.0;
                 ui.label(
                     RichText::new(title.to_uppercase())
-                        .size(12.0)
+                        .size(theme::px(12.0))
                         .strong()
                         .color(theme::muted()),
                 );
@@ -328,7 +328,7 @@ fn panel(ui: &mut egui::Ui, title: &str, sections: &[Section], mouse: bool) {
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(tr(heading))
-                            .size(12.5)
+                            .size(theme::px(12.5))
                             .strong()
                             .color(theme::text()),
                     );
@@ -357,7 +357,12 @@ fn row(ui: &mut egui::Ui, inputs: &str, action: &str) {
                 ui.set_width(ACTION);
                 ui.add_space(1.0);
                 ui.add(
-                    egui::Label::new(RichText::new(action).size(13.0).color(theme::text())).wrap(),
+                    egui::Label::new(
+                        RichText::new(action)
+                            .size(theme::px(13.0))
+                            .color(theme::text()),
+                    )
+                    .wrap(),
                 );
             },
         );
@@ -391,9 +396,9 @@ fn input_text(inputs: &[&'static str], mouse: bool) -> String {
 fn keycap(ui: &mut egui::Ui, text: &str) {
     let latin = text.chars().all(|c| (c as u32) < 0x2E80);
     let font = if latin {
-        FontId::monospace(11.5)
+        theme::mono(11.5)
     } else {
-        FontId::proportional(12.0)
+        theme::font(12.0)
     };
     let color = ui.visuals().hyperlink_color;
     egui::Frame::new()

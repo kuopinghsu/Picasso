@@ -191,7 +191,7 @@ impl Recovery {
         self.poll_replace(&ctx);
         ui.label(
             RichText::new(tr("Picasso can't open its library"))
-                .size(20.0)
+                .size(theme::px(20.0))
                 .strong()
                 .color(theme::text()),
         );
@@ -201,13 +201,13 @@ impl Recovery {
         let library = self.data_dir.join("picasso.db");
         ui.label(
             RichText::new(library.display().to_string())
-                .size(12.5)
+                .size(theme::px(12.5))
                 .color(theme::text()),
         );
         ui.label(
             RichText::new(&self.error)
                 .monospace()
-                .size(12.0)
+                .size(theme::px(12.0))
                 .color(theme::danger()),
         );
         let unreadable = self.findings().and_then(|found| found.unreadable);
@@ -324,7 +324,14 @@ impl eframe::App for Recovery {
 }
 
 fn note(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(theme::muted())).wrap());
+    ui.add(
+        egui::Label::new(
+            RichText::new(text)
+                .size(theme::px(12.5))
+                .color(theme::muted()),
+        )
+        .wrap(),
+    );
 }
 
 #[cfg(test)]

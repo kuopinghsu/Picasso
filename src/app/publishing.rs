@@ -116,7 +116,7 @@ impl PicassoApp {
                 ui.add(
                     egui::Label::new(
                         RichText::new(format!("{} · {who}", site.site_url))
-                            .size(12.0)
+                            .size(theme::px(12.0))
                             .color(theme::muted()),
                     )
                     .truncate(),
@@ -135,7 +135,7 @@ impl PicassoApp {
                         };
                         ui.label(
                             RichText::new(format!("{mark} {label}"))
-                                .size(12.0)
+                                .size(theme::px(12.0))
                                 .color(color),
                         );
                     }
@@ -143,14 +143,18 @@ impl PicassoApp {
                         || tr("Never checked").to_string(),
                         |at| trf("Checked {}", &[&local_time(at)]),
                     );
-                    ui.label(RichText::new(checked).size(12.0).color(theme::muted()));
+                    ui.label(
+                        RichText::new(checked)
+                            .size(theme::px(12.0))
+                            .color(theme::muted()),
+                    );
                 });
             });
         });
         ui.horizontal_wrapped(|ui| {
             if self.settings.publishing.disconnect == Some(site.id) {
                 ui.add(
-                    egui::Label::new(RichText::new(trf("Disconnect {}? Picasso forgets the site and its password. To stop the password working, revoke it in WordPress under Users → Profile → Application Passwords.", &[&site.label])).size(12.5))
+                    egui::Label::new(RichText::new(trf("Disconnect {}? Picasso forgets the site and its password. To stop the password working, revoke it in WordPress under Users → Profile → Application Passwords.", &[&site.label])).size(theme::px(12.5)))
                         .wrap(),
                 );
                 if ui.add(theme::danger_button(tr("Disconnect"))).clicked() {

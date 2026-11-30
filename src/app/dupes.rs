@@ -177,7 +177,7 @@ impl PicassoApp {
                     });
                     ui.add_space(4.0);
                     let hint = tr("Every copy is read in full to be sure, which can take a while. The search goes on when you close this window.");
-                    ui.label(RichText::new(hint).size(12.0).color(theme::muted()));
+                    ui.label(RichText::new(hint).size(theme::px(12.0)).color(theme::muted()));
                     ui.add_space(12.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.button(tr("Close")).clicked() {
@@ -330,18 +330,20 @@ impl PicassoApp {
                             if kept {
                                 ui.label(
                                     RichText::new(tr("Kept"))
-                                        .size(12.0)
+                                        .size(theme::px(12.0))
                                         .strong()
                                         .color(theme::accent()),
                                 );
                             }
                             let name = RichText::new(&photo.filename)
-                                .size(13.5)
+                                .size(theme::px(13.5))
                                 .color(theme::text());
                             ui.add(egui::Label::new(name).truncate())
                                 .on_hover_text(&plain);
                         });
-                        let folder = RichText::new(&parent).size(12.0).color(theme::muted());
+                        let folder = RichText::new(&parent)
+                            .size(theme::px(12.0))
+                            .color(theme::muted());
                         ui.add(egui::Label::new(folder).truncate())
                             .on_hover_text(&parent);
                     });
@@ -378,7 +380,12 @@ fn group_row(ui: &mut egui::Ui, group: &[Photo]) -> Option<Action> {
             if first.width > 0 {
                 text.push_str(&format!(" · {} × {}", first.width, first.height));
             }
-            ui.label(RichText::new(text).strong().size(13.0).color(theme::text()));
+            ui.label(
+                RichText::new(text)
+                    .strong()
+                    .size(theme::px(13.0))
+                    .color(theme::text()),
+            );
         });
     });
     action

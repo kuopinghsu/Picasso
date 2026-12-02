@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
-use eframe::egui::{self, Align, Layout, Margin, RichText, TextStyle};
+use eframe::egui::{self, Align, Layout, RichText, TextStyle};
 
 use crate::i18n::{tr, trf};
 use crate::rename::{self, Outcome};
@@ -191,7 +191,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("rename-files")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(640.0);
             about::title_bar(ui, &self.logo, tr("Rename files"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 ui.label(RichText::new(display_path(Path::new(&dialog.dir))).color(theme::muted()));
                 ui.label(tr("New name"));

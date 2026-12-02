@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use eframe::egui::{self, Align, Layout, Margin, RichText, Vec2};
+use eframe::egui::{self, Align, Layout, RichText, Vec2};
 
 use crate::burst::{self, Shot};
 use crate::i18n::{tr, trf};
@@ -152,7 +152,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("similar-photos")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(620.0);
             about::title_bar(ui, &self.logo, tr("Similar photos"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 ui.label(
                     RichText::new(tr("Photos taken close together that look alike, such as a burst. Select a group to compare its photos in the grid; nothing is deleted, moved, or starred."))
@@ -245,10 +245,14 @@ impl PicassoApp {
                             rect,
                             theme::cover_uv(w, h),
                             photo.rotation,
-                            4.0,
+                            f32::from(theme::SMALL_THUMB_RADIUS),
                         ),
                         None => {
-                            ui.painter().rect_filled(rect, 4, theme::placeholder());
+                            ui.painter().rect_filled(
+                                rect,
+                                theme::SMALL_THUMB_RADIUS,
+                                theme::placeholder(),
+                            );
                         }
                     }
                     response.on_hover_text(&photo.filename);

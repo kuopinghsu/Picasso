@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use eframe::egui::{
-    self, epaint::Vertex, Align, Color32, Layout, Margin, Mesh, Pos2, Rect, Response, RichText,
-    Sense, Shape, Stroke, StrokeKind, UiBuilder, Vec2,
+    self, epaint::Vertex, Align, Color32, Layout, Mesh, Pos2, Rect, Response, RichText, Sense,
+    Shape, Stroke, StrokeKind, UiBuilder, Vec2,
 };
 
 use crate::config::Config;
@@ -846,7 +846,7 @@ impl PicassoApp {
                 ),
                 Vec2::new(galley.size().x + 32.0, galley.size().y + 24.0),
             );
-            float_card(ui.painter(), card, 12);
+            float_card(ui.painter(), card, theme::DIALOG_RADIUS);
             ui.painter()
                 .galley(card.min + Vec2::new(16.0, 12.0), galley, theme::text());
         }
@@ -892,7 +892,7 @@ impl PicassoApp {
             egui::Id::unique("travel-years-back"),
             Sense::click_and_drag(),
         );
-        float_card(ui.painter(), card, 16);
+        float_card(ui.painter(), card, theme::pill_radius(card));
         let mut bar = ui.new_child(
             UiBuilder::new()
                 .max_rect(card.shrink(4.0))
@@ -960,7 +960,7 @@ impl PicassoApp {
             egui::Id::unique("travel-panel-back"),
             Sense::click_and_drag(),
         );
-        float_card(&ui.painter_at(full), panel, 14);
+        float_card(&ui.painter_at(full), panel, theme::DIALOG_RADIUS);
         let inner = panel.shrink2(Vec2::new(16.0, 12.0));
         let mut child = ui.new_child(
             UiBuilder::new()
@@ -1120,7 +1120,7 @@ impl PicassoApp {
             .fill(theme::bg())
             .stroke(Stroke::new(1.0, theme::hairline()))
             .corner_radius(theme::DIALOG_RADIUS)
-            .inner_margin(Margin::same(14))
+            .inner_margin(theme::PANEL_MARGIN)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
@@ -1308,7 +1308,8 @@ fn float_fill() -> Color32 {
     Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 242)
 }
 
-fn float_card(painter: &egui::Painter, rect: Rect, radius: u8) {
+fn float_card(painter: &egui::Painter, rect: Rect, radius: impl Into<egui::CornerRadius>) {
+    let radius = radius.into();
     painter.add(theme::card_shadow().as_shape(rect, radius));
     painter.rect(
         rect,
@@ -1345,7 +1346,7 @@ fn segmented(
         egui::Id::unique("travel-switch-back"),
         Sense::click_and_drag(),
     );
-    float_card(ui.painter(), rect, 16);
+    float_card(ui.painter(), rect, theme::pill_radius(rect));
     let side = |index: usize| {
         Rect::from_min_size(
             Pos2::new(
@@ -1367,8 +1368,10 @@ fn segmented(
     } else {
         WHITE
     };
-    ui.painter().add(theme::card_shadow().as_shape(knob, 12));
-    ui.painter().rect_filled(knob, 12, knob_fill);
+    ui.painter()
+        .add(theme::card_shadow().as_shape(knob, theme::pill_radius(knob)));
+    ui.painter()
+        .rect_filled(knob, theme::pill_radius(knob), knob_fill);
     let mut clicked = None;
     for (index, label) in labels.iter().enumerate() {
         let area = side(index);
@@ -1407,10 +1410,13 @@ fn panel_pill(ui: &mut egui::Ui, right_top: Pos2, label: &str) -> (Rect, bool) {
     let response = ui
         .interact(rect, egui::Id::unique("travel-panel-pill"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    float_card(ui.painter(), rect, 16);
+    float_card(ui.painter(), rect, theme::pill_radius(rect));
     if response.hovered() {
-        ui.painter()
-            .rect_filled(rect.shrink(1.0), 16, theme::hover());
+        ui.painter().rect_filled(
+            rect.shrink(1.0),
+            theme::pill_radius(rect.shrink(1.0)),
+            theme::hover(),
+        );
     }
     let chevron = ui
         .painter()
@@ -1435,11 +1441,11 @@ fn chip(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> Response {
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     let color = if active {
-        painter.rect_filled(rect, 12, theme::button());
+        painter.rect_filled(rect, theme::pill_radius(rect), theme::button());
         WHITE
     } else {
         if response.hovered() {
-            painter.rect_filled(rect, 12, theme::hover());
+            painter.rect_filled(rect, theme::pill_radius(rect), theme::hover());
         }
         theme::text()
     };
@@ -1461,7 +1467,7 @@ fn zoom_pill(ui: &mut egui::Ui, rect: Rect) -> Option<ZoomAction> {
         egui::Id::unique("travel-zoom-back"),
         Sense::click_and_drag(),
     );
-    float_card(ui.painter(), rect, 12);
+    float_card(ui.painter(), rect, theme::DIALOG_RADIUS);
     let step = rect.height() / 3.0;
     let mut action = None;
     for (index, (tip, what)) in [
@@ -1485,7 +1491,7 @@ fn zoom_pill(ui: &mut egui::Ui, rect: Rect) -> Option<ZoomAction> {
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let painter = ui.painter();
         if response.hovered() {
-            painter.rect_filled(button.shrink(3.0), 8, theme::hover());
+            painter.rect_filled(button.shrink(3.0), theme::RADIUS, theme::hover());
         }
         if index > 0 {
             painter.hline(
@@ -1524,7 +1530,7 @@ fn legend(ui: &mut egui::Ui, at: Pos2, most: usize) {
         Sense::click_and_drag(),
     );
     let painter = ui.painter();
-    float_card(painter, rect, 12);
+    float_card(painter, rect, theme::DIALOG_RADIUS);
     let inner = rect.shrink2(Vec2::new(12.0, 8.0));
     let title = painter.layout_no_wrap(tr("Photos").to_string(), theme::font(11.5), theme::muted());
     painter.galley(inner.min, title, theme::muted());
@@ -1656,7 +1662,7 @@ fn hero(ui: &mut egui::Ui, summary: &Summary, width: f32) {
         ] {
             let (rect, _) = ui.allocate_exact_size(Vec2::new(half, 50.0), Sense::hover());
             let painter = ui.painter();
-            painter.rect_filled(rect, 10, theme::overlay(10));
+            painter.rect_filled(rect, theme::CARD_RADIUS, theme::overlay(10));
             let inner = rect.shrink2(Vec2::new(10.0, 7.0));
             painter.galley(
                 inner.min,

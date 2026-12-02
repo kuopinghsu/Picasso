@@ -1954,5 +1954,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("System ({} pt)", "시스템({} pt)"),
     ("Follow the interface ({} pt)", "인터페이스에 맞춤({} pt)"),
     ("Search fonts", "글꼴 검색"),
+    ("Scale", "배율"),
+    ("Type a size from {} to {} pt", "{}~{} pt 사이의 크기 입력"),
     ("No matching fonts", "일치하는 글꼴이 없습니다"),
 ];

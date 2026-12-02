@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::Sender;
-use eframe::egui::{self, Align, Layout, Margin, RichText, Stroke, Vec2};
+use eframe::egui::{self, Align, Layout, RichText, Stroke, Vec2};
 use ring::digest;
 
 use crate::db::Database;
@@ -164,7 +164,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("duplicates")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(760.0);
             about::title_bar(ui, &self.logo, tr("Duplicate files"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 let Some(groups) = &scan.groups else {
                     ui.horizontal(|ui| {
                         theme::spinner(ui, 14.0);
@@ -225,11 +225,11 @@ impl PicassoApp {
                     ui.horizontal(|ui| {
                         if confirm {
                             ui.label(trf("Move {} files to the system trash?", &[&extra.len()]));
-                            if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
-                                action = Some(Action::Trash(extra.clone()));
+                            if ui.button(tr("Cancel")).clicked() {
                                 confirm = false;
                             }
-                            if ui.button(tr("Cancel")).clicked() {
+                            if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
+                                action = Some(Action::Trash(extra.clone()));
                                 confirm = false;
                             }
                             return;
@@ -317,10 +317,14 @@ impl PicassoApp {
                             rect,
                             theme::cover_uv(w, h),
                             photo.rotation,
-                            4.0,
+                            f32::from(theme::SMALL_THUMB_RADIUS),
                         );
                     } else {
-                        ui.painter().rect_filled(rect, 4, theme::placeholder());
+                        ui.painter().rect_filled(
+                            rect,
+                            theme::SMALL_THUMB_RADIUS,
+                            theme::placeholder(),
+                        );
                     }
                     ui.add_space(6.0);
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {

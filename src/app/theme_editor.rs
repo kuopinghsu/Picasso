@@ -218,13 +218,12 @@ impl ThemeEditor {
                 self.message = None;
             }
         });
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            if ui.add(theme::primary_button(tr("Done"))).clicked() {
-                outcome = Outcome::Done;
-            }
+        theme::dialog_actions(ui, "theme-editor-actions", |ui| {
             if ui.button(tr("Cancel")).clicked() {
                 outcome = Outcome::Cancel;
+            }
+            if ui.add(theme::primary_button(tr("Done"))).clicked() {
+                outcome = Outcome::Done;
             }
         });
         // Use the draft after this frame's controls have applied their changes.

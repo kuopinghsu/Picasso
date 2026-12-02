@@ -127,9 +127,7 @@ impl PicassoApp {
         let Some(view) = self.video.as_mut() else {
             return;
         };
-        let bar = egui::Frame::new()
-            .fill(theme::toolbar())
-            .inner_margin(egui::Margin::symmetric(12, 6));
+        let bar = theme::toolbar_frame(theme::toolbar());
         bar.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -185,9 +183,7 @@ impl PicassoApp {
     }
 
     fn viewer_bar(&mut self, ui: &mut egui::Ui, slideshow: bool) {
-        let bar = egui::Frame::new()
-            .fill(theme::toolbar())
-            .inner_margin(egui::Margin::symmetric(12, 8));
+        let bar = theme::toolbar_frame(theme::toolbar());
         bar.show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui
@@ -663,7 +659,7 @@ impl PicassoApp {
     fn info_panel(&mut self, ui: &mut egui::Ui, height: f32) {
         let frame = egui::Frame::new()
             .fill(theme::sidebar())
-            .inner_margin(egui::Margin::same(12));
+            .inner_margin(theme::PANEL_MARGIN);
         frame.show(ui, |ui| {
             ui.set_min_size(Vec2::new(256.0, height - 24.0));
             ui.set_max_width(256.0);

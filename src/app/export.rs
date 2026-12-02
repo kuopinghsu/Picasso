@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Align, Layout, Margin, RichText};
+use eframe::egui::{self, RichText};
 use rayon::prelude::*;
 
 use crate::edit::{self, ExportOptions, Settings};
@@ -133,7 +133,7 @@ impl PicassoApp {
                 ui.set_width(480.0);
                 about::title_bar(ui, &self.logo, tr("Export photos"), &mut close);
                 egui::Frame::new()
-                    .inner_margin(Margin::symmetric(20, 14))
+                    .inner_margin(theme::DIALOG_MARGIN)
                     .show(ui, |ui| {
                         let intro = if dialog.jobs.len() == 1 {
                             tr("The photo is saved as a new file with its edits.").to_string()
@@ -206,13 +206,12 @@ impl PicassoApp {
                             ui.add_space(6.0);
                             ui.label(RichText::new(&dialog.error).color(theme::danger()));
                         }
-                        ui.add_space(12.0);
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.add(theme::primary_button(tr("Export"))).clicked() {
-                                start = true;
-                            }
+                        theme::dialog_actions(ui, "export-actions", |ui| {
                             if ui.button(tr("Cancel")).clicked() {
                                 close = true;
+                            }
+                            if ui.add(theme::primary_button(tr("Export"))).clicked() {
+                                start = true;
                             }
                         });
                     });

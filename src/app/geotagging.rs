@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 
-use eframe::egui::{self, Align, Layout, Margin, RichText};
+use eframe::egui::{self, Align, Layout, RichText};
 
 use crate::db::Database;
 use crate::geotag::{self, Kept, Report, Source, Target, NEAR, TRACK_EXTENSIONS};
@@ -197,7 +197,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("geotag")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(540.0);
             about::title_bar(ui, &self.logo, tr("Geotag from GPS track"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 ui.label(
                     RichText::new(tr(

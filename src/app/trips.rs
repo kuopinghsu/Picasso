@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use chrono::{Local, NaiveDate, TimeZone};
-use eframe::egui::{self, Align, Key, Layout, Margin, Modifiers, RichText, Vec2};
+use eframe::egui::{self, Align, Key, Layout, Modifiers, RichText, Vec2};
 
 use crate::i18n::{tr, trf};
 use crate::trip::{
@@ -1212,7 +1212,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("new-story")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, tr("New story"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 ui.label(tr("Dates"));
                 let readable = date_range(ui, "new-story-dates", &mut dialog.dates, span.map(|span| span.0)).is_some();
@@ -1227,13 +1227,12 @@ impl PicassoApp {
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add_enabled(readable, theme::primary_button(tr("Create"))).clicked() {
-                        create = true;
-                    }
+                theme::dialog_actions(ui, "new-trip-actions", |ui| {
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add_enabled(readable, theme::primary_button(tr("Create"))).clicked() {
+                        create = true;
                     }
                 });
             });
@@ -1590,7 +1589,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trip-unavailable")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(WIDE_DIALOG);
             about::title_bar(ui, &self.logo, tr("Unavailable photos"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 ui.label(RichText::new(tr(
                     "These photos are no longer in the library, perhaps because their drive is disconnected or their folder was removed. They come back by themselves when the library finds their files again. To link one by hand, locate its file.",
@@ -1620,8 +1619,7 @@ impl PicassoApp {
                 if !error.is_empty() {
                     ui.label(RichText::new(&error).color(theme::danger()));
                 }
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                theme::dialog_actions(ui, "trip-members-actions", |ui| {
                     if ui.add(theme::primary_button(tr("Done"))).clicked() {
                         close = true;
                     }
@@ -2214,7 +2212,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trip-resource")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, title, &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 let resource = &mut dialog.resource;
                 ui.horizontal(|ui| {
@@ -2266,13 +2264,12 @@ impl PicassoApp {
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(theme::primary_button(tr("Save"))).clicked() {
-                        save = true;
-                    }
+                theme::dialog_actions(ui, "trip-edit-actions", |ui| {
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add(theme::primary_button(tr("Save"))).clicked() {
+                        save = true;
                     }
                 });
             });
@@ -2300,7 +2297,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trip-place")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, tr("Edit place"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 ui.label(tr("Name"));
                 ui.add(egui::TextEdit::singleline(&mut dialog.name).hint_text(tr("Optional")).desired_width(f32::INFINITY));
@@ -2328,13 +2325,12 @@ impl PicassoApp {
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(theme::primary_button(tr("Save"))).clicked() {
-                        save = true;
-                    }
+                theme::dialog_actions(ui, "place-edit-actions", |ui| {
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add(theme::primary_button(tr("Save"))).clicked() {
+                        save = true;
                     }
                 });
             });
@@ -2387,7 +2383,7 @@ impl PicassoApp {
                 ui.set_width(SHORT_DIALOG);
                 about::title_bar(ui, &self.logo, tr("Edit day"), &mut close);
                 egui::Frame::new()
-                    .inner_margin(Margin::symmetric(20, 14))
+                    .inner_margin(theme::DIALOG_MARGIN)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 6.0;
                         ui.label(tr("Title"));
@@ -2407,13 +2403,12 @@ impl PicassoApp {
                         if !dialog.error.is_empty() {
                             ui.label(RichText::new(&dialog.error).color(theme::danger()));
                         }
-                        ui.add_space(6.0);
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.add(theme::primary_button(tr("Save"))).clicked() {
-                                save = true;
-                            }
+                        theme::dialog_actions(ui, "trip-day-actions", |ui| {
                             if ui.button(tr("Cancel")).clicked() {
                                 close = true;
+                            }
+                            if ui.add(theme::primary_button(tr("Save"))).clicked() {
+                                save = true;
                             }
                         });
                     });
@@ -2518,7 +2513,7 @@ impl PicassoApp {
             ui.set_width(WIDE_DIALOG);
             ui.set_max_width(560.0);
             about::title_bar(ui, &self.logo, tr("Suggest trips"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 let mut changed = false;
                 ui.horizontal(|ui| {
@@ -2677,7 +2672,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trip-details")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(FORM_DIALOG);
             about::title_bar(ui, &self.logo, title, &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 ui.label(tr("Trip name"));
                 let name = ui.add(egui::TextEdit::singleline(&mut dialog.title).desired_width(f32::INFINITY));
@@ -2703,6 +2698,7 @@ impl PicassoApp {
                 ui.add_space(4.0);
                 ui.label(tr("Destination"));
                 ui.add(egui::TextEdit::singleline(&mut dialog.destination).hint_text(tr("Optional")).desired_width(f32::INFINITY));
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(tr("First day"));
@@ -2716,6 +2712,7 @@ impl PicassoApp {
                         date_field_from(ui, "trip-last-day", &mut dialog.last_day, "2026-03-07", start);
                     });
                 });
+                ui.add_space(4.0);
                 ui.label(tr("Description"));
                 ui.add(egui::TextEdit::multiline(&mut dialog.description).hint_text(tr("Optional")).desired_rows(3).desired_width(f32::INFINITY));
                 if !dialog.photos.is_empty() {
@@ -2725,14 +2722,13 @@ impl PicassoApp {
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                theme::dialog_actions(ui, "trip-form-actions", |ui| {
                     let label = if dialog.editing.is_some() { tr("Save") } else { tr("Create") };
-                    if ui.add(theme::primary_button(label)).clicked() {
-                        submit = true;
-                    }
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add(theme::primary_button(label)).clicked() {
+                        submit = true;
                     }
                 });
             });
@@ -2807,17 +2803,16 @@ impl PicassoApp {
                     &mut close,
                 );
                 egui::Frame::new()
-                    .inner_margin(Margin::symmetric(20, 14))
+                    .inner_margin(theme::DIALOG_MARGIN)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 6.0;
                         preview_lines(ui, &dialog.preview);
-                        ui.add_space(6.0);
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.add(theme::primary_button(tr("Add"))).clicked() {
-                                add = true;
-                            }
+                        theme::dialog_actions(ui, "add-to-trip-actions", |ui| {
                             if ui.button(tr("Cancel")).clicked() {
                                 close = true;
+                            }
+                            if ui.add(theme::primary_button(tr("Add"))).clicked() {
+                                add = true;
                             }
                         });
                     });
@@ -2852,20 +2847,19 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("delete-trip")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(SHORT_DIALOG);
             about::title_bar(ui, &self.logo, &trf("Delete “{}”?", &[&dialog.name]), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 let impact = &dialog.impact;
                 ui.label(trf(
                     "Its {} days, {} stories, and {} linked tracks are deleted with it. Its {} photos stay in your library, and no file is changed.",
                     &[&impact.days, &impact.stories, &impact.tracks, &impact.members],
                 ));
                 ui.label(RichText::new(tr("To keep everything but hide the trip, archive it instead.")).color(theme::muted()));
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(theme::danger_button(tr("Delete trip"))).clicked() {
-                        delete = true;
-                    }
+                theme::dialog_actions(ui, "delete-trip-actions", |ui| {
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add(theme::danger_button(tr("Delete trip"))).clicked() {
+                        delete = true;
                     }
                 });
             });

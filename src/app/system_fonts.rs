@@ -78,14 +78,43 @@ fn detect() -> SystemFont {
     }
 }
 
+/// The interface size on macOS, in points: AppKit's body text.
+#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+pub const MACOS_UI_PT: f32 = 13.0;
+
+/// Windows' message font size by default, in points: the size of classic
+/// Win32 dialogs.
+#[cfg(any(test, windows))]
+const WINDOWS_MESSAGE_PT: f32 = 9.0;
+
+/// The interface size on Windows by default, in points: Fluent's 14px body
+/// text, which modern Windows apps use, rather than the 9 pt of classic
+/// dialogs.
+#[cfg_attr(not(any(test, windows)), allow(dead_code))]
+pub const WINDOWS_UI_PT: f32 = 10.5;
+
+/// The interface size on Linux when the desktop names none, in points: the
+/// default of GNOME's Cantarell and KDE's Noto Sans alike.
+pub const LINUX_UI_PT: f32 = 10.0;
+
+/// The interface size for a Windows message font of `message_pt`:
+/// [`WINDOWS_UI_PT`] at the default, and larger or smaller in proportion
+/// when the message font was changed.
+#[cfg(any(test, windows))]
+fn windows_ui_size(message_pt: f32) -> f32 {
+    (message_pt * WINDOWS_UI_PT / WINDOWS_MESSAGE_PT * 2.0).round() / 2.0
+}
+
 #[cfg(all(not(test), target_os = "macos"))]
 fn detect() -> SystemFont {
-    SystemFont::new("System Font", "San Francisco", 13.0)
+    SystemFont::new("System Font", "San Francisco", MACOS_UI_PT)
 }
 
 #[cfg(all(not(test), windows))]
 fn detect() -> SystemFont {
-    windows_message_font().unwrap_or_else(|| SystemFont::named("Segoe UI", 9.0))
+    windows_message_font()
+        .map(|f| SystemFont::named(&f.family, windows_ui_size(f.size)))
+        .unwrap_or_else(|| SystemFont::named("Segoe UI", WINDOWS_UI_PT))
 }
 
 /// The message font of the system, as dialogs use it.
@@ -115,7 +144,7 @@ fn windows_message_font() -> Option<SystemFont> {
     // cell height, with the internal leading, which only the font's metrics
     // would tell: the default size then.
     if font.lfHeight >= 0 {
-        return (!family.is_empty()).then(|| SystemFont::named(&family, 9.0));
+        return (!family.is_empty()).then(|| SystemFont::named(&family, WINDOWS_MESSAGE_PT));
     }
     // SAFETY: takes no arguments and only reads the system DPI.
     let dpi = unsafe { GetDpiForSystem() }.max(1) as f32;
@@ -140,7 +169,7 @@ fn detect() -> SystemFont {
             return ui;
         }
     }
-    SystemFont::named(&fc_family("sans-serif").unwrap_or_default(), 10.0)
+    SystemFont::named(&fc_family("sans-serif").unwrap_or_default(), LINUX_UI_PT)
 }
 
 #[cfg(all(not(test), not(target_os = "macos"), not(windows)))]
@@ -168,7 +197,7 @@ fn kde_font(kdeglobals: &str) -> SystemFont {
             }
         }
     }
-    ui.unwrap_or_else(|| SystemFont::named("Noto Sans", 10.0))
+    ui.unwrap_or_else(|| SystemFont::named("Noto Sans", LINUX_UI_PT))
 }
 
 /// A font as Qt writes it: "Noto Sans,10,-1,5,400,…", with the size in points, or -1 and the
@@ -359,6 +388,14 @@ pub fn face(family: &str, weight: u16) -> Option<Face> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_follows_its_message_font_at_the_fluent_size() {
+        assert_eq!(windows_ui_size(WINDOWS_MESSAGE_PT), WINDOWS_UI_PT);
+        assert_eq!(windows_ui_size(12.0), 14.0);
+        assert_eq!(MACOS_UI_PT, 13.0);
+        assert_eq!(LINUX_UI_PT, 10.0);
+    }
 
     #[test]
     fn plasma_fonts_are_read_from_kdeglobals() {

@@ -1050,31 +1050,33 @@ impl PicassoApp {
         let mut choice = None;
         // Esc and clicks beside it don't close it: until it is answered,
         // another track's edits would be kept in place of these.
-        egui::Modal::new(egui::Id::unique("track-recovery")).show(ctx, |ui| {
-            ui.set_width(360.0);
-            ui.label(
-                RichText::new(tr("Restore the unsaved track edits?"))
-                    .size(theme::px(16.0))
-                    .strong(),
-            );
-            ui.add_space(6.0);
-            ui.label(
-                RichText::new(trf(
-                    "Picasso quit before the edits to {} were saved.",
-                    &[&name],
-                ))
-                .color(theme::muted()),
-            );
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                if ui.add(theme::primary_button(tr("Restore"))).clicked() {
-                    choice = Some(true);
-                }
-                if ui.add(theme::danger_button(tr("Discard"))).clicked() {
-                    choice = Some(false);
-                }
+        // No title bar: its close button would leave the question unanswered.
+        egui::Modal::new(egui::Id::unique("track-recovery"))
+            .frame(super::about::dialog_frame().inner_margin(theme::DIALOG_MARGIN))
+            .show(ctx, |ui| {
+                ui.set_width(360.0);
+                ui.label(
+                    RichText::new(tr("Restore the unsaved track edits?"))
+                        .size(theme::px(15.0))
+                        .strong(),
+                );
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(trf(
+                        "Picasso quit before the edits to {} were saved.",
+                        &[&name],
+                    ))
+                    .color(theme::muted()),
+                );
+                theme::dialog_actions(ui, "track-recovery-actions", |ui| {
+                    if ui.add(theme::danger_button(tr("Discard"))).clicked() {
+                        choice = Some(false);
+                    }
+                    if ui.add(theme::primary_button(tr("Restore"))).clicked() {
+                        choice = Some(true);
+                    }
+                });
             });
-        });
         match (choice, self.track_recovery.take()) {
             (Some(restore), Some(recovery)) => {
                 self.track_keeper.forget();
@@ -1164,7 +1166,10 @@ impl PicassoApp {
         if editor.asking_close {
             editor.asking_overwrite = false;
         }
-        if editor.asking_overwrite && ask_overwrite(ui.ctx(), &mut editor) && editor.overwrite() {
+        if editor.asking_overwrite
+            && ask_overwrite(ui.ctx(), &self.logo, &mut editor)
+            && editor.overwrite()
+        {
             self.forget_track_edits(&mut editor);
             let path = editor.path.to_string_lossy();
             if let Some(track) = self.tracks.iter().find(|track| track.path == path) {
@@ -1174,7 +1179,7 @@ impl PicassoApp {
                 });
             }
         }
-        if editor.asking_close && ask_discard(ui.ctx(), &mut editor) {
+        if editor.asking_close && ask_discard(ui.ctx(), &self.logo, &mut editor) {
             self.forget_track_edits(&mut editor);
             if editor.quit_after_discard {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1880,29 +1885,33 @@ fn track_keys(ctx: &egui::Context, editor: &mut TrackEditor, size: Vec2, close: 
     }
 }
 
-fn ask_overwrite(ctx: &egui::Context, editor: &mut TrackEditor) -> bool {
+fn ask_overwrite(
+    ctx: &egui::Context,
+    logo: &egui::TextureHandle,
+    editor: &mut TrackEditor,
+) -> bool {
     let mut overwrite = false;
     let mut cancel = false;
-    let response = egui::Modal::new(egui::Id::unique("track-overwrite")).show(ctx, |ui| {
-        ui.set_width(360.0);
-        ui.label(
-            RichText::new(tr("Overwrite the original track?"))
-                .size(theme::px(16.0))
-                .strong(),
-        );
-        ui.add_space(6.0);
-        ui.label(tr(
-            "The original file will be overwritten with the edited track.",
-        ));
-        ui.label(RichText::new(editor.path.to_string_lossy()).color(theme::muted()));
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            cancel = ui.button(tr("Cancel")).clicked();
-            overwrite = ui
-                .add(theme::danger_button(tr("Overwrite original")))
-                .clicked();
+    let response = egui::Modal::new(egui::Id::unique("track-overwrite"))
+        .frame(super::about::dialog_frame())
+        .show(ctx, |ui| {
+            ui.set_width(360.0);
+            super::about::title_bar(ui, logo, tr("Overwrite the original track?"), &mut cancel);
+            egui::Frame::new()
+                .inner_margin(theme::DIALOG_MARGIN)
+                .show(ui, |ui| {
+                    ui.label(tr(
+                        "The original file will be overwritten with the edited track.",
+                    ));
+                    ui.label(RichText::new(editor.path.to_string_lossy()).color(theme::muted()));
+                    theme::dialog_actions(ui, "track-overwrite-actions", |ui| {
+                        cancel |= ui.button(tr("Cancel")).clicked();
+                        overwrite = ui
+                            .add(theme::danger_button(tr("Overwrite original")))
+                            .clicked();
+                    });
+                });
         });
-    });
     if overwrite || cancel || response.should_close() {
         editor.asking_overwrite = false;
     }
@@ -1911,33 +1920,37 @@ fn ask_overwrite(ctx: &egui::Context, editor: &mut TrackEditor) -> bool {
 
 /// Asks before closing a track with edits that weren't saved. Returns true
 /// to close it.
-fn ask_discard(ctx: &egui::Context, editor: &mut TrackEditor) -> bool {
+fn ask_discard(ctx: &egui::Context, logo: &egui::TextureHandle, editor: &mut TrackEditor) -> bool {
     let mut discard = false;
-    let response = egui::Modal::new(egui::Id::unique("track-discard")).show(ctx, |ui| {
-        ui.set_width(340.0);
-        ui.label(
-            RichText::new(tr("Discard the changes to this track?"))
-                .size(theme::px(16.0))
-                .strong(),
-        );
-        ui.add_space(6.0);
-        ui.label(
-            RichText::new(tr(
-                "The file stays as it is. Save a copy first to keep your edits.",
-            ))
-            .color(theme::muted()),
-        );
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.add(theme::danger_button(tr("Discard"))).clicked() {
-                discard = true;
-            }
-            if ui.button(tr("Keep editing")).clicked() {
-                editor.asking_close = false;
-            }
+    let mut keep = false;
+    let response = egui::Modal::new(egui::Id::unique("track-discard"))
+        .frame(super::about::dialog_frame())
+        .show(ctx, |ui| {
+            ui.set_width(360.0);
+            super::about::title_bar(
+                ui,
+                logo,
+                tr("Discard the changes to this track?"),
+                &mut keep,
+            );
+            egui::Frame::new()
+                .inner_margin(theme::DIALOG_MARGIN)
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(tr(
+                            "The file stays as it is. Save a copy first to keep your edits.",
+                        ))
+                        .color(theme::muted()),
+                    );
+                    theme::dialog_actions(ui, "track-discard-actions", |ui| {
+                        keep |= ui.button(tr("Keep editing")).clicked();
+                        if ui.add(theme::danger_button(tr("Discard"))).clicked() {
+                            discard = true;
+                        }
+                    });
+                });
         });
-    });
-    if response.should_close() {
+    if keep || response.should_close() {
         editor.asking_close = false;
     }
     if !editor.asking_close {

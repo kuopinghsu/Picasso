@@ -48,6 +48,14 @@ pub const DIALOG_RADIUS: u8 = 12;
 
 /// Padding inside a card.
 pub const CARD_MARGIN: egui::Margin = egui::Margin::symmetric(12, 10);
+/// Padding around a dialog's body, under its title bar.
+pub const DIALOG_MARGIN: egui::Margin = egui::Margin::symmetric(20, 14);
+/// Padding inside a toolbar or a bar laid over the stage.
+pub const TOOLBAR_MARGIN: egui::Margin = egui::Margin::symmetric(14, 9);
+/// Padding inside a side panel.
+pub const PANEL_MARGIN: egui::Margin = egui::Margin::same(12);
+/// Space between a dialog's content and its row of buttons.
+pub const ACTIONS_GAP: f32 = 12.0;
 
 /// The theme the user picked. `System` follows the operating system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -780,6 +788,15 @@ pub fn end_actions<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::U
     trailing(ui, id, add)
 }
 
+/// The row of buttons at the foot of a dialog, the same in every dialog:
+/// set off by [`ACTIONS_GAP`] and against the right edge. `add` adds them
+/// in reading order, Cancel first and the main action last, so the main
+/// action sits in the corner and Tab reaches it last.
+pub fn dialog_actions<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.add_space(ACTIONS_GAP);
+    trailing(ui, id, add)
+}
+
 /// Actions against the right end of a row, added in reading order so Tab
 /// goes through them left to right, as a right-to-left layout wouldn't.
 /// They start as far from the end as they were wide last frame, as
@@ -1187,9 +1204,7 @@ pub fn frame(fill: Color32) -> egui::Frame {
 }
 
 pub fn toolbar_frame(fill: Color32) -> egui::Frame {
-    egui::Frame::new()
-        .fill(fill)
-        .inner_margin(egui::Margin::symmetric(14, 9))
+    egui::Frame::new().fill(fill).inner_margin(TOOLBAR_MARGIN)
 }
 
 #[cfg(test)]

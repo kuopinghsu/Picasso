@@ -637,7 +637,7 @@ impl PicassoApp {
         );
         let at = rect.right_bottom() - galley.size() - Vec2::new(4.0, 2.0);
         let credit = Rect::from_min_size(at, galley.size()).expand(2.0);
-        painter.rect_filled(credit, 2, Color32::from_white_alpha(190));
+        painter.rect_filled(credit, theme::CHIP_RADIUS, Color32::from_white_alpha(190));
         painter.galley(at, galley, ink);
         credit
     }
@@ -665,7 +665,7 @@ impl PicassoApp {
         if back.intersects(credit) {
             back = back.translate(Vec2::new(0.0, credit.top() - 4.0 - back.bottom()));
         }
-        painter.rect_filled(back, 3, Color32::from_white_alpha(190));
+        painter.rect_filled(back, theme::CHIP_RADIUS, Color32::from_white_alpha(190));
         let base = back.left_bottom() + Vec2::new(4.0, -4.0);
         let stroke = egui::Stroke::new(1.5, ink);
         painter.line(
@@ -1024,16 +1024,29 @@ impl PicassoApp {
                                 )
                                 .on_hover_cursor(egui::CursorIcon::PointingHand);
                             let painter = ui.painter();
-                            painter.rect_filled(tile, 4, theme::placeholder());
+                            painter.rect_filled(
+                                tile,
+                                theme::SMALL_THUMB_RADIUS,
+                                theme::placeholder(),
+                            );
                             if let Some((texture, w, h)) = texture {
                                 let uv = cover_uv_sized(*w, *h, *rotation, tile.size());
                                 theme::paint_image_rounded(
-                                    painter, texture, tile, uv, *rotation, 4.0,
+                                    painter,
+                                    texture,
+                                    tile,
+                                    uv,
+                                    *rotation,
+                                    f32::from(theme::SMALL_THUMB_RADIUS),
                                 );
                             }
                             let hidden = count - tiles.len();
                             if hidden > 0 && n + 1 == tiles.len() {
-                                painter.rect_filled(tile, 4, Color32::from_black_alpha(130));
+                                painter.rect_filled(
+                                    tile,
+                                    theme::SMALL_THUMB_RADIUS,
+                                    Color32::from_black_alpha(130),
+                                );
                                 painter.text(
                                     tile.center(),
                                     Align2::CENTER_CENTER,
@@ -1337,7 +1350,7 @@ impl PicassoApp {
             let tile_response = ui
                 .interact(tile, egui::Id::unique(("area-photo", id)), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-            painter.rect_filled(tile, 4, theme::placeholder());
+            painter.rect_filled(tile, theme::SMALL_THUMB_RADIUS, theme::placeholder());
             if let Some((texture, w, h)) = self.thumb_texture(id) {
                 theme::paint_image_rounded(
                     &painter,

@@ -98,7 +98,7 @@ impl PicassoApp {
         };
         let frame = egui::Frame::new()
             .fill(theme::sidebar())
-            .inner_margin(egui::Margin::same(12));
+            .inner_margin(theme::PANEL_MARGIN);
         frame.show(ui, |ui| {
             ui.set_min_size(Vec2::new(PANEL_W, height - 24.0));
             ui.set_max_width(PANEL_W);

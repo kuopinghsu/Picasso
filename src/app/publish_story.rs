@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
-use eframe::egui::{self, Margin, RichText};
+use eframe::egui::{self, RichText};
 
 use crate::db::{PlaceChoice, PostTerms, Publication, Site};
 use crate::i18n::{tr, trf};
@@ -460,13 +460,13 @@ impl PicassoApp {
             ui.set_width(DIALOG_WIDTH);
             ui.set_max_width(DIALOG_WIDTH);
             about::title_bar(ui, &self.logo, tr("Publish to WordPress"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 if sites.is_empty() {
                     ui.label(tr("Connect a WordPress site first, in Settings → Publishing."));
-                    ui.horizontal(|ui| {
-                        settings = ui.add(theme::primary_button(tr("Open Settings"))).clicked();
+                    theme::dialog_actions(ui, "publish-no-site-actions", |ui| {
                         close |= ui.button(tr("Cancel")).clicked();
+                        settings = ui.add(theme::primary_button(tr("Open Settings"))).clicked();
                     });
                     return;
                 }
@@ -862,7 +862,7 @@ impl PicassoApp {
                 if !dialog.error.is_empty() {
                     ui.label(RichText::new(&dialog.error).color(theme::danger()));
                 }
-                ui.horizontal(|ui| {
+                theme::dialog_actions(ui, "publish-story-actions", |ui| {
                     let ready = site.as_ref().is_some_and(usable) && !blocked && (dialog.by_day || ((!(published || changed) || dialog.update.is_some()) && (found.is_none() || dialog.adopt.is_some()))) && !(dialog.publish && dialog.at_time && schedule_of(&dialog.date, &dialog.time).is_none());
                     let videos = dialog.check.videos;
                     let photos = dialog.check.photos - videos;
@@ -883,8 +883,8 @@ impl PicassoApp {
                         (_, true, _) => trf("Upload {} photos and update the post", &[&photos]),
                         (_, false, _) => trf("Upload {} photos and save the draft", &[&photos]),
                     };
-                    start = ui.add_enabled(ready, theme::primary_button(&action)).clicked();
                     close |= ui.button(tr("Cancel")).clicked();
+                    start = ui.add_enabled(ready, theme::primary_button(&action)).clicked();
                 });
             });
         });
@@ -901,7 +901,7 @@ impl PicassoApp {
                     ui.set_width(420.0);
                     about::title_bar(ui, &self.logo, tr("Categories and tags"), &mut done);
                     egui::Frame::new()
-                        .inner_margin(Margin::symmetric(20, 14))
+                        .inner_margin(theme::DIALOG_MARGIN)
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 8.0;
                             read_terms |= terms_picker(
@@ -955,7 +955,7 @@ impl PicassoApp {
             egui::Modal::new(egui::Id::unique("publish-confirm")).frame(about::dialog_frame()).show(ctx, |ui| {
                 ui.set_width(400.0);
                 about::title_bar(ui, &self.logo, &trf("Publish on {}?", &[&label]), &mut back);
-                egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+                egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 8.0;
                     match schedule {
                         Some(at) => ui.label(trf("Anyone can read the post from {} (the site's time):", &[&at.format("%Y-%m-%d %H:%M")])),
@@ -1643,7 +1643,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("delete-uploads")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(440.0);
             about::title_bar(ui, &self.logo, &trf("Delete uploads from {}?", &[&leftovers.site]), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.add(egui::Label::new(tr("Picasso uploaded these, and the post no longer uses them. They are deleted from the site's media library for good: WordPress keeps no trash for uploads.")).wrap());
                 ui.add_space(6.0);
                 egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {

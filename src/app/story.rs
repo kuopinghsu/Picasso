@@ -1383,7 +1383,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("export-story")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(440.0);
             about::title_bar(ui, &self.logo, tr("Export story"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 ui.horizontal(|ui| {
                     ui.label(tr("Format"));
@@ -1494,14 +1494,14 @@ impl PicassoApp {
                         dialog.format = story_html::Format::Html;
                         dialog.profile = story_html::Profile::default();
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    theme::dialog_actions(ui, "story-export-actions", |ui| {
                         let roomy = free.is_none_or(|free| free >= needed);
                         let ready = roomy && !dialog.check.blocked(dialog.skip_missing);
-                        if ui.add_enabled(ready, theme::primary_button(tr("Export"))).clicked() {
-                            start = true;
-                        }
                         if ui.button(tr("Cancel")).clicked() {
                             close = true;
+                        }
+                        if ui.add_enabled(ready, theme::primary_button(tr("Export"))).clicked() {
+                            start = true;
                         }
                     });
                 });
@@ -2618,7 +2618,11 @@ impl PicassoApp {
             rect.left_top() + Vec2::new(8.0, 8.0),
             galley.size() + Vec2::new(10.0, 4.0),
         );
-        painter.rect_filled(corner, 4, egui::Color32::from_white_alpha(210));
+        painter.rect_filled(
+            corner,
+            theme::CHIP_RADIUS,
+            egui::Color32::from_white_alpha(210),
+        );
         painter.galley(
             corner.min + Vec2::new(5.0, 2.0),
             galley,
@@ -3340,7 +3344,11 @@ impl PicassoApp {
                 rect.right_bottom() - text.size() - Vec2::new(18.0, 12.0),
                 text.size() + Vec2::new(12.0, 4.0),
             );
-            painter.rect_filled(chip, 4, egui::Color32::from_black_alpha(170));
+            painter.rect_filled(
+                chip,
+                theme::CHIP_RADIUS,
+                egui::Color32::from_black_alpha(170),
+            );
             painter.galley(chip.min + Vec2::new(6.0, 2.0), text, egui::Color32::WHITE);
         }
         let name = if playing { tr("Pause") } else { tr("Play") };
@@ -3573,7 +3581,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("choose-video")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(560.0);
             about::title_bar(ui, &logo, tr("Choose a video"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 if choices.is_empty() {
                     ui.label(RichText::new(tr("This trip has no videos. Add some to it from the library first.")).color(theme::muted()));
                     return;
@@ -3589,7 +3597,7 @@ impl PicassoApp {
                                 let painter = ui.painter_at(tile);
                                 let text = painter.layout_no_wrap(crate::types::format_duration(video.duration), theme::font(11.0), egui::Color32::WHITE);
                                 let chip = Rect::from_min_size(tile.right_bottom() - text.size() - Vec2::new(10.0, 8.0), text.size() + Vec2::new(8.0, 4.0));
-                                painter.rect_filled(chip, 3, egui::Color32::from_black_alpha(170));
+                                painter.rect_filled(chip, theme::CHIP_RADIUS, egui::Color32::from_black_alpha(170));
                                 painter.galley(chip.min + Vec2::new(4.0, 2.0), text, egui::Color32::WHITE);
                             }
                             let name = video.as_ref().map_or_else(|| tr("Unavailable").to_string(), |video| video.filename.clone());
@@ -3653,7 +3661,7 @@ impl PicassoApp {
                     &mut close,
                 );
                 egui::Frame::new()
-                    .inner_margin(Margin::symmetric(20, 14))
+                    .inner_margin(theme::DIALOG_MARGIN)
                     .show(ui, |ui| {
                         ui.label(tr(
                             "If you quit now, the changes since the last save are lost.",
@@ -3699,16 +3707,15 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("delete-story")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(400.0);
             about::title_bar(ui, &self.logo, &trf("Delete “{}”?", &[name]), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.label(tr("Its text and layout are deleted. Its photos stay in the trip and in your library."));
                 ui.label(RichText::new(tr("To keep it but hide it, archive it instead.")).color(theme::muted()));
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(theme::danger_button(tr("Delete story"))).clicked() {
-                        delete = true;
-                    }
+                theme::dialog_actions(ui, "delete-story-actions", |ui| {
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add(theme::danger_button(tr("Delete story"))).clicked() {
+                        delete = true;
                     }
                 });
             });
@@ -4616,7 +4623,11 @@ fn cover_chip(ui: &egui::Ui, rect: Rect) {
         rect.left_top() + Vec2::new(6.0, 6.0),
         text.size() + Vec2::new(12.0, 4.0),
     );
-    painter.rect_filled(chip, 4, egui::Color32::from_black_alpha(170));
+    painter.rect_filled(
+        chip,
+        theme::CHIP_RADIUS,
+        egui::Color32::from_black_alpha(170),
+    );
     painter.galley(chip.min + Vec2::new(6.0, 2.0), text, egui::Color32::WHITE);
 }
 

@@ -1023,10 +1023,10 @@ impl PicassoApp {
             let mut confirmed = false;
             let mut cancel = false;
             ui.horizontal_wrapped(|ui| {
+                cancel = ui.button(tr("Cancel")).clicked();
                 confirmed = ui
                     .add(theme::danger_button(tr("Restore and restart")))
                     .clicked();
-                cancel = ui.button(tr("Cancel")).clicked();
             });
             if cancel {
                 self.settings.restore = None;
@@ -1316,7 +1316,7 @@ fn font_row(
     choice: &mut super::fonts::FontChoice,
     default_family: &str,
     (default_pt, default_size): (f32, &str),
-    sizes: std::ops::RangeInclusive<u8>,
+    sizes: std::ops::RangeInclusive<f32>,
     size_width: f32,
 ) {
     let family_width = ui.available_width().min(240.0);
@@ -1434,60 +1434,29 @@ fn font_row(
         }
         ui.data_mut(|data| data.insert_temp(search_id, search));
         let uses_default_size = choice.size <= 0.0;
-        let effective_pt = if uses_default_size {
-            default_pt
-        } else {
-            choice.size
-        };
-        let size = format!("{} pt", pt(effective_pt));
-        let size_label = if uses_default_size {
-            format!("{size} · {}", tr("Auto"))
-        } else {
-            size.clone()
-        };
         let reset_width = 16.0 + 2.0 * ui.spacing().button_padding.x;
         let group_width = size_width + ui.spacing().item_spacing.x + reset_width;
         ui.allocate_ui_with_layout(
             Vec2::new(group_width, control_height),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                let size_picker = egui::ComboBox::from_id_salt((id, "size"))
-                    .selected_text(size_label)
-                    .icon(|ui, rect, visuals, _| {
-                        paint_font_picker_arrow(ui, rect.center(), visuals.fg_stroke.color);
-                    })
-                    .width(size_width)
-                    .truncate()
-                    .height(320.0)
-                    .show_ui(ui, |ui| {
-                        if ui
-                            .selectable_label(uses_default_size, default_size)
-                            .clicked()
-                        {
-                            choice.size = 0.0;
-                        }
-                        for size in sizes {
-                            let size = f32::from(size);
-                            if ui
-                                .selectable_label(choice.size == size, format!("{size:.0} pt"))
-                                .clicked()
-                            {
-                                choice.size = size;
-                            }
-                        }
-                    })
-                    .response;
-                let size_details = if uses_default_size {
+                size_field(
+                    ui,
+                    id,
+                    &format!("{label} — {} — {}", tr("Fonts"), tr("Size")),
+                    choice,
+                    default_pt,
+                    &sizes,
+                );
+                let details = if uses_default_size {
                     default_size.to_string()
                 } else {
-                    size
+                    format!("{} pt", pt_tenth(choice.size))
                 };
-                theme::name_picker(
-                    &size_picker,
-                    &format!("{label} — {} — {}", tr("Fonts"), tr("Size")),
-                    size_details.clone(),
-                );
-                size_picker.on_hover_text(size_details);
+                if uses_default_size {
+                    ui.label(RichText::new(format!("· {}", tr("Auto"))).color(theme::muted()))
+                        .on_hover_text(details);
+                }
                 let reset_icon = egui::Image::new(egui::include_image!("icons/reset.svg"))
                     .fit_to_exact_size(Vec2::splat(16.0));
                 let reset = theme::named(
@@ -1503,6 +1472,228 @@ fn font_row(
             },
         );
     });
+    // The same size as a scale of the default one, a stop at a time.
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(tr("Scale")).color(theme::muted()));
+        let labels: Vec<String> = super::fonts::FontChoice::scale_stops(default_pt, &sizes)
+            .into_iter()
+            .map(|i| format!("{}\u{d7}", super::fonts::SCALES[i]))
+            .collect();
+        let width = ui.available_width().min(family_width + size_width);
+        if let Some(stop) = stop_slider(
+            ui,
+            &format!("{label} — {}", tr("Scale")),
+            &labels,
+            choice.scale_at(default_pt, &sizes),
+            choice.scale_stop(default_pt, &sizes),
+            width,
+        ) {
+            choice.set_scale(default_pt, stop, &sizes);
+        }
+    });
+}
+
+/// A size in points to a tenth, without a trailing ".0".
+fn pt_tenth(size: f32) -> String {
+    let tenth = (size * 10.0).round() / 10.0;
+    if tenth.fract() == 0.0 {
+        format!("{tenth:.0}")
+    } else {
+        format!("{tenth:.1}")
+    }
+}
+
+/// The size of a font typed in points: what is typed lasts while the field
+/// has focus, and is read when it loses it, unless Escape left it.
+fn size_field(
+    ui: &mut egui::Ui,
+    id: &str,
+    name: &str,
+    choice: &mut super::fonts::FontChoice,
+    default_pt: f32,
+    sizes: &std::ops::RangeInclusive<f32>,
+) {
+    let edit_id = ui.make_persistent_id((id, "size"));
+    let text_id = edit_id.with("text");
+    let size = choice.size_in(default_pt, sizes);
+    let shown = pt_tenth(size);
+    let mut text = if ui.memory(|m| m.has_focus(edit_id)) {
+        ui.data(|d| d.get_temp::<String>(text_id))
+            .unwrap_or_else(|| shown.clone())
+    } else {
+        shown.clone()
+    };
+    let width = ui
+        .painter()
+        .layout_no_wrap("88.8".into(), theme::font(13.5), theme::text())
+        .size()
+        .x
+        + 2.0 * ui.spacing().button_padding.x
+        + 4.0;
+    let response = ui
+        .add(
+            egui::TextEdit::singleline(&mut text)
+                .id(edit_id)
+                .desired_width(width)
+                .align(egui::Align2::CENTER_CENTER),
+        )
+        .on_hover_text(trf(
+            "Type a size from {} to {} pt",
+            &[&pt_tenth(*sizes.start()), &pt_tenth(*sizes.end())],
+        ));
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, true, name);
+        info.current_text_value = Some(format!("{shown} pt"));
+        info
+    });
+    if response.has_focus() {
+        ui.data_mut(|d| d.insert_temp(text_id, text.clone()));
+    }
+    if response.lost_focus() {
+        let kept = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        match super::fonts::FontChoice::typed_size(&text, sizes) {
+            Some(typed) if !kept && (typed - size).abs() >= 0.05 => choice.size = typed,
+            _ => {}
+        }
+        ui.data_mut(|d| d.remove::<String>(text_id));
+    }
+    ui.label("pt");
+}
+
+/// A slider that stops only at `labels`, drawn under it; `at` is where the
+/// value falls between them and `selected` the stop it is on, if any.
+/// Returns the stop picked by pointer or arrow keys.
+fn stop_slider(
+    ui: &mut egui::Ui,
+    name: &str,
+    labels: &[String],
+    at: f32,
+    selected: Option<usize>,
+    width: f32,
+) -> Option<usize> {
+    let last = labels.len().saturating_sub(1);
+    let galleys: Vec<_> = labels
+        .iter()
+        .map(|l| {
+            ui.painter()
+                .layout_no_wrap(l.clone(), theme::font(11.5), egui::Color32::PLACEHOLDER)
+        })
+        .collect();
+    const HANDLE: f32 = 8.0;
+    let label_h = galleys.first().map_or(0.0, |g| g.size().y);
+    let track_h = 2.0 * HANDLE + 4.0;
+    let inset = galleys
+        .iter()
+        .map(|g| g.size().x / 2.0)
+        .fold(HANDLE, f32::max);
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(width.max(inset * 2.0 + 40.0), track_h + label_h + 2.0),
+        egui::Sense::click_and_drag(),
+    );
+    let left = rect.left() + inset;
+    let span = (rect.width() - 2.0 * inset).max(1.0);
+    let x_of = |stop: f32| left + span * stop / last.max(1) as f32;
+    let mut picked = None;
+    if response.clicked() || response.drag_started() {
+        response.request_focus();
+    }
+    if let Some(pos) = response.interact_pointer_pos() {
+        if response.clicked() || response.dragged() {
+            let stop = ((pos.x - left) / span * last as f32)
+                .round()
+                .clamp(0.0, last as f32);
+            picked = Some(stop as usize);
+        }
+    }
+    if response.has_focus() {
+        // The arrow keys move the slider, not the focus.
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                response.id,
+                egui::EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            );
+        });
+        let (back, on) = ui.input(|i| {
+            (
+                i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::ArrowDown),
+                i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::ArrowUp),
+            )
+        });
+        // From between two stops, the next one that way.
+        let at = selected.map_or(at, |s| s as f32);
+        let lower = (at - 0.001).floor();
+        let upper = (at + 0.001).ceil();
+        if back && lower >= 0.0 {
+            picked = Some((lower as usize).min(last));
+        } else if on && upper <= last as f32 {
+            picked = Some(upper as usize);
+        }
+    }
+    let picked = picked.filter(|&s| Some(s) != selected);
+    let value = picked
+        .or(selected)
+        .and_then(|s| labels.get(s))
+        .cloned()
+        .unwrap_or_default();
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(egui::Role::Slider, true, name);
+        info.current_text_value = Some(value.clone());
+        info
+    });
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let y = rect.top() + track_h / 2.0;
+        let at = picked.map_or(at, |s| s as f32).clamp(0.0, last as f32);
+        let hx = x_of(at);
+        let track = |a: f32, b: f32, color: egui::Color32| {
+            painter.rect_filled(
+                egui::Rect::from_min_max(egui::pos2(a, y - 2.0), egui::pos2(b, y + 2.0)),
+                2.0,
+                color,
+            );
+        };
+        track(x_of(0.0), x_of(last as f32), theme::hairline());
+        track(x_of(0.0), hx, theme::accent());
+        for (i, galley) in galleys.into_iter().enumerate() {
+            let x = x_of(i as f32);
+            let reached = i as f32 <= at + 0.001;
+            painter.circle_filled(
+                egui::pos2(x, y),
+                3.0,
+                if reached {
+                    theme::accent()
+                } else {
+                    theme::muted()
+                },
+            );
+            let on = picked.or(selected) == Some(i);
+            painter.galley(
+                egui::pos2(x - galley.size().x / 2.0, rect.top() + track_h + 2.0),
+                galley,
+                if on { theme::accent() } else { theme::muted() },
+            );
+        }
+        let hovered = response.hovered() || response.dragged();
+        painter.circle(
+            egui::pos2(hx, y),
+            if hovered { HANDLE + 1.0 } else { HANDLE },
+            theme::bg(),
+            egui::Stroke::new(2.0, theme::accent()),
+        );
+        theme::focus_ring(
+            ui,
+            &response,
+            egui::Rect::from_center_size(egui::pos2(hx, y), Vec2::splat(2.0 * HANDLE)),
+        );
+    }
+    if picked.is_some() {
+        ui.ctx().request_repaint();
+    }
+    picked
 }
 
 pub(super) fn heading(ui: &mut egui::Ui, title: &str) {

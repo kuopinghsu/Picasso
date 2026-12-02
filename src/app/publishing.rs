@@ -70,7 +70,11 @@ impl PicassoApp {
                         if sites.is_empty() {
                             ui.label(RichText::new(tr("No sites yet")).color(theme::muted()));
                         }
-                        for site in &sites {
+                        for (index, site) in sites.iter().enumerate() {
+                            // A line between sites, none under the last one.
+                            if index > 0 {
+                                ui.separator();
+                            }
                             self.site_row(ui, site);
                         }
                     });
@@ -157,11 +161,11 @@ impl PicassoApp {
                     egui::Label::new(RichText::new(trf("Disconnect {}? Picasso forgets the site and its password. To stop the password working, revoke it in WordPress under Users → Profile → Application Passwords.", &[&site.label])).size(theme::px(12.5)))
                         .wrap(),
                 );
-                if ui.add(theme::danger_button(tr("Disconnect"))).clicked() {
-                    self.disconnect_site(site);
-                }
                 if ui.button(tr("Cancel")).clicked() {
                     self.settings.publishing.disconnect = None;
+                }
+                if ui.add(theme::danger_button(tr("Disconnect"))).clicked() {
+                    self.disconnect_site(site);
                 }
                 return;
             }
@@ -184,7 +188,6 @@ impl PicassoApp {
                 self.settings.publishing.disconnect = Some(site.id);
             }
         });
-        ui.separator();
     }
 
     fn site_form(&mut self, ui: &mut egui::Ui) {
@@ -261,10 +264,10 @@ impl PicassoApp {
             } else {
                 tr("Save")
             };
+            cancel = ui.button(tr("Cancel")).clicked();
             submit |= ui
                 .add_enabled(ready && !busy, theme::primary_button(label))
                 .clicked();
-            cancel = ui.button(tr("Cancel")).clicked();
         });
         if cancel {
             self.settings.publishing.form = None;

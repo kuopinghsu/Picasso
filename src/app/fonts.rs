@@ -8,10 +8,14 @@ use eframe::egui::{self, FontData, FontDefinitions, FontFamily};
 use super::{system_fonts, theme};
 use crate::config::Config;
 
-/// Sizes the interface font offers, in points.
-pub const UI_SIZES: std::ops::RangeInclusive<u8> = 6..=24;
-/// Sizes the Story editor font offers, in points.
-pub const STORY_SIZES: std::ops::RangeInclusive<u8> = 8..=40;
+/// Sizes the interface font allows, in points.
+pub const UI_SIZES: std::ops::RangeInclusive<f32> = 6.0..=24.0;
+/// Sizes the Story editor font allows, in points.
+pub const STORY_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
+
+/// The scales the size slider of Settings stops at, against the default
+/// size.
+pub const SCALES: [f32; 5] = [0.8, 1.0, 1.1, 1.3, 1.5];
 
 /// A font of Settings.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -24,8 +28,7 @@ pub struct FontChoice {
 
 impl FontChoice {
     /// The choice stored under `key` ("ui_font", "story_font").
-    fn load(config: &Config, key: &str, sizes: std::ops::RangeInclusive<u8>) -> Self {
-        let valid_sizes = f32::from(*sizes.start())..=f32::from(*sizes.end());
+    fn load(config: &Config, key: &str, valid_sizes: std::ops::RangeInclusive<f32>) -> Self {
         FontChoice {
             family: config
                 .text(&format!("{key}_family"))
@@ -46,6 +49,94 @@ impl FontChoice {
     /// Whether both family and size are the defaults.
     pub fn is_default(&self) -> bool {
         self.family.is_empty() && self.size <= 0.0
+    }
+
+    /// The size used in points: the chosen one, else `default`, within
+    /// `range`.
+    pub fn size_in(&self, default: f32, range: &std::ops::RangeInclusive<f32>) -> f32 {
+        let size = if self.size > 0.0 { self.size } else { default };
+        size.clamp(*range.start(), *range.end())
+    }
+
+    /// The size of the scale `stop` of [`SCALES`] in points: `default`
+    /// times it, to a tenth of a point and within `range`.
+    pub fn scale_size(default: f32, stop: usize, range: &std::ops::RangeInclusive<f32>) -> f32 {
+        let scale = SCALES[stop.min(SCALES.len() - 1)];
+        ((default * scale * 10.0).round() / 10.0).clamp(*range.start(), *range.end())
+    }
+
+    /// The stops the slider shows, as indices into [`SCALES`]: those whose
+    /// sizes differ once kept within `range`, as 1.3× and 1.5× of a large
+    /// default can both be the largest size. Of stops of the same size, 1×
+    /// is kept, or else the smallest scale.
+    pub fn scale_stops(default: f32, range: &std::ops::RangeInclusive<f32>) -> Vec<usize> {
+        let mut stops: Vec<usize> = Vec::new();
+        for (i, &scale) in SCALES.iter().enumerate() {
+            let size = Self::scale_size(default, i, range);
+            match stops.last_mut() {
+                Some(last) if (Self::scale_size(default, *last, range) - size).abs() < 0.05 => {
+                    if scale == 1.0 {
+                        *last = i;
+                    }
+                }
+                _ => stops.push(i),
+            }
+        }
+        stops
+    }
+
+    /// The stop of [`Self::scale_stops`] the size in use is on, if any: 1×
+    /// while it follows the default.
+    pub fn scale_stop(&self, default: f32, range: &std::ops::RangeInclusive<f32>) -> Option<usize> {
+        let stops = Self::scale_stops(default, range);
+        let one = stops.iter().position(|&i| SCALES[i] == 1.0);
+        if self.size <= 0.0 {
+            return one;
+        }
+        let size = self.size_in(default, range);
+        let on = |p: &usize| (Self::scale_size(default, stops[*p], range) - size).abs() < 0.05;
+        one.filter(on).or_else(|| (0..stops.len()).find(on))
+    }
+
+    /// Where the size in use falls along [`Self::scale_stops`], in stops:
+    /// 2.5 is halfway between the third and the fourth.
+    pub fn scale_at(&self, default: f32, range: &std::ops::RangeInclusive<f32>) -> f32 {
+        if let Some(stop) = self.scale_stop(default, range) {
+            return stop as f32;
+        }
+        let stops = Self::scale_stops(default, range);
+        let size = self.size_in(default, range);
+        let last = stops.len() - 1;
+        let at = |p: usize| Self::scale_size(default, stops[p], range);
+        if size <= at(0) {
+            return 0.0;
+        }
+        (0..last)
+            .find(|&p| size <= at(p + 1))
+            .map_or(last as f32, |p| {
+                let (a, b) = (at(p), at(p + 1));
+                p as f32 + if b > a { (size - a) / (b - a) } else { 0.0 }
+            })
+    }
+
+    /// Sets the size to the stop `stop` of [`Self::scale_stops`]; at 1× the
+    /// font follows the default again.
+    pub fn set_scale(&mut self, default: f32, stop: usize, range: &std::ops::RangeInclusive<f32>) {
+        let stops = Self::scale_stops(default, range);
+        let i = stops[stop.min(stops.len() - 1)];
+        self.size = if SCALES[i] == 1.0 {
+            0.0
+        } else {
+            Self::scale_size(default, i, range)
+        };
+    }
+
+    /// Reads a size typed in points ("13", "12.5", "12,5" or "14pt"): to a
+    /// tenth of a point within `range`, or `None` when it is no number.
+    pub fn typed_size(text: &str, range: &std::ops::RangeInclusive<f32>) -> Option<f32> {
+        let text = text.trim().trim_end_matches("pt").trim().replace(',', ".");
+        let size: f32 = text.parse().ok().filter(|s: &f32| s.is_finite())?;
+        Some(((size * 10.0).round() / 10.0).clamp(*range.start(), *range.end()))
     }
 }
 
@@ -224,6 +315,51 @@ mod tests {
         assert_eq!(chosen.story_family(), "Inter");
         assert_eq!(chosen.ui_pt(), 12.0);
         assert!(chosen.story_pt() > chosen.ui_pt());
+    }
+
+    #[test]
+    fn scale_stops_follow_the_default_and_typed_sizes_are_read() {
+        let range = STORY_SIZES;
+        let mut font = FontChoice::default();
+        assert_eq!(font.scale_stop(13.0, &range), Some(1));
+        assert_eq!(font.scale_at(13.0, &range), 1.0);
+        let sizes: Vec<f32> = (0..SCALES.len())
+            .map(|i| FontChoice::scale_size(13.0, i, &range))
+            .collect();
+        assert_eq!(sizes, [10.4, 13.0, 14.3, 16.9, 19.5]);
+        font.set_scale(13.0, 3, &range);
+        assert_eq!(font.size, 16.9);
+        assert_eq!(font.scale_stop(13.0, &range), Some(3));
+        // 1× follows the default again rather than keeping its size.
+        font.set_scale(13.0, 1, &range);
+        assert_eq!(font.size, 0.0);
+        font.size = 13.0;
+        assert_eq!(font.scale_stop(13.0, &range), Some(1));
+        // A size between two stops falls between them on the slider.
+        font.size = 15.6;
+        assert_eq!(font.scale_stop(13.0, &range), None);
+        assert!((font.scale_at(13.0, &range) - 2.5).abs() < 0.01);
+        font.size = 40.0;
+        assert_eq!(font.scale_at(13.0, &range), 4.0);
+        font.size = 8.0;
+        assert_eq!(font.scale_at(13.0, &range), 0.0);
+        // Stops of the same size once kept in range are shown once.
+        let ui = 6.0..=18.0;
+        assert_eq!(FontChoice::scale_stops(14.7, &ui), [0, 1, 2, 3]);
+        let mut font = FontChoice::default();
+        font.set_scale(14.7, 3, &ui);
+        assert_eq!(font.size, 18.0);
+        assert_eq!(FontChoice::scale_stops(6.0, &ui)[0], 1);
+        // Typed sizes: points, a comma for the decimal, a unit, the range.
+        assert_eq!(FontChoice::typed_size(" 12.5 ", &range), Some(12.5));
+        assert_eq!(FontChoice::typed_size("12,5", &range), Some(12.5));
+        assert_eq!(FontChoice::typed_size("14pt", &range), Some(14.0));
+        assert_eq!(FontChoice::typed_size("13.26", &range), Some(13.3));
+        assert_eq!(FontChoice::typed_size("99", &range), Some(40.0));
+        assert_eq!(FontChoice::typed_size("2", &range), Some(8.0));
+        assert_eq!(FontChoice::typed_size("big", &range), None);
+        assert_eq!(FontChoice::typed_size("", &range), None);
+        assert_eq!(FontChoice::typed_size("NaN", &range), None);
     }
 
     #[test]

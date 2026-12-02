@@ -1954,5 +1954,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("System ({} pt)", "Sistema ({} pt)"),
     ("Follow the interface ({} pt)", "Igual que la interfaz ({} pt)"),
     ("Search fonts", "Buscar fuentes"),
+    ("Scale", "Escala"),
+    ("Type a size from {} to {} pt", "Escribe un tamaño de {} a {} pt"),
     ("No matching fonts", "No hay fuentes coincidentes"),
 ];

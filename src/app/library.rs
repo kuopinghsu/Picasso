@@ -614,7 +614,11 @@ impl PicassoApp {
                 Pos2::new(line_x + half_w, (handle_bottom + grow).min(track.bottom())),
             );
             if self.strip_grab.is_some() {
-                painter.rect_filled(handle.expand(3.0), 6, theme::accent().gamma_multiply(0.2));
+                painter.rect_filled(
+                    handle.expand(3.0),
+                    theme::RADIUS,
+                    theme::accent().gamma_multiply(0.2),
+                );
             }
             painter.rect_filled(
                 handle,

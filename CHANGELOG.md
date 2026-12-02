@@ -32,10 +32,12 @@ section of this file as the release notes.
   format for editors that complete and check JSON.
 - Fonts in Settings → General: the font family and size of the interface and of the Story
   editor's text, each with a line of sample text. By default the interface follows the desktop's
-  font and size (San Francisco on macOS, the message font on Windows, and the KDE, GNOME or
-  fontconfig font on Linux), and the Story editor uses the interface's font a little larger; any
-  installed family and a size from 6 to 24 points for the interface, or 8 to 40 for the Story
-  editor, can be picked instead, and Reset puts back the defaults. Text throughout the interface,
+  font and size (San Francisco at 13 pt on macOS; the message font on Windows, at 10.5 pt by
+  default, as modern Windows apps use; and the KDE, GNOME or fontconfig font on Linux, at 10 pt
+  when the desktop names no size), and the Story editor uses the interface's font a little larger.
+  Any installed family can be picked instead; a size from 6 to 24 points for the interface, or 8
+  to 40 for the Story editor, can be typed, to a tenth of a point, or picked on a slider at 0.8×,
+  1×, 1.1×, 1.3× or 1.5× of the default size; Reset puts back the defaults. Text throughout the interface,
   and the height of controls, follow the interface size.
 
 ## [0.9.6] - 2026-11-28

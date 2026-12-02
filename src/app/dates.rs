@@ -3,7 +3,7 @@
 //! stay as they are.
 
 use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone};
-use eframe::egui::{self, Align, Layout, Margin, RichText};
+use eframe::egui::{self, RichText};
 
 use crate::i18n::{tr, trf};
 
@@ -64,7 +64,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("adjust-date")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(460.0);
             about::title_bar(ui, &self.logo, tr("Adjust date taken"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 let count = dialog.ids.len();
                 let intro = if count == 1 {
@@ -102,14 +102,13 @@ impl PicassoApp {
                 };
                 let color = if dialog.mode != DateMode::File && target.is_none() { theme::danger() } else { theme::text() };
                 ui.label(RichText::new(preview).color(color));
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                theme::dialog_actions(ui, "adjust-date-actions", |ui| {
                     let ready = dialog.mode == DateMode::File || target.is_some_and(|target| target != dialog.first);
-                    if ui.add_enabled(ready, theme::primary_button(tr("Apply"))).clicked() {
-                        apply = true;
-                    }
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add_enabled(ready, theme::primary_button(tr("Apply"))).clicked() {
+                        apply = true;
                     }
                 });
             });

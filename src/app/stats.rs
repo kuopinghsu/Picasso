@@ -1979,7 +1979,7 @@ fn shell(ui: &mut egui::Ui, width: f32, least: f32, add: impl FnOnce(&mut egui::
                 add(ui);
             });
             natural = content.response.rect.height() + edge;
-            ui.set_min_height(least - edge);
+            ui.set_min_height((least - edge).max(0.0));
         });
     natural
 }

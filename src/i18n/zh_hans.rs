@@ -1954,5 +1954,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("System ({} pt)", "系统（{} pt）"),
     ("Follow the interface ({} pt)", "跟随界面（{} pt）"),
     ("Search fonts", "搜索字体"),
+    ("Scale", "缩放"),
+    ("Type a size from {} to {} pt", "输入 {} 到 {} pt 的大小"),
     ("No matching fonts", "没有匹配的字体"),
 ];

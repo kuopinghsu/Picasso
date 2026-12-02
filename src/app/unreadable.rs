@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::time::Instant;
 
-use eframe::egui::{self, Align, Layout, Margin, RichText, Stroke, Vec2};
+use eframe::egui::{self, Align, Layout, RichText, Stroke, Vec2};
 
 use crate::i18n::{tr, trf};
 use crate::shell;
@@ -41,7 +41,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("unreadable")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(700.0);
             about::title_bar(ui, &self.logo, tr("Files that could not be read"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.label(
                     RichText::new(tr(
                         "Picasso skips these files. Open their folder to check them, or move the ones you don't need to the trash.",
@@ -64,11 +64,11 @@ impl PicassoApp {
                 ui.horizontal(|ui| {
                     if confirm {
                         ui.label(trf("Move {} files to the system trash?", &[&files.len()]));
-                        if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
-                            action = Some(Action::Trash(files.clone()));
+                        if ui.button(tr("Cancel")).clicked() {
                             confirm = false;
                         }
-                        if ui.button(tr("Cancel")).clicked() {
+                        if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
+                            action = Some(Action::Trash(files.clone()));
                             confirm = false;
                         }
                         return;

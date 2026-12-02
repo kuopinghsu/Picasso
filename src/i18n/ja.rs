@@ -1954,5 +1954,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("System ({} pt)", "システム（{} pt）"),
     ("Follow the interface ({} pt)", "インターフェイスに合わせる（{} pt）"),
     ("Search fonts", "フォントを検索"),
+    ("Scale", "倍率"),
+    ("Type a size from {} to {} pt", "{}〜{} pt のサイズを入力"),
     ("No matching fonts", "一致するフォントがありません"),
 ];

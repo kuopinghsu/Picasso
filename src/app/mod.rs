@@ -2707,31 +2707,30 @@ impl PicassoApp {
         };
         let mut close = false;
         let mut confirm = false;
-        egui::Window::new(tr("Remove from Picasso"))
-            .id(egui::Id::unique("remove-folder"))
-            .collapsible(false)
-            .resizable(false)
-            .default_width(420.0)
-            .order(egui::Order::Foreground)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        let response = egui::Modal::new(egui::Id::unique("remove-folder"))
+            .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.label(trf("Remove {} from Picasso?", &[&settings::display_path(Path::new(&folder.path))]));
-                let photos = photo_count(folder.count as usize);
-                let note = trf(
-                    "This takes {} out of the library; the files stay where they are. Stars, captions, albums, and edits are kept for 90 days and come back if you add the folder again, even from a new place.",
-                    &[&photos],
-                );
-                ui.add(egui::Label::new(egui::RichText::new(note).size(theme::px(12.5)).color(theme::muted())).wrap());
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.add(theme::danger_button(tr("Remove from Picasso"))).clicked() {
-                        confirm = true;
-                    }
-                    if ui.button(tr("Cancel")).clicked() {
-                        close = true;
-                    }
+                ui.set_width(420.0);
+                about::title_bar(ui, &self.logo, tr("Remove from Picasso"), &mut close);
+                egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
+                    ui.label(trf("Remove {} from Picasso?", &[&settings::display_path(Path::new(&folder.path))]));
+                    let photos = photo_count(folder.count as usize);
+                    let note = trf(
+                        "This takes {} out of the library; the files stay where they are. Stars, captions, albums, and edits are kept for 90 days and come back if you add the folder again, even from a new place.",
+                        &[&photos],
+                    );
+                    ui.add(egui::Label::new(egui::RichText::new(note).size(theme::px(12.5)).color(theme::muted())).wrap());
+                    theme::dialog_actions(ui, "remove-folder-actions", |ui| {
+                        if ui.button(tr("Cancel")).clicked() {
+                            close = true;
+                        }
+                        if ui.add(theme::danger_button(tr("Remove from Picasso"))).clicked() {
+                            confirm = true;
+                        }
+                    });
                 });
             });
+        close |= response.should_close();
         if close || confirm {
             self.remove_asked = None;
         }
@@ -2749,42 +2748,45 @@ impl PicassoApp {
         let mut close = false;
         let mut browse = false;
         let mut submit = false;
-        egui::Window::new(tr("Add folder"))
-            .id(egui::Id::unique("add-folder"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        let response = egui::Modal::new(egui::Id::unique("add-folder"))
+            .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.label(tr(
-                    "Picasso watches this folder and adds new photos as they appear.",
-                ));
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    let response = ui.add(
-                        egui::TextEdit::singleline(&mut path)
-                            .hint_text("/home/you/Pictures")
-                            .desired_width(320.0),
-                    );
-                    if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                        submit = true;
-                    }
-                    if ui.button(tr("Browse")).clicked() {
-                        browse = true;
-                    }
-                });
-                if !error.is_empty() {
-                    ui.label(egui::RichText::new(&error).color(theme::danger()));
-                }
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.add(theme::primary_button(tr("Add folder"))).clicked() {
-                        submit = true;
-                    }
-                    if ui.button(tr("Cancel")).clicked() {
-                        close = true;
-                    }
-                });
+                ui.set_width(440.0);
+                about::title_bar(ui, &self.logo, tr("Add folder"), &mut close);
+                egui::Frame::new()
+                    .inner_margin(theme::DIALOG_MARGIN)
+                    .show(ui, |ui| {
+                        ui.label(tr(
+                            "Picasso watches this folder and adds new photos as they appear.",
+                        ));
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            let response = ui.add(
+                                egui::TextEdit::singleline(&mut path)
+                                    .hint_text("/home/you/Pictures")
+                                    .desired_width(320.0),
+                            );
+                            if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                                submit = true;
+                            }
+                            if ui.button(tr("Browse")).clicked() {
+                                browse = true;
+                            }
+                        });
+                        if !error.is_empty() {
+                            ui.label(egui::RichText::new(&error).color(theme::danger()));
+                        }
+                        theme::dialog_actions(ui, "add-folder-actions", |ui| {
+                            if ui.button(tr("Cancel")).clicked() {
+                                close = true;
+                            }
+                            if ui.add(theme::primary_button(tr("Add folder"))).clicked() {
+                                submit = true;
+                            }
+                        });
+                    });
             });
+        close |= response.should_close();
         if browse {
             if let Some(picked) = rfd::FileDialog::new()
                 .set_title(tr("Add a photo folder"))
@@ -2817,33 +2819,36 @@ impl PicassoApp {
         let error = error.clone();
         let mut close = false;
         let mut submit = false;
-        egui::Window::new(tr("New album"))
-            .id(egui::Id::unique("new-album"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        let response = egui::Modal::new(egui::Id::unique("new-album"))
+            .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                let response = ui.add(
-                    egui::TextEdit::singleline(&mut name)
-                        .hint_text(tr("Album name"))
-                        .desired_width(260.0),
-                );
-                if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                    submit = true;
-                }
-                if !error.is_empty() {
-                    ui.label(egui::RichText::new(&error).color(theme::danger()));
-                }
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.add(theme::primary_button(tr("Create"))).clicked() {
-                        submit = true;
-                    }
-                    if ui.button(tr("Cancel")).clicked() {
-                        close = true;
-                    }
-                });
+                ui.set_width(340.0);
+                about::title_bar(ui, &self.logo, tr("New album"), &mut close);
+                egui::Frame::new()
+                    .inner_margin(theme::DIALOG_MARGIN)
+                    .show(ui, |ui| {
+                        let response = ui.add(
+                            egui::TextEdit::singleline(&mut name)
+                                .hint_text(tr("Album name"))
+                                .desired_width(f32::INFINITY),
+                        );
+                        if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                            submit = true;
+                        }
+                        if !error.is_empty() {
+                            ui.label(egui::RichText::new(&error).color(theme::danger()));
+                        }
+                        theme::dialog_actions(ui, "new-album-actions", |ui| {
+                            if ui.button(tr("Cancel")).clicked() {
+                                close = true;
+                            }
+                            if ui.add(theme::primary_button(tr("Create"))).clicked() {
+                                submit = true;
+                            }
+                        });
+                    });
             });
+        close |= response.should_close();
         if close {
             self.modal = Modal::None;
             return;
@@ -2874,35 +2879,35 @@ impl PicassoApp {
         let bytes = *bytes.get_or_insert_with(|| total_bytes(&self.photos, &self.db, ids));
         let mut close = false;
         let mut confirm = false;
-        egui::Window::new(tr("Move to trash"))
-            .id(egui::Id::unique("trash"))
-            .collapsible(false)
-            .resizable(false)
-            .default_width(400.0)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        let response = egui::Modal::new(egui::Id::unique("trash"))
+            .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                let question = if count == 1 {
-                    tr("Move 1 photo to the system trash?").to_string()
-                } else {
-                    trf("Move {} photos to the system trash?", &[&count])
-                };
-                ui.label(format!("{question} ({})", crate::types::format_bytes(bytes)));
-                let undo = if crate::shell::CAN_RESTORE {
-                    "You can undo this from the status bar for two minutes. Stars, captions, albums, and edits are kept for 90 days in case the files come back."
-                } else {
-                    "To undo it, put the files back from the Trash. Stars, captions, albums, and edits are kept for 90 days in case the files come back."
-                };
-                ui.add(egui::Label::new(egui::RichText::new(tr(undo)).size(theme::px(12.5)).color(theme::muted())).wrap());
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
-                        confirm = true;
-                    }
-                    if ui.button(tr("Cancel")).clicked() {
-                        close = true;
-                    }
+                ui.set_width(400.0);
+                about::title_bar(ui, &self.logo, tr("Move to trash"), &mut close);
+                egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
+                    let question = if count == 1 {
+                        tr("Move 1 photo to the system trash?").to_string()
+                    } else {
+                        trf("Move {} photos to the system trash?", &[&count])
+                    };
+                    ui.label(format!("{question} ({})", crate::types::format_bytes(bytes)));
+                    let undo = if crate::shell::CAN_RESTORE {
+                        "You can undo this from the status bar for two minutes. Stars, captions, albums, and edits are kept for 90 days in case the files come back."
+                    } else {
+                        "To undo it, put the files back from the Trash. Stars, captions, albums, and edits are kept for 90 days in case the files come back."
+                    };
+                    ui.add(egui::Label::new(egui::RichText::new(tr(undo)).size(theme::px(12.5)).color(theme::muted())).wrap());
+                    theme::dialog_actions(ui, "trash-actions", |ui| {
+                        if ui.button(tr("Cancel")).clicked() {
+                            close = true;
+                        }
+                        if ui.add(theme::danger_button(tr("Move to trash"))).clicked() {
+                            confirm = true;
+                        }
+                    });
                 });
             });
+        close |= response.should_close();
         if close {
             self.modal = Modal::None;
         } else if confirm {

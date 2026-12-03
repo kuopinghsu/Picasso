@@ -107,20 +107,26 @@ fn attach_console() {
 fn attach_console() {}
 
 /// The AppImage's AppRun puts some bundled libraries on `LD_LIBRARY_PATH`
-/// and keeps the value it had before in `PICASSO_SYSTEM_LD_LIBRARY_PATH`.
-/// The dynamic loader reads the path once, at startup, so Picasso keeps the
+/// and keeps the value it had before in `PICASSO_SYSTEM_LD_LIBRARY_PATH`:
+/// `=` and the old value when it was set, or empty when it was unset. The
+/// dynamic loader reads the path once, at startup, so Picasso keeps the
 /// bundled libraries; putting the old value back means programs it starts,
 /// such as FFmpeg or a file manager, get only the system's libraries.
-/// Runs first in `main`, before any thread starts.
+/// AppRun's `PICASSO_RELAUNCH` is taken for [`backup::relaunch`] and removed,
+/// so no program Picasso starts inherits it. Runs first in `main`, before
+/// any thread starts.
 fn restore_system_library_path() {
-    #[cfg(all(unix, not(target_os = "macos")))]
-    if let Some(system) = std::env::var_os("PICASSO_SYSTEM_LD_LIBRARY_PATH") {
-        if system.is_empty() {
-            std::env::remove_var("LD_LIBRARY_PATH");
-        } else {
-            std::env::set_var("LD_LIBRARY_PATH", system);
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        if let Some(system) = std::env::var_os("PICASSO_SYSTEM_LD_LIBRARY_PATH") {
+            match system.as_bytes().strip_prefix(b"=") {
+                Some(old) => std::env::set_var("LD_LIBRARY_PATH", std::ffi::OsStr::from_bytes(old)),
+                None => std::env::remove_var("LD_LIBRARY_PATH"),
+            }
+            std::env::remove_var("PICASSO_SYSTEM_LD_LIBRARY_PATH");
         }
-        std::env::remove_var("PICASSO_SYSTEM_LD_LIBRARY_PATH");
+        backup::take_relaunch_command();
     }
 }
 

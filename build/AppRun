@@ -42,15 +42,27 @@ case :$bundled: in
     *":$xkb:"*) [ -d "$xkb_x11" ] && bundled=$bundled:$xkb_x11 ;;
 esac
 if [ -n "$bundled" ]; then
-    # Picasso restores this before it starts other programs.
-    export PICASSO_SYSTEM_LD_LIBRARY_PATH="${LD_LIBRARY_PATH-}"
+    # Picasso restores this before it starts other programs: "=" and the old
+    # value when it was set, even to nothing, or empty when it was unset.
+    export PICASSO_SYSTEM_LD_LIBRARY_PATH="${LD_LIBRARY_PATH+=$LD_LIBRARY_PATH}"
     export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$bundled"
 fi
 
+# The AppImage file this runs from. The runtime sets APPIMAGE and APPDIR, the
+# folder it mounts, but programs started from any other AppImage inherit
+# them, so APPIMAGE counts only when APPDIR is this folder.
+appimage=
+if [ -n "${APPIMAGE-}" ] && [ -n "${APPDIR-}" ] && [ "$(readlink -f "$APPDIR")" = "$here" ]; then
+    appimage=$APPIMAGE
+fi
+# What Picasso runs to start itself again: the AppImage, or this script when
+# run from an unpacked AppImage, so the new Picasso gets the same libraries.
+export PICASSO_RELAUNCH="${appimage:-$here/AppRun}"
+
 # FFmpeg is not bundled. Besides PATH, Picasso finds ffmpeg and ffprobe put
 # in the AppImage's folder or in an ffmpeg folder beside it.
-if [ -z "${PICASSO_FFMPEG-}" ] && [ -n "${APPIMAGE-}" ]; then
-    beside=$(dirname "$APPIMAGE")
+if [ -z "${PICASSO_FFMPEG-}" ] && [ -n "$appimage" ]; then
+    beside=$(dirname "$appimage")
     for dir in "$beside/ffmpeg" "$beside"; do
         if [ -x "$dir/ffmpeg" ] && [ -x "$dir/ffprobe" ]; then
             export PICASSO_FFMPEG="$dir"

@@ -530,14 +530,27 @@ fn move_with_sidecars(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// What AppRun says starts Picasso again (`PICASSO_RELAUNCH`): the AppImage,
+/// or AppRun in an unpacked one. Either way the new Picasso gets AppRun's
+/// library path, which the executable inside lacks once Picasso has put the
+/// system's back, and the AppImage stays mounted after this process exits.
+static RELAUNCH: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+
+/// Takes `PICASSO_RELAUNCH` from the environment, so programs Picasso starts
+/// don't inherit it. Called from `main` before any thread starts.
+#[cfg(target_os = "linux")]
+pub fn take_relaunch_command() {
+    let command = std::env::var_os("PICASSO_RELAUNCH")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    std::env::remove_var("PICASSO_RELAUNCH");
+    let _ = RELAUNCH.set(command);
+}
+
 /// Starts Picasso again and returns; the caller then closes this window.
-/// From an AppImage it runs the AppImage itself: the executable inside it is
-/// unmounted when this process exits and needs AppRun's library path.
 pub fn relaunch() -> Result<(), String> {
-    let appimage =
-        std::env::var_os("APPIMAGE").filter(|path| cfg!(target_os = "linux") && !path.is_empty());
-    let exe = match appimage {
-        Some(path) => std::path::PathBuf::from(path),
+    let exe = match RELAUNCH.get().cloned().flatten() {
+        Some(command) => command,
         None => std::env::current_exe().map_err(|err| err.to_string())?,
     };
     std::process::Command::new(exe)

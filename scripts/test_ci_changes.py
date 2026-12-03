@@ -211,7 +211,7 @@ class GitComparisonTests(unittest.TestCase):
         self.commit()
         head = self.sha()
         clone = self.root / 'shallow-clone'
-        self.git('clone', '-q', '--depth=1', self.root.as_uri(), str(clone))
+        self.git('clone', '-q', '--no-local', '--depth=1', str(self.root), str(clone))
 
         def cloned_git(*args):
             return subprocess.check_output(['git', *args], cwd=clone, stderr=subprocess.PIPE)
@@ -254,7 +254,7 @@ class ResultGateTests(unittest.TestCase):
                 results[name]['result'] = 'success'
         for name, result in (overrides or {}).items():
             results[name]['result'] = result
-        workflow = (SCRIPTS.parent / '.github/workflows/ci.yml').read_text()
+        workflow = (SCRIPTS.parent / '.github/workflows/ci.yml').read_text(encoding='utf-8')
         step = workflow.split('- name: Check selected job results', 1)[1]
         code = re.search(r"python3 - <<'PYTHON'\n(.*?)\n          PYTHON", step, re.S).group(1)
         return subprocess.run([os.sys.executable, '-c', textwrap.dedent(code)],

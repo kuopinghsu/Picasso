@@ -462,6 +462,9 @@ fn trip_scroll(report: &mut Report, count: usize, frames: usize) {
         &format!("Make {count} small Trip photos (first run only)"),
         || made_photos("bench-trip-photos", count, 480, 320),
     );
+    // The folder as the library keeps it (on Windows, `\\?\`), so the paths
+    // written below are those the scanner finds and it keeps their rows.
+    let photos = photos.canonicalize().unwrap();
     let mut files = walk(&photos);
     files.sort();
     let (library, db) = crate::app::headless::Scratch::new(scratch("frames"));

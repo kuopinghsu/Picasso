@@ -3,7 +3,7 @@
 //! stay as they are.
 
 use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone};
-use eframe::egui::{self, Align, Layout, Margin, RichText};
+use eframe::egui::{self, RichText};
 
 use crate::i18n::{tr, trf};
 
@@ -49,18 +49,22 @@ impl PicassoApp {
     }
 
     pub(super) fn adjust_date_modal(&mut self, ctx: &egui::Context) {
-        let Modal::AdjustDate(dialog) = &mut self.modal else { return };
+        let Modal::AdjustDate(dialog) = &mut self.modal else {
+            return;
+        };
         let mut close = false;
         let mut apply = false;
         let target = match dialog.mode {
-            DateMode::Shift => Some(dialog.first + ((dialog.days * 24 + dialog.hours) * 60 + dialog.minutes) * 60),
+            DateMode::Shift => {
+                Some(dialog.first + ((dialog.days * 24 + dialog.hours) * 60 + dialog.minutes) * 60)
+            }
             DateMode::Set => parse_time(&dialog.text),
             DateMode::File => None,
         };
         let response = egui::Modal::new(egui::Id::unique("adjust-date")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(460.0);
             about::title_bar(ui, &self.logo, tr("Adjust date taken"), &mut close);
-            egui::Frame::new().inner_margin(Margin::symmetric(20, 14)).show(ui, |ui| {
+            egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 let count = dialog.ids.len();
                 let intro = if count == 1 {
@@ -96,22 +100,23 @@ impl PicassoApp {
                     (_, Some(target)) => format!("{}  →  {}", format_time(dialog.first), format_time(target)),
                     (_, None) => tr("Type a date such as 2019-05-17 14:30").to_string(),
                 };
-                let color = if dialog.mode != DateMode::File && target.is_none() { theme::DANGER } else { theme::text() };
+                let color = if dialog.mode != DateMode::File && target.is_none() { theme::danger() } else { theme::text() };
                 ui.label(RichText::new(preview).color(color));
-                ui.add_space(6.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                theme::dialog_actions(ui, "adjust-date-actions", |ui| {
                     let ready = dialog.mode == DateMode::File || target.is_some_and(|target| target != dialog.first);
-                    if ui.add_enabled(ready, theme::primary_button(tr("Apply"))).clicked() {
-                        apply = true;
-                    }
                     if ui.button(tr("Cancel")).clicked() {
                         close = true;
+                    }
+                    if ui.add_enabled(ready, theme::primary_button(tr("Apply"))).clicked() {
+                        apply = true;
                     }
                 });
             });
         });
         if apply {
-            let Modal::AdjustDate(dialog) = std::mem::replace(&mut self.modal, Modal::None) else { return };
+            let Modal::AdjustDate(dialog) = std::mem::replace(&mut self.modal, Modal::None) else {
+                return;
+            };
             match (dialog.mode, target) {
                 (DateMode::File, _) => self.db.reset_taken(&dialog.ids),
                 (_, Some(target)) => self.db.shift_taken(&dialog.ids, target - dialog.first),
@@ -129,7 +134,11 @@ impl PicassoApp {
 
 fn format_time(secs: i64) -> String {
     chrono::DateTime::from_timestamp(secs, 0)
-        .map(|time| time.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string())
+        .map(|time| {
+            time.with_timezone(&Local)
+                .format("%Y-%m-%d %H:%M")
+                .to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -140,7 +149,11 @@ fn parse_time(text: &str) -> Option<i64> {
     let naive = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"]
         .iter()
         .find_map(|format| NaiveDateTime::parse_from_str(&text, format).ok())
-        .or_else(|| NaiveDate::parse_from_str(&text, "%Y-%m-%d").ok()?.and_hms_opt(12, 0, 0))?;
+        .or_else(|| {
+            NaiveDate::parse_from_str(&text, "%Y-%m-%d")
+                .ok()?
+                .and_hms_opt(12, 0, 0)
+        })?;
     let secs = Local.from_local_datetime(&naive).earliest()?.timestamp();
     (secs >= crate::types::EARLIEST_PHOTO).then_some(secs)
 }
@@ -151,7 +164,10 @@ mod tests {
 
     #[test]
     fn typed_dates_are_read_in_local_time() {
-        let noon = Local.with_ymd_and_hms(2019, 5, 17, 12, 0, 0).unwrap().timestamp();
+        let noon = Local
+            .with_ymd_and_hms(2019, 5, 17, 12, 0, 0)
+            .unwrap()
+            .timestamp();
         assert_eq!(parse_time("2019-05-17"), Some(noon));
         assert_eq!(parse_time(" 2019/05/17 14:30 "), Some(noon + 9000));
         assert_eq!(parse_time("2019.05.17 14:30:15"), Some(noon + 9015));

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Package the release binary as dist/picasso-$VERSION-linux-x64.AppImage, or
-# linux-arm64 when built on 64-bit Arm.
+# Package the release binary as dist/picasso-$VERSION-x86_64.AppImage, or
+# aarch64 when built on 64-bit Arm.
 #
 # Picasso links to glibc and ALSA and opens its display, keyboard, and font
 # libraries at runtime. This bundles those libraries, and everything they
@@ -23,13 +23,25 @@ cd "$(dirname "$0")/.."
 
 # ldconfig -p tags each library with its ABI, such as "libc6,x86-64".
 case "$(uname -s)-$(uname -m)" in
-    Linux-x86_64) arch=x86_64 label=x64 triple=x86_64-unknown-linux-gnu abi=x86-64 loader=ld-linux-x86-64 ;;
-    Linux-aarch64) arch=aarch64 label=arm64 triple=aarch64-unknown-linux-gnu abi=AArch64 loader=ld-linux-aarch64 ;;
+    Linux-x86_64) arch=x86_64 triple=x86_64-unknown-linux-gnu abi=x86-64 loader=ld-linux-x86-64 ;;
+    Linux-aarch64) arch=aarch64 triple=aarch64-unknown-linux-gnu abi=AArch64 loader=ld-linux-aarch64 ;;
     *)
         echo "AppImage packages are built on Linux x86_64 or aarch64" >&2
         exit 1
         ;;
 esac
+
+# Where AppImageUpdate and similar tools look for a newer AppImage. By default
+# nowhere: AppImageUpdate compares files, not versions, so a build of
+# unreleased code would be replaced with the older latest release.
+# UPDATE_INFORMATION=github, which CI sets for release tags only, points at the
+# .zsync file of the same architecture in the latest GitHub release
+# (pre-releases are not "latest"); the .zsync is written beside the AppImage
+# and published with it. Any other value is embedded as it is.
+UPDATE_INFORMATION=${UPDATE_INFORMATION:-}
+if [ "$UPDATE_INFORMATION" = github ]; then
+    UPDATE_INFORMATION="gh-releases-zsync|kuopinghsu|Picasso|latest|picasso-*-$arch.AppImage.zsync"
+fi
 
 if [ -z "${VERSION:-}" ]; then
     VERSION=$(cargo pkgid)
@@ -44,7 +56,7 @@ if [ ! -x "$bin" ]; then
     exit 1
 fi
 
-name="picasso-$VERSION-linux-$label"
+name="picasso-$VERSION-$arch"
 work=$target_dir/appimage
 app=$work/Picasso.AppDir
 rm -rf "$app"
@@ -59,6 +71,9 @@ install -Dm 644 build/picasso.png "$app/usr/share/icons/hicolor/256x256/apps/pic
 install -Dm 644 LICENSE "$app/usr/share/doc/picasso/LICENSE"
 install -Dm 644 README.md "$app/usr/share/doc/picasso/README.md"
 python3 scripts/third-party-notices.py --target "$triple" -o "$app/usr/share/doc/picasso/THIRD-PARTY-NOTICES.txt"
+# Theme files to import in the theme editor, with their README and licenses.
+install -d "$app/usr/share/picasso/themes"
+install -m 644 themes/* "$app/usr/share/picasso/themes/"
 ln -s picasso.png "$app/.DirIcon"
 
 # Libraries Picasso links to or opens at runtime (X11, Wayland, and keyboard
@@ -142,7 +157,28 @@ fi
 # --appimage-extract works without FUSE. The extracted tool then packs the image.
 rm -rf "$work/squashfs-root"
 (cd "$work" && "./appimagetool-$arch.AppImage" --appimage-extract >/dev/null)
-rm -f "dist/$name.AppImage"
-ARCH=$arch VERSION="$VERSION" "$work/squashfs-root/AppRun" --no-appstream "$app" "dist/$name.AppImage"
+rm -f "dist/$name.AppImage" "dist/$name.AppImage.zsync"
+# With update information, appimagetool writes the .zsync file that
+# AppImageUpdate downloads beside the AppImage, into the current folder, so it
+# runs in dist/. The tool's own paths are made absolute first.
+tooldir=$(cd "$work/squashfs-root" && pwd)
+appdir=$(cd "$app" && pwd)
+update=()
+[ -z "$UPDATE_INFORMATION" ] || update=(-u "$UPDATE_INFORMATION")
+(cd dist && ARCH=$arch VERSION="$VERSION" "$tooldir/AppRun" --no-appstream "${update[@]}" "$appdir" "$name.AppImage")
 
-echo "Created dist/$name.AppImage"
+if [ -n "$UPDATE_INFORMATION" ]; then
+    if [ ! -s "dist/$name.AppImage.zsync" ]; then
+        echo "${GITHUB_ACTIONS:+::error::}appimagetool did not write dist/$name.AppImage.zsync" >&2
+        exit 1
+    fi
+    # The runtime reads the embedded string without mounting, so no FUSE.
+    embedded=$("dist/$name.AppImage" --appimage-updateinformation)
+    if [ "$embedded" != "$UPDATE_INFORMATION" ]; then
+        echo "${GITHUB_ACTIONS:+::error::}dist/$name.AppImage carries update information '$embedded', not '$UPDATE_INFORMATION'" >&2
+        exit 1
+    fi
+    echo "Created dist/$name.AppImage and dist/$name.AppImage.zsync, updating from: $UPDATE_INFORMATION"
+else
+    echo "Created dist/$name.AppImage without update information"
+fi

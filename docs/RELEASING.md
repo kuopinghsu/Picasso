@@ -10,6 +10,13 @@ A release tag must match the version in [Cargo.toml](../Cargo.toml). For example
 pushing the tag. Tags containing a hyphen, such as `v1.0.0-beta.1`, are published
 as pre-releases.
 
+For release-candidate packages, start the CI workflow manually from the Actions tab.
+Manual runs and version tags run the full native test, packaging, AppImage compatibility,
+benchmark and guide matrix. Daily runs at 17:00 Asia/Taipei select only checks affected
+since the last successful daily run and never build packages, so their successful
+result does not mean any release package was built. Ordinary commits and pull requests do not start CI. The
+**CI checks** job provides the aggregate status of the selected checks.
+
 Release preparation and verification are separate tasks. Successful CI builds do
 not replace the manual application checks in [TESTING.md](TESTING.md).
 
@@ -50,10 +57,13 @@ Use an unused version if its tag has already been pushed.
    git diff --check
    ```
 
-   `make ci` checks documentation links, commands and settings; dependency
+   `make ci` checks Rust formatting; documentation links, commands and settings; dependency
    advisories, licenses and sources; release-mode tests; and benchmark limits.
    The benchmark check uses 20,000 generated photos. See
    [PERFORMANCE.md](PERFORMANCE.md) for its methodology and limits.
+
+   Use `make fmt` to fix formatting differences, or `make fmt-check` to check
+   formatting alone without changing files.
 
    The release-notes command checks that the section exists, is nonempty and no
    longer says `Unreleased`. It prints the changelog portion of the notes.
@@ -89,9 +99,11 @@ git push origin v0.9.5
 
 Pushing the tag starts another CI run for that commit. Runs targeting a version
 tag can publish a release, including manual workflow runs targeting that tag.
-Pushes to `main`, pull requests and manual runs targeting branches produce build
-artifacts without publishing a release. Non-tag artifact names include the short
-source commit after the version.
+Daily runs build no packages; their only artifact is the User Guide PDF when the
+guide changed.
+Manual runs targeting branches build the full set of artifacts without publishing
+a release. Ordinary commits and pull requests do not start CI. Non-tag artifact
+names include the short source commit after the version.
 
 ## What CI checks and publishes
 
@@ -103,7 +115,7 @@ and PDF guide generation.
 - **Linux:** release-mode tests, benchmark limits, and Debian package installation,
   version, startup and removal checks on x64 and Arm64.
 - **AppImage:** builds for both architectures and startup tests on AlmaLinux 8
-  and Ubuntu 24.04.
+  and Ubuntu 22.04 and 24.04.
 - **macOS:** tests on the runner and a universal application containing Apple
   silicon and Intel executables. This does not replace testing on both kinds of Mac.
 - **Documentation:** English and Traditional Chinese PDF guides. Missing font
@@ -119,9 +131,11 @@ compression pass; Windows artifacts retain compression for the bare executable.
 
 Linux and AppImage builds intentionally remain separate: the Ubuntu packages target
 glibc 2.35, while AppImage is built on AlmaLinux 8 for glibc 2.28 compatibility.
-All native architecture tests and the AppImage startup matrix remain enabled for
-pull requests, main-branch builds and version tags. These changes reduce avoidable
-work; actual elapsed-time savings depend on cache hits and runner availability.
+Version tags and manual runs retain all native architecture tests and the AppImage
+startup matrix. Daily runs select only the affected checks since the previous
+successful daily run and skip every package job; dependency advisories are always
+checked. Actual elapsed-time
+savings depend on changed inputs, cache hits and runner availability.
 
 Before publication, CI checks that a GitHub release for the tag does not already
 exist and that the required application packages and guides are present and
@@ -133,23 +147,25 @@ an automatic rollback mechanism if publication or asset upload fails.
 
 ### Expected release files
 
-For Picasso `0.9.5`, the release contains these 16 files:
+Each release contains these 18 files (`<version>` is the Picasso version):
 
 ```text
-picasso-0.9.5-windows-x64.exe
-picasso-0.9.5-windows-x64.zip
-picasso-0.9.5-windows-arm64.exe
-picasso-0.9.5-windows-arm64.zip
-picasso-0.9.5-linux-x64.tar.gz
-picasso-0.9.5-linux-x64.deb
-picasso-0.9.5-linux-x64.AppImage
-picasso-0.9.5-linux-arm64.tar.gz
-picasso-0.9.5-linux-arm64.deb
-picasso-0.9.5-linux-arm64.AppImage
-picasso-0.9.5-macos-universal.dmg
-picasso-0.9.5-macos-universal.zip
-picasso-0.9.5-user-guide.pdf
-picasso-0.9.5-user-guide-zh-TW.pdf
+picasso-<version>-windows-x64.exe
+picasso-<version>-windows-x64.zip
+picasso-<version>-windows-arm64.exe
+picasso-<version>-windows-arm64.zip
+picasso-<version>-linux-x64.tar.gz
+picasso-<version>-linux-x64.deb
+picasso-<version>-x86_64.AppImage
+picasso-<version>-x86_64.AppImage.zsync
+picasso-<version>-linux-arm64.tar.gz
+picasso-<version>-linux-arm64.deb
+picasso-<version>-aarch64.AppImage
+picasso-<version>-aarch64.AppImage.zsync
+picasso-<version>-macos-universal.dmg
+picasso-<version>-macos-universal.zip
+picasso-<version>-user-guide.pdf
+picasso-<version>-user-guide-zh-TW.pdf
 rawler-<rawler-version>-source.tar.gz
 SHA256SUMS.txt
 ```
@@ -158,11 +174,24 @@ The rawler filename uses **rawler's version from Cargo.lock**, not Picasso's
 version. GitHub may also display automatically generated source archives; these
 are separate from the files uploaded by the release workflow.
 
+Each release AppImage carries update information pointing at the `.zsync` file
+of its architecture in the latest release, such as
+`gh-releases-zsync|kuopinghsu|Picasso|latest|picasso-*-x86_64.AppImage.zsync`.
+AppImageUpdate reads that file to download only the changed parts of a newer
+AppImage. Pre-releases are not the latest release, so AppImages never update to
+one. Only release tags embed this information, with
+`UPDATE_INFORMATION=github`. Pre-release tags (with a hyphen), builds of `main`,
+manual runs on a branch and local builds leave the update information and
+`.zsync` file out: AppImageUpdate compares files, not versions, so it would
+replace such a build with the older latest release. A pre-release therefore has
+16 files, without the two `.zsync` files.
+
 ## Verify the published release
 
 - [ ] The tag, Cargo.toml version and dated changelog heading agree.
 - [ ] All required jobs passed in the tag's CI run.
-- [ ] All twelve application packages, both PDF guides, the rawler source archive
+- [ ] All twelve application packages, both AppImage `.zsync` files (not in a
+  pre-release), both PDF guides, the rawler source archive
   and SHA256SUMS.txt are available with the expected names.
 - [ ] Downloaded files match their published checksums.
 - [ ] The release notes identify the source commit. **About Picasso** and
@@ -173,7 +202,8 @@ are separate from the files uploaded by the release workflow.
 - [ ] Both PDF guides open correctly, including screenshots and Chinese text.
 
 To verify a single download, calculate its SHA-256 checksum and compare the full
-value and filename with its entry in SHA256SUMS.txt. For example, on macOS:
+value and filename with its entry in SHA256SUMS.txt. These examples use `0.9.5`;
+replace it with the version you downloaded. On macOS:
 
 ```sh
 shasum -a 256 picasso-0.9.5-macos-universal.dmg

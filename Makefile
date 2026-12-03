@@ -46,7 +46,7 @@ endif
 # `make` alone builds the release binary; `make help` lists every target.
 .DEFAULT_GOAL := release
 
-.PHONY: help release debug run run-stats version check lint test corpus bench bench-check check-docs deny ci translations \
+.PHONY: help release debug run run-stats version fmt fmt-check check lint test corpus bench bench-check check-docs check-ci deny ci translations \
 	sign-identity notices release-notes guide guide-pdf user-guide-pdf theme appimage appimage-docker appimage-docker-check install uninstall world-map clean
 
 # Each target's `##` text is what `make help` prints; `##@` starts a section.
@@ -86,6 +86,12 @@ version: ## Print the version in Cargo.toml
 
 ##@ Check
 
+fmt: ## Format the Rust code
+	$(CARGO) fmt
+
+fmt-check: ## Check Rust formatting without changing files
+	$(CARGO) fmt --check
+
 check: ## Type-check the program and its tests without building
 	$(CARGO) check --locked --all-targets
 
@@ -120,13 +126,16 @@ bench-check: ## A small benchmark that fails past its limits, as CI runs it
 check-docs: ## Check the docs' links, make targets, scripts, and settings
 	$(PYTHON) scripts/check-docs.py
 
+check-ci: ## Test CI job selection, comparisons, and result gating
+	$(PYTHON) -m unittest discover -s scripts -p test_ci_changes.py
+
 # Security advisories, licenses, and sources of the dependencies (deny.toml).
 # Needs cargo-deny: cargo install cargo-deny --locked
 deny: ## Check the dependencies' advisories and licenses (needs cargo-deny)
 	$(CARGO) deny --locked check
 
 # What CI checks before it packages, so a failure shows up before a push.
-ci: check-docs deny test bench-check ## Run the checks CI runs: docs, deny, tests, bench-check (needs cargo-deny)
+ci: fmt-check check-ci check-docs deny test bench-check ## Run the checks CI runs: formatting, docs, deny, tests, bench-check (needs cargo-deny)
 
 ##@ Package
 
@@ -211,8 +220,10 @@ endif
 # package cache, and appimagetool stay in target/docker-linux-<arch> between
 # runs; on Windows and macOS, where Docker Desktop's shared folders make a
 # Rust build several times slower, they stay in a Docker volume of that name
-# instead. The AppImage lands in dist/. VERSION=... on the command line
-# renames it. RUST_VERSION is the toolchain in the image, part of its tag so
+# instead. The AppImage lands in dist/. VERSION=... on the command line renames
+# it, and UPDATE_INFORMATION=github embeds the update information of the GitHub
+# releases and writes the .zsync file AppImageUpdate reads beside it, as CI
+# does for release tags only. RUST_VERSION is the toolchain in the image, part of its tag so
 # a new one builds a new image; keep it at least Cargo.toml's rust-version
 # (docs/RELEASING.md). The image's packages are cached with it, so
 # APPIMAGE_PULL=1 fetches AlmaLinux 8 anew and reinstalls them, for the
@@ -236,6 +247,7 @@ appimage-docker: ## Build the Linux AppImage for RHEL 8 and newer in Docker (nee
 	$(APPIMAGE_RUN) --platform $(APPIMAGE_PLATFORM) -v "$(CURDIR):/work" -w /work \
 		-e CARGO_TARGET_DIR=$(APPIMAGE_TARGET) -e CARGO_HOME=/work/$(APPIMAGE_TARGET)/cargo \
 		$(if $(filter command line,$(origin VERSION)),-e "VERSION=$(VERSION)") \
+		$(if $(filter-out undefined,$(origin UPDATE_INFORMATION)),-e "UPDATE_INFORMATION=$(UPDATE_INFORMATION)") \
 		$(APPIMAGE_IMAGE) bash -c "mkdir -p $(APPIMAGE_TARGET) && flock $(APPIMAGE_TARGET)/.build.lock \
 		bash -c 'cargo build --release --locked && bash scripts/package-appimage.sh'"
 
@@ -271,6 +283,8 @@ ifeq ($(PLATFORM),linux)
 	install -Dm 755 target/release/picasso '$(DEST)/bin/picasso'
 	install -Dm 644 build/picasso.desktop '$(DEST)/share/applications/picasso.desktop'
 	install -Dm 644 build/picasso.png '$(DEST)/share/icons/hicolor/256x256/apps/picasso.png'
+	install -d '$(DEST)/share/picasso/themes'
+	install -m 644 themes/* '$(DEST)/share/picasso/themes/'
 	@$(UPDATE_DESKTOP)
 	@echo "Installed in $(DEST); make uninstall removes it and leaves your library and settings."
 else
@@ -283,6 +297,8 @@ ifeq ($(PLATFORM),linux)
 	@$(ROOT_PREFIX)
 	rm -f '$(DEST)/bin/picasso' '$(DEST)/share/applications/picasso.desktop' \
 		'$(DEST)/share/icons/hicolor/256x256/apps/picasso.png'
+	rm -rf '$(DEST)/share/picasso/themes'
+	rmdir '$(DEST)/share/picasso' 2>/dev/null || true
 	@$(UPDATE_DESKTOP)
 else
 	@echo "make uninstall is for Linux" >&2

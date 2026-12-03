@@ -3,7 +3,44 @@
 All notable changes to Picasso are listed here, newest first. Each release on GitHub uses its
 section of this file as the release notes.
 
-## [0.9.6] - Unreleased
+## [0.9.7] - Unreleased
+
+### Added
+
+- Starting with this version, AppImages can be updated with AppImageUpdate and similar tools,
+  which download only the parts that changed. Each AppImage looks for a newer version in the
+  latest GitHub release, where each AppImage now has a `.zsync` file beside it; pre-releases are
+  never offered as updates, and pre-release AppImages do not update themselves. AppImages of
+  0.9.6 and earlier cannot update this way, so download this version once by hand.
+- Theme editor, from *Edit theme colors…* in Settings → General: change any of the 33 colors
+  of the light and dark themes, from the page and its controls to map pins, stars and the
+  green of Statistics, with a picker or a hex code and see them at once on every page
+  and in a small sample of the library; filter the colors by name, put back one built-in color
+  or all of them, and Cancel to undo the session. Eight ready-made themes, each with a light and a
+  dark theme, load with a click: Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Solarized
+  and Tokyo Night, the same as OxideMerge's. Twenty-one more theme files come with the source to
+  import: Darkroom (neutral greys for judging color), Paper, High Contrast, two color-blind
+  friendly themes (Blue & Orange for red-green color blindness, Teal & Rose for blue-yellow),
+  the KDE Plasma schemes Breeze, Breeze Classic, Oxygen, Oxygen Cold and Zion, Rosé Pine, and
+  the rest of OxideMerge's themes: Catppuccin Frappé and Macchiato, Eldritch Abyss and Cthulhu,
+  Lavender, Ocean, Slate, Solarized Bordered, Tokyo Night Storm and YInkie. Themes
+  export to and import from JSON theme files, OxideMerge theme files included; theme files put
+  in the `themes` folder of the settings folder are listed with the ready-made ones. The source
+  has all the theme files in its `themes` folder, and so does every download (in
+  `/usr/share/picasso/themes` for the `.deb` and the AppImage, and in
+  `Picasso.app/Contents/Resources/themes` on macOS), and `docs/theme.schema.json` describes the
+  format for editors that complete and check JSON.
+- Fonts in Settings → General: the font family and size of the interface and of the Story
+  editor's text, each with a line of sample text. By default the interface follows the desktop's
+  font and size (San Francisco at 13 pt on macOS; the message font on Windows, at 10.5 pt by
+  default, as modern Windows apps use; and the KDE, GNOME or fontconfig font on Linux, at 10 pt
+  when the desktop names no size), and the Story editor uses the interface's font a little larger.
+  Any installed family can be picked instead; a size from 6 to 24 points for the interface, or 8
+  to 40 for the Story editor, can be typed, to a tenth of a point, or picked on a slider at 0.8×,
+  1×, 1.1×, 1.3× or 1.5× of the default size; Reset puts back the defaults. Text throughout the interface,
+  and the height of controls, follow the interface size.
+
+## [0.9.6] - 2026-11-28
 
 ### Added
 
@@ -165,9 +202,33 @@ section of this file as the release notes.
   the photo. Picasso still publishes to any theme.
 - `make appimage-docker` builds the Linux AppImage with only Docker installed, in an
   AlmaLinux 8 container as CI does, so it runs on RHEL 8.4 and newer from any build machine.
+- More ways to sort the Library: Sort by Size, largest first, is in the sort list with the
+  date and name orders, and its More sorts submenu has Sort by Size, smallest, Sort by Date
+  modified, newest or oldest first, and Sort by File type, which goes by the extension and
+  then the name. Sorted any way but by date, the photos are one list with their names, and
+  dragging the scroll bar shows the size, the day changed, the file type or the name in view.
+- Stacks in the photo grid: turn on Stack photos taken within, with how many seconds apart, or
+  Stack look-alikes, beside Edited only, to show photos taken one after another, such as a
+  burst, as one tile with how many photos it holds; photos taken together that look very
+  different, such as a sign and then the view, stay apart. Click the number to open the stack
+  in place and again to close it. Look-alikes are photos taken the same day that look alike;
+  Picasso finds how each looks from its thumbnail in the background. Stacks show when sorted by
+  date, the settings are kept, and nothing in the library changes.
 
 ### Changed
 
+- Picasso checks large folders much faster when it starts, above all on network drives:
+  subfolders unchanged since the last complete scan are passed over instead of having each
+  file checked. FAT and exFAT drives, which don't always mark a folder changed, still have
+  every file checked, and F5 checks every file anywhere. Busy spinners redraw about 15 times a second
+  instead of at the display's full rate, so a long scan takes far less CPU.
+- CI runs daily at 17:00 Taiwan time instead of on every commit or pull request, selecting
+  checks from changes since the last successful daily run. Rust changes run Linux x64
+  formatting and tests; docs, WordPress and guides use their own checks, and dependencies
+  are audited every day. Daily runs never build packages: only tags and manual runs build
+  and test them on every platform.
+  A final CI checks result rejects failed, cancelled or unexpectedly skipped work;
+  docs-only runs retain bilingual document checks without compiling Rust.
 - Exporting and publishing a Story render three photos at a time, as exporting photos
   from the Library does: about three times faster, for more memory while they run.
   Publishing a Story again doesn't render the photos the site already has, unless
@@ -201,6 +262,25 @@ section of this file as the release notes.
 
 ### Fixed
 
+- PNGs saved by older iPhones and iOS apps in Apple's CgBI format, such as screenshots, are
+  shown with their true colors instead of being listed as files that couldn't be read. A
+  scan tries such files again without waiting a week.
+- Excluding a folder while a refresh is scanning it stops the scan reading that folder at
+  once, and the scan goes on with the rest. Before, the scan kept reading the folder and
+  its subfolders to the end, and put the photos it found there back in the library.
+- WordPress publishing now checks recovered posts for remote edits and public status
+  before updating them, and finds scheduled posts after a lost response instead of
+  creating duplicates.
+- Turning off Places keeps sending the clear operation after failed saves. Unlinking a
+  Journey clears the post association and its itinerary rows, including for posts split
+  by Day, while preserving other stories and manual stops.
+- Media cleanup follows nested synced patterns before deleting uploads. Images referenced
+  by attachment ID or URL are kept; inaccessible or malformed patterns stop cleanup.
+- AppImage startup no longer mixes bundled libxkbcommon-x11 with the system’s
+  libxkbcommon, which could crash before showing a window on Ubuntu 22.04.
+- AppImage filenames use `x86_64` and `aarch64` without a redundant `linux` label,
+  following the AppImage catalog’s naming guidance. Startup checks now require a visible window
+  and cover Ubuntu 22.04 with a system libxkbcommon and bundled libxkbcommon-x11.
 - WordPress: a password-protected story or Journey no longer shows its places before the
   password is entered, on its page, on the VoyageLight Travel atlas or in the REST API.
   VoyageLight's map pins show titles such as Mom's café as written, not as `Mom&#8217;s café`.
@@ -213,6 +293,17 @@ section of this file as the release notes.
   beside the grid, with the month in view; the Help and Settings buttons; the thumbnail
   size slider; the sort menu; and a Trip's lists of days and places. The search field is
   named Search photos instead of by its whole tooltip.
+- Scroll bars, such as the one in the Edit panel, sit beside what they scroll instead of over
+  it, so the right end of a slider can be clicked and dragged again. The Edit panel's tools
+  with sliders (Adjust, Crop, and Mask once it has a mask) and a photo's details, beside the
+  Library, in the viewer and in Places, always show theirs, so they keep one width. The Story
+  editor's rows of photos to choose from show theirs below the photos. The Library grid and
+  the viewer's filmstrip keep their thin bar; the grid's last column now ends before it, and
+  its pinned day heading no longer hides the top of it.
+- On macOS, an app opened from Finder or the Dock, or a command from some shells, may have
+  only 256 files open at once, and the test suite failed with "unable to open database
+  file" when it ran out. Picasso now raises its own limit as far as the system allows, up
+  to 10,240, so many photos and databases can be open at once.
 - At the smallest window size, the Settings button no longer falls off the end of the top bar,
   and a Trip's All stories link moves to the next line whole instead of breaking in two.
 - Shortcuts such as S, Delete and F1 no longer stop working once Tab has moved the keyboard
@@ -573,7 +664,8 @@ First release.
 - Light, dark or system theme, ten interface languages, and Help & Shortcuts.
 - Packages for Windows (`.exe` and `.zip`) and Linux (`.deb` and `.tar.gz`).
 
-[0.9.6]: https://github.com/kuopinghsu/picasso/compare/v0.9.5...HEAD
+[0.9.7]: https://github.com/kuopinghsu/picasso/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/kuopinghsu/picasso/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/kuopinghsu/picasso/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/kuopinghsu/picasso/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/kuopinghsu/picasso/compare/v0.9.2...v0.9.3

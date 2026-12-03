@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kuopinghsu/picasso/main/docs/theme.schema.json",
+  "title": "Picasso theme",
+  "description": "Colors of the light theme, the dark one, or both. Every color is optional: one left out keeps Picasso's built-in color. Picasso also imports OxideMerge theme files, which have a schema of their own.",
+  "type": "object",
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "light"
+      ]
+    },
+    {
+      "required": [
+        "dark"
+      ]
+    }
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "The theme's name, shared by the light and dark themes."
+    },
+    "light": {
+      "$ref": "#/$defs/theme",
+      "description": "The colors of the light theme."
+    },
+    "dark": {
+      "$ref": "#/$defs/theme",
+      "description": "The colors of the dark theme."
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "A color as #RRGGBB."
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/color",
+          "description": "Page background."
+        },
+        "toolbar": {
+          "$ref": "#/$defs/color",
+          "description": "Header and toolbars."
+        },
+        "tray": {
+          "$ref": "#/$defs/color",
+          "description": "Status bar."
+        },
+        "sidebar": {
+          "$ref": "#/$defs/color",
+          "description": "Side panels."
+        },
+        "stage": {
+          "$ref": "#/$defs/color",
+          "description": "Behind the photo."
+        },
+        "well": {
+          "$ref": "#/$defs/color",
+          "description": "Charts and graphs."
+        },
+        "select": {
+          "$ref": "#/$defs/color",
+          "description": "Selected item."
+        },
+        "hover": {
+          "$ref": "#/$defs/color",
+          "description": "Item under the pointer."
+        },
+        "placeholder": {
+          "$ref": "#/$defs/color",
+          "description": "Photo not loaded yet."
+        },
+        "text": {
+          "$ref": "#/$defs/color",
+          "description": "Text."
+        },
+        "muted": {
+          "$ref": "#/$defs/color",
+          "description": "Secondary text."
+        },
+        "hairline": {
+          "$ref": "#/$defs/color",
+          "description": "Dividers."
+        },
+        "accent": {
+          "$ref": "#/$defs/color",
+          "description": "Accent."
+        },
+        "button": {
+          "$ref": "#/$defs/color",
+          "description": "Primary buttons."
+        },
+        "on_button": {
+          "$ref": "#/$defs/color",
+          "description": "Text on primary buttons."
+        },
+        "window": {
+          "$ref": "#/$defs/color",
+          "description": "Menus and windows."
+        },
+        "field": {
+          "$ref": "#/$defs/color",
+          "description": "Text fields."
+        },
+        "faint": {
+          "$ref": "#/$defs/color",
+          "description": "List stripes."
+        },
+        "selection": {
+          "$ref": "#/$defs/color",
+          "description": "Selected text."
+        },
+        "control": {
+          "$ref": "#/$defs/color",
+          "description": "Buttons."
+        },
+        "control_fill": {
+          "$ref": "#/$defs/color",
+          "description": "Checkboxes and sliders."
+        },
+        "control_line": {
+          "$ref": "#/$defs/color",
+          "description": "Button outlines."
+        },
+        "control_hover": {
+          "$ref": "#/$defs/color",
+          "description": "Button under the pointer."
+        },
+        "control_hover_line": {
+          "$ref": "#/$defs/color",
+          "description": "Its outline."
+        },
+        "control_active": {
+          "$ref": "#/$defs/color",
+          "description": "Button being pressed."
+        },
+        "control_active_line": {
+          "$ref": "#/$defs/color",
+          "description": "Its outline when pressed."
+        },
+        "danger": {
+          "$ref": "#/$defs/color",
+          "description": "Warnings and delete buttons."
+        },
+        "pin": {
+          "$ref": "#/$defs/color",
+          "description": "Map pins."
+        },
+        "gold": {
+          "$ref": "#/$defs/color",
+          "description": "Places with photos."
+        },
+        "green": {
+          "$ref": "#/$defs/color",
+          "description": "Statistics."
+        },
+        "star": {
+          "$ref": "#/$defs/color",
+          "description": "Stars."
+        },
+        "folder": {
+          "$ref": "#/$defs/color",
+          "description": "Folders."
+        },
+        "album": {
+          "$ref": "#/$defs/color",
+          "description": "Albums."
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 [package]
 name = "picasso"
-version = "0.9.6"
+version = "0.9.7"
 edition = "2021"
 rust-version = "1.95"
 description = "Fast local photo library and viewer in the style of Picasa"
@@ -12,7 +12,10 @@ chrono = "0.4"
 crossbeam-channel = "0.5"
 directories = "6"
 eframe = { version = "0.37", features = ["glow"] }
+egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
 egui_system_font_provider = { version = "0.37", default-features = false }
+# The installed font families, for the interface and Story editor fonts of Settings.
+fontdb = "0.24"
 heic-rs = "0.1"
 kamadak-exif = "0.6"
 rawler = "0.8"
@@ -52,6 +55,8 @@ keyring = { version = "3.6", features = ["apple-native"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", features = ["windows-native"] }
+# The message font of the system, which the interface follows.
+windows-sys = { version = "0.59", features = ["Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust", "vendored"] }

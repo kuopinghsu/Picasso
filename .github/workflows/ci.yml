@@ -1,23 +1,19 @@
-# Builds and tests Picasso on Windows, Linux, and macOS for every push and
-# pull request, then packages it: picasso.exe plus a .zip for Windows, a
-# .tar.gz, a .deb, and an AppImage for Linux, each for x64 and Arm64, and
-# Picasso.app in a .dmg and a .zip for macOS, and the User Guide as PDF. Every
-# package but the bare .exe carries THIRD-PARTY-NOTICES.txt. The .deb is
-# installed, started, and removed, and the AppImage is started on Ubuntu and
-# RHEL-compatible systems, before they are published. Pushing a tag like
-# `v0.9.5` also publishes every package on a GitHub release, with the
-# version's section of CHANGELOG.md as the release notes. The tag must match
-# the version in Cargo.toml, CHANGELOG.md must have a dated section for it,
-# and a version is published only once. The first job checks that and
-# names the packages for the others.
-# docs/RELEASING.md has the checklist.
+# Daily CI runs at 17:00 Asia/Taipei (09:00 UTC) and selects checks from
+# changes since the last successful scheduled run.
+# Rust changes run tests/formatting on Linux x64; docs, dependencies,
+# WordPress and guide PDFs have their own checks. Daily runs never build
+# packages, even when every check is selected (scripts/ci-changes.py).
+# Tags and workflow_dispatch run the full native build/test/package matrix
+# and AppImage compatibility checks.
+# The final CI checks job remains present even when optional jobs are skipped.
+# docs/RELEASING.md has the release checklist.
 name: CI
 
 on:
+  schedule:
+    - cron: "0 9 * * *" # Daily 17:00 Asia/Taipei (UTC+8).
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -31,14 +27,12 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
   # The commit built, tested, and named in package names and `picasso
-  # --version` (build.rs). For a pull request it is the branch's own commit
-  # rather than the merge GitHub would test, which is in no branch; main is
-  # tested again once the pull request is merged.
-  SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+  # --version` (build.rs). Scheduled runs use the latest default-branch commit.
+  SOURCE_COMMIT: ${{ github.sha }}
 
 jobs:
-  # Only the inexpensive docs/version check gates build jobs. Dependency
-  # auditing remains parallel, and release still requires every check below.
+  # Select jobs and run inexpensive docs/version checks before starting runners.
+  # Release tags and manual runs select every check below.
   # Fails in seconds, not after the builds, when a tag doesn't match
   # Cargo.toml, CHANGELOG.md has no dated section for it, or the documents
   # name links, make targets, scripts, or settings that don't exist.
@@ -46,19 +40,42 @@ jobs:
   # the version for a tag or the version and short commit otherwise.
   changelog:
     name: Changelog and docs
+    permissions:
+      contents: read
+      actions: read # Read the last successful scheduled run as the comparison base.
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.check.outputs.version }}
       label: ${{ steps.check.outputs.label }}
+      full: ${{ steps.changes.outputs.full }}
+      rust: ${{ steps.changes.outputs.rust }}
+      wordpress: ${{ steps.changes.outputs.wordpress }}
+      deny: ${{ steps.changes.outputs.deny }}
+      guide: ${{ steps.changes.outputs.guide }}
+      windows: ${{ steps.changes.outputs.windows }}
+      linux: ${{ steps.changes.outputs.linux }}
+      appimage: ${{ steps.changes.outputs.appimage }}
+      macos: ${{ steps.changes.outputs.macos }}
+      bench: ${{ steps.changes.outputs.bench }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ env.SOURCE_COMMIT }}
 
+      - name: Select necessary checks
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-changes.py
+
+      - name: Check CI selection rules
+        run: make check-ci
+
       - name: Docs
         run: python3 scripts/check-docs.py
 
       - name: WordPress theme and plugin
+        if: steps.changes.outputs.wordpress == 'true'
         run: |
           set -euo pipefail
           for f in wordpress/voyagelight/*.php wordpress/voyagelight/inc/*.php wordpress/picasso-places/*.php wordpress/picasso-places/inc/*.php wordpress/tests/*.php; do php -l "$f"; done
@@ -93,10 +110,12 @@ jobs:
           echo "label=$label" >> "$GITHUB_OUTPUT"
 
   # Security advisories, licenses, and sources of the dependencies (deny.toml).
-  # A new advisory fails this job even without a change here, which is the
-  # point: a release waits until the dependency is updated.
+  # Scheduled runs always check current advisories, even without file changes.
+  # Version tags and manual full validation also require this check.
   deny:
     name: Dependencies
+    needs: changelog
+    if: needs.changelog.outputs.deny == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -108,11 +127,47 @@ jobs:
           command: check
           arguments: --locked
 
+  test:
+    name: Linux x64 checks
+    timeout-minutes: 30
+    needs: changelog
+    if: needs.changelog.outputs.rust == 'true' && needs.changelog.outputs.linux != 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Rust formatting
+        run: cargo fmt --check
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libxkbcommon-dev libgl1-mesa-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: "true"
+          shared-key: linux-x64
+
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Performance check
+        if: needs.changelog.outputs.bench == 'true'
+        run: make bench-check
+
   # Each architecture builds and tests on its own kind of machine, so the
   # tests run on the processor the package is for.
   windows:
     name: Windows ${{ matrix.arch }}
     needs: changelog
+    if: needs.changelog.outputs.windows == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -152,6 +207,7 @@ jobs:
           cache-on-failure: "true"
 
       - name: Test
+        if: needs.changelog.outputs.rust == 'true'
         run: cargo test --release --locked
 
       - name: Build
@@ -169,6 +225,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist, "staging/$name" | Out-Null
           Copy-Item target/release/picasso.exe "dist/$name.exe"
           Copy-Item target/release/picasso.exe, README.md, README_zh-TW.md, CHANGELOG.md, LICENSE, THIRD-PARTY-NOTICES.txt "staging/$name/"
+          # Theme files to import in the theme editor, with their README and licenses.
+          Copy-Item -Recurse themes "staging/$name/themes"
           Compress-Archive -Path "staging/$name" -DestinationPath "dist/$name.zip"
 
           Get-ChildItem dist | Format-Table Name, Length
@@ -183,6 +241,7 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch }}
     needs: changelog
+    if: needs.changelog.outputs.linux == 'true'
     # The oldest supported runners, so the binary runs on older glibc too.
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -208,15 +267,24 @@ jobs:
           sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libxkbcommon-dev libgl1-mesa-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Rust formatting
+        if: matrix.arch == 'x64' && needs.changelog.outputs.rust == 'true'
+        run: cargo fmt --check
 
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: "true"
+          shared-key: linux-${{ matrix.arch }}
 
       - name: Test
+        if: needs.changelog.outputs.rust == 'true'
         run: cargo test --release --locked
 
       - name: Performance check
+        if: needs.changelog.outputs.bench == 'true'
         run: make bench-check
 
       - name: Build
@@ -237,6 +305,9 @@ jobs:
 
           install -m 755 target/release/picasso "staging/$name/"
           install -m 644 README.md README_zh-TW.md CHANGELOG.md LICENSE THIRD-PARTY-NOTICES.txt build/picasso.desktop build/picasso.png "staging/$name/"
+          # Theme files to import in the theme editor, with their README and licenses.
+          install -d "staging/$name/themes"
+          install -m 644 themes/* "staging/$name/themes/"
           tar -C staging -czf "dist/$name.tar.gz" "$name"
 
           # Debian versions can't contain "-" without a revision; "~" also
@@ -251,6 +322,8 @@ jobs:
           install -Dm 644 README_zh-TW.md "$root/usr/share/doc/picasso/README_zh-TW.md"
           install -Dm 644 CHANGELOG.md "$root/usr/share/doc/picasso/CHANGELOG.md"
           install -Dm 644 THIRD-PARTY-NOTICES.txt "$root/usr/share/doc/picasso/THIRD-PARTY-NOTICES.txt"
+          install -d "$root/usr/share/picasso/themes"
+          install -m 644 themes/* "$root/usr/share/picasso/themes/"
           mkdir -p "$root/DEBIAN"
           cat > "$root/DEBIAN/control" <<EOF
           Package: picasso
@@ -315,6 +388,7 @@ jobs:
   appimage:
     name: Linux AppImage ${{ matrix.arch }}
     needs: changelog
+    if: needs.changelog.outputs.appimage == 'true'
     # AlmaLinux 8 has glibc 2.28, so the AppImage runs on RHEL 8, Ubuntu 20.04,
     # Debian 10, and newer.
     runs-on: ${{ matrix.runner }}
@@ -363,8 +437,21 @@ jobs:
           version=${{ needs.changelog.outputs.version }}
           label=${{ needs.changelog.outputs.label }}
           # Same script as `make appimage`; it builds for the machine it runs on.
-          VERSION=$label bash scripts/package-appimage.sh
-          test -s "dist/picasso-$label-linux-${{ matrix.arch }}.AppImage"
+          # For a release tag it embeds the update information and writes the
+          # .zsync file AppImageUpdate reads, which the release publishes
+          # beside it. Other builds, pre-release tags (with a hyphen) among
+          # them, leave both out: AppImageUpdate compares files, not
+          # versions, and "latest" skips pre-releases, so it would replace
+          # such a build with the older latest release.
+          image="dist/picasso-$label-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}.AppImage"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [[ "$GITHUB_REF_NAME" != *-* ]]; then
+            VERSION=$label UPDATE_INFORMATION=github bash scripts/package-appimage.sh
+            test -s "$image.zsync"
+          else
+            VERSION=$label bash scripts/package-appimage.sh
+            test ! -e "$image.zsync"
+          fi
+          test -s "$image"
           ls -l dist
           echo "artifact=picasso-$label-linux-${{ matrix.arch }}-appimage" >> "$GITHUB_OUTPUT"
 
@@ -377,19 +464,22 @@ jobs:
 
   appimage-test:
     name: AppImage ${{ matrix.arch }} on ${{ matrix.system }}
-    needs: appimage
+    needs: [changelog, appimage]
+    if: needs.changelog.outputs.appimage == 'true'
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: ${{ matrix.image }}
-    # The oldest system the AppImage promises, and a recent one of the other
-    # family; the .deb is tested on Ubuntu 22.04 in the Linux job.
+    # The oldest system the AppImage promises, the catalog’s Ubuntu version,
+    # and a recent Ubuntu; the .deb is tested on Ubuntu 22.04 in the Linux job.
     strategy:
       fail-fast: false
       matrix:
         arch: [x64, arm64]
-        system: [RHEL 8 (AlmaLinux 8), Ubuntu 24.04]
+        system: [RHEL 8 (AlmaLinux 8), Ubuntu 22.04, Ubuntu 24.04]
         include:
           - system: RHEL 8 (AlmaLinux 8)
             image: almalinux:8
+          - system: Ubuntu 22.04
+            image: ubuntu:22.04
           - system: Ubuntu 24.04
             image: ubuntu:24.04
     defaults:
@@ -411,6 +501,8 @@ jobs:
           ./picasso-*.AppImage --appimage-extract >/dev/null
           ls squashfs-root/usr/lib/picasso
           test -s squashfs-root/usr/share/doc/picasso/THIRD-PARTY-NOTICES.txt
+          test -s squashfs-root/usr/share/picasso/themes/LICENSE.md
+          ls squashfs-root/usr/share/picasso/themes
           cat squashfs-root/usr/share/doc/picasso/libraries/README.txt
 
       # The bare image has no display, sound, or font libraries, so AppRun
@@ -434,25 +526,44 @@ jobs:
           if command -v apt-get >/dev/null; then
             apt-get -o Acquire::Retries=5 update
             DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
-              xvfb libgl1 libglx-mesa0 libegl1 libegl-mesa0 libgl1-mesa-dri
+              xvfb x11-utils libxkbcommon0 libgl1 libglx-mesa0 libegl1 libegl-mesa0 libgl1-mesa-dri
           else
-            bash scripts/dnf-install.sh xorg-x11-server-Xvfb mesa-libGL mesa-libEGL mesa-dri-drivers
+            bash scripts/dnf-install.sh xorg-x11-server-Xvfb xorg-x11-utils libxkbcommon mesa-libGL mesa-libEGL mesa-dri-drivers
           fi
 
-      # Picasso should open its window and keep running until timeout stops it.
+      # Check a visible Picasso window as well as a live process. Installing
+      # libxkbcommon without libxkbcommon-x11 above also exercises AppRun's
+      # paired-library fallback on the catalog's Ubuntu 22.04 environment.
       - name: Start Picasso
         run: |
           Xvfb :99 -screen 0 1280x800x24 >xvfb.log 2>&1 &
           xvfb=$!
+          trap 'kill "$xvfb" 2>/dev/null || true' EXIT
           sleep 3
-          status=0
-          DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 timeout 20 squashfs-root/AppRun || status=$?
-          kill "$xvfb"
-          if [ "$status" != 124 ]; then
-            echo "::error::Picasso quit with status $status within 20 seconds"
+          DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 squashfs-root/AppRun >picasso.log 2>&1 &
+          app=$!
+          trap 'kill "$app" "$xvfb" 2>/dev/null || true' EXIT
+          visible=0
+          for attempt in {1..30}; do
+            if ! kill -0 "$app" 2>/dev/null; then
+              cat picasso.log
+              echo "::error::Picasso exited before showing its window"
+              exit 1
+            fi
+            window=$(DISPLAY=:99 xwininfo -root -tree | awk '/"Picasso"/ { print $1; exit }')
+            if [ -n "$window" ] && DISPLAY=:99 xwininfo -id "$window" | grep -q 'Map State: IsViewable'; then
+              visible=1
+              break
+            fi
+            sleep 1
+          done
+          sleep 10
+          if [ "$visible" != 1 ] || ! kill -0 "$app" 2>/dev/null; then
+            cat picasso.log
+            echo "::error::Picasso did not show a lasting window"
             exit 1
           fi
-          echo "Picasso was still running after 20 seconds"
+          echo "Picasso opened a window and kept running"
 
   # With the secrets below set in the repository, the app and the disk image
   # are signed with a Developer ID and notarized by Apple, so they open
@@ -464,6 +575,7 @@ jobs:
   macos:
     name: macOS universal
     needs: changelog
+    if: needs.changelog.outputs.macos == 'true'
     runs-on: macos-15
     outputs:
       notarized: ${{ steps.package.outputs.notarized }}
@@ -485,6 +597,7 @@ jobs:
       # Match the explicit target used by the universal build so native
       # dependencies are compiled into the same target directory only once.
       - name: Test
+        if: needs.changelog.outputs.rust == 'true'
         run: |
           cargo test --release --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
 
@@ -558,6 +671,9 @@ jobs:
           plutil -lint "$app/Contents/Info.plist"
           cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
           cp README.md README_zh-TW.md CHANGELOG.md LICENSE THIRD-PARTY-NOTICES.txt staging/dmg/
+          # Theme files to import in the theme editor, with their README and licenses.
+          cp -R themes "$app/Contents/Resources/themes"
+          cp -R themes staging/dmg/themes
 
           notarize=false
           if [ -n "$MACOS_CERTIFICATE" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_APP_PASSWORD" ]; then
@@ -621,11 +737,12 @@ jobs:
           compression-level: 0
 
   # The User Guide as PDF in English and Traditional Chinese (make guide-pdf),
-  # kept with every run and published with each release. A character none of
+  # built when its inputs change or in full validation. A character none of
   # the fonts has fails the job rather than printing as a box.
   guide:
     name: User Guide PDF
     needs: changelog
+    if: needs.changelog.outputs.guide == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -659,10 +776,47 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  checks:
+    name: CI checks
+    needs: [changelog, test, deny, windows, linux, appimage, appimage-test, macos, guide]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check selected job results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import sys
+
+          results = json.loads(os.environ["RESULTS"])
+          failed = [name for name, job in results.items() if job["result"] not in ("success", "skipped")]
+          if results["changelog"]["result"] != "success":
+              failed.append("changelog")
+          else:
+              plan = results["changelog"]["outputs"]
+              required = {name for name in ("deny", "windows", "linux", "appimage", "macos", "guide") if plan.get(name) == "true"}
+              if plan.get("rust") == "true" and plan.get("linux") != "true":
+                  required.add("test")
+              if plan.get("appimage") == "true":
+                  required.add("appimage-test")
+              failed.extend(name for name in required if results[name]["result"] != "success")
+              if any(plan.get(key) not in ("true", "false") for key in ("full", "rust", "wordpress", "deny", "guide", "windows", "linux", "appimage", "macos", "bench")):
+                  failed.append("invalid selection outputs")
+          if failed:
+              sys.exit("CI did not pass: " + ", ".join(sorted(set(failed))))
+          print("All selected checks passed.")
+          PYTHON
+
   release:
     name: GitHub release
-    needs: [changelog, deny, windows, linux, appimage, appimage-test, macos, guide]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [changelog, checks, deny, windows, linux, appimage, appimage-test, macos, guide]
+    # The ordinary test job is skipped when Linux packages already run tests.
+    # A status function avoids inheriting that skipped ancestor; checks still
+    # requires every selected build, test and package check to succeed.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.checks.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -700,7 +854,12 @@ jobs:
           missing=0
           suffixes="macos-universal.dmg macos-universal.zip user-guide.pdf user-guide-zh-TW.pdf"
           for arch in x64 arm64; do
-            suffixes="$suffixes windows-$arch.exe windows-$arch.zip linux-$arch.tar.gz linux-$arch.deb linux-$arch.AppImage"
+            suffixes="$suffixes windows-$arch.exe windows-$arch.zip linux-$arch.tar.gz linux-$arch.deb"
+            appimage_arch=x86_64
+            [ "$arch" != arm64 ] || appimage_arch=aarch64
+            suffixes="$suffixes $appimage_arch.AppImage"
+            # Pre-release AppImages carry no update information (Package).
+            [[ "$version" == *-* ]] || suffixes="$suffixes $appimage_arch.AppImage.zsync"
           done
           for suffix in $suffixes; do
             file="picasso-$version-$suffix"
@@ -758,7 +917,7 @@ jobs:
             cat <<'EOF'
           **Windows:** download `picasso-*-windows-x64.exe` and run it, or unzip `picasso-*-windows-x64.zip`. On a Windows PC with an Arm processor, such as a Snapdragon laptop, use `picasso-*-windows-arm64.exe` or `picasso-*-windows-arm64.zip`.
 
-          **Linux:** `picasso-*-linux-x64.AppImage` runs without installing anything on Ubuntu 20.04, RHEL 8, Debian 10, and newer: `chmod +x picasso-*-linux-x64.AppImage`, then run it. It carries the libraries Picasso needs besides glibc and the graphics driver. Without FUSE, start it with `--appimage-extract-and-run`. On Ubuntu 22.04 or newer, `sudo apt install ./picasso-*-linux-x64.deb` installs Picasso instead, and `picasso-*-linux-x64.tar.gz` holds the bare program. On 64-bit Arm Linux, use the same packages named `linux-arm64`.
+          **Linux:** `picasso-*-x86_64.AppImage` runs without installing anything on Ubuntu 20.04, RHEL 8, Debian 10, and newer: `chmod +x picasso-*-x86_64.AppImage`, then run it. It carries the libraries Picasso needs besides glibc and the graphics driver. Without FUSE, start it with `--appimage-extract-and-run`. AppImageUpdate can update it to a newer release, downloading only the parts that changed; a pre-release AppImage cannot update this way. On Ubuntu 22.04 or newer, `sudo apt install ./picasso-*-linux-x64.deb` installs Picasso instead, and `picasso-*-linux-x64.tar.gz` holds the bare program. On 64-bit Arm Linux, use `picasso-*-aarch64.AppImage` or the other packages named `linux-arm64`.
 
           **macOS 11 or later (Apple silicon and Intel):** open `picasso-*-macos-universal.dmg` and drag Picasso to Applications. @@MAC_OPEN@@ `picasso-*-macos-universal.zip` holds the same app.
 

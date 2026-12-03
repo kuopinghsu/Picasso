@@ -5,16 +5,20 @@
 # apart from glibc and the OpenGL driver, each in a folder of its own under
 # usr/lib/picasso. Only the folders of libraries the system lacks go on the
 # library path, so the system's own copies, which match its sound, font, and
-# display setup, come first, and programs Picasso starts, such as FFmpeg,
-# are not handed libraries that differ from the system's.
+# display setup, come first. The one exception is libxkbcommon, which comes
+# from the AppImage whenever libxkbcommon-x11 does (see below). Picasso puts
+# the library path back as it was before it starts other programs, such as
+# FFmpeg, so they only ever get the system's libraries.
 
 here=$(dirname "$(readlink -f "$0")")
 
 tab=$(printf '\t')
-# The ABI that ldconfig -p shows for this machine's libraries.
+# The ABI that ldconfig -p shows for this machine's libraries. On another
+# machine, a library of the right name under any ABI counts as installed.
 case $(uname -m) in
-    aarch64) abi=AArch64 ;;
-    *) abi=x86-64 ;;
+    x86_64 | amd64) abi=",x86-64" ;;
+    aarch64 | arm64) abi=",AArch64" ;;
+    *) abi= ;;
 esac
 installed=$({ /sbin/ldconfig -p || ldconfig -p; } 2>/dev/null)
 bundled=
@@ -22,21 +26,24 @@ for dir in "$here"/usr/lib/picasso/*/; do
     dir=${dir%/}
     name=${dir##*/}
     case $installed in
-        *"$tab$name (libc6,$abi"*) ;;
+        *"$tab$name (libc6$abi"*) ;;
         *) bundled=$bundled${bundled:+:}$dir ;;
     esac
 done
 # libxkbcommon-x11 reaches into libxkbcommon's internals, so the two must
 # come from the same build: a bundled libxkbcommon-x11 with the system's
 # libxkbcommon crashes when the window opens. If either is taken from the
-# AppImage, take both.
+# AppImage, take both. The bundled libxkbcommon still reads the system's
+# keyboard layouts.
 xkb=$here/usr/lib/picasso/libxkbcommon.so.0
 xkb_x11=$here/usr/lib/picasso/libxkbcommon-x11.so.0
 case :$bundled: in
-    *":$xkb_x11:"*) case :$bundled: in *":$xkb:"*) ;; *) bundled=$bundled:$xkb ;; esac ;;
+    *":$xkb_x11:"*) case :$bundled: in *":$xkb:"*) ;; *) [ -d "$xkb" ] && bundled=$bundled:$xkb ;; esac ;;
     *":$xkb:"*) [ -d "$xkb_x11" ] && bundled=$bundled:$xkb_x11 ;;
 esac
 if [ -n "$bundled" ]; then
+    # Picasso restores this before it starts other programs.
+    export PICASSO_SYSTEM_LD_LIBRARY_PATH="${LD_LIBRARY_PATH-}"
     export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$bundled"
 fi
 

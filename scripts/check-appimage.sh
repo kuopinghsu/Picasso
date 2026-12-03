@@ -68,6 +68,17 @@ for dir in "$PWD"/usr/lib/picasso/*; do
         used=$((used + 1))
     fi
 done
+# As AppRun does: libxkbcommon and libxkbcommon-x11 come from the AppImage
+# together or not at all.
+xkb=$PWD/usr/lib/picasso/libxkbcommon.so.0
+xkb_x11=$PWD/usr/lib/picasso/libxkbcommon-x11.so.0
+if [[ :$bundled: == *":$xkb_x11:"* && :$bundled: != *":$xkb:"* && -d $xkb ]]; then
+    bundled=$bundled:$xkb
+    used=$((used + 1))
+elif [[ :$bundled: == *":$xkb:"* && :$bundled: != *":$xkb_x11:"* && -d $xkb_x11 ]]; then
+    bundled=$bundled:$xkb_x11
+    used=$((used + 1))
+fi
 echo "AppRun would use $used of $(ls usr/lib/picasso | wc -l) bundled libraries"
 
 failed=0

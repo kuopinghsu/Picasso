@@ -197,8 +197,14 @@ fn move_with_sidecars(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Starts Picasso again and returns; the caller then closes this window.
+/// From an AppImage it runs the AppImage itself: the executable inside it is
+/// unmounted when this process exits and needs AppRun's library path.
 pub fn relaunch() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    let appimage = std::env::var_os("APPIMAGE").filter(|path| cfg!(target_os = "linux") && !path.is_empty());
+    let exe = match appimage {
+        Some(path) => std::path::PathBuf::from(path),
+        None => std::env::current_exe().map_err(|err| err.to_string())?,
+    };
     std::process::Command::new(exe).spawn().map(|_| ()).map_err(|err| err.to_string())
 }
 

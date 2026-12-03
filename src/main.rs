@@ -51,6 +51,7 @@ pub const ICON_SIZE: usize = 256;
 pub static ICON_RGBA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon-256.rgba"));
 
 fn main() -> eframe::Result {
+    restore_system_library_path();
     let args: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(std::path::PathBuf::from).collect();
     if args.first().is_some_and(|arg| arg.as_os_str() == "geotag") {
         std::process::exit(geotag::cli(&args[1..]));
@@ -91,6 +92,24 @@ fn attach_console() {
 
 #[cfg(not(windows))]
 fn attach_console() {}
+
+/// The AppImage's AppRun puts some bundled libraries on `LD_LIBRARY_PATH`
+/// and keeps the value it had before in `PICASSO_SYSTEM_LD_LIBRARY_PATH`.
+/// The dynamic loader reads the path once, at startup, so Picasso keeps the
+/// bundled libraries; putting the old value back means programs it starts,
+/// such as FFmpeg or a file manager, get only the system's libraries.
+/// Runs first in `main`, before any thread starts.
+fn restore_system_library_path() {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(system) = std::env::var_os("PICASSO_SYSTEM_LD_LIBRARY_PATH") {
+        if system.is_empty() {
+            std::env::remove_var("LD_LIBRARY_PATH");
+        } else {
+            std::env::set_var("LD_LIBRARY_PATH", system);
+        }
+        std::env::remove_var("PICASSO_SYSTEM_LD_LIBRARY_PATH");
+    }
+}
 
 /// WSLg exposes the GPU through `/dev/dxg`. Its Wayland EGL path binds the
 /// dummy `/dev/dri` device, then the compositor closes the socket

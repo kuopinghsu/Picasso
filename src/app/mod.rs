@@ -55,7 +55,7 @@ use crate::db::{self, Database};
 use crate::geo::MapSource;
 use crate::i18n::{self, tr, trf, Lang};
 use crate::thumbs::{self, ThumbStore};
-use crate::types::{folder_label, turn, FileType, Nav, Photo, Sort};
+use crate::types::{folder_label, turn, type_shown, FileType, MediaKind, Nav, Photo, Sort};
 use crate::worker::{self, Command, DisplayGate, ThumbJob, ThumbWanted, UiEvent};
 
 use library::CachedLayout;
@@ -332,12 +332,16 @@ pub struct PicassoApp {
     /// The last Move to Day, to undo: the Trip and where its photos were.
     day_undo: Option<(i64, Vec<crate::trip::DayAssignment>)>,
     photos: Vec<Photo>,
+    /// Photos loaded for this view before visibility filters.
+    loaded_count: usize,
     /// Position of each photo in `photos`.
     index_of: HashMap<i64, usize>,
     nav: Nav,
     sort: Sort,
     /// Visible filter independent of the photo ordering.
     edited_only: bool,
+    /// Photos, videos, or both, independent of the file-type settings.
+    media_kind: MediaKind,
     /// Stacks of photos taken close together or looking alike, and whether
     /// the grid shows them.
     stacking: stacks::Stacking,
@@ -715,10 +719,12 @@ impl PicassoApp {
             suggest_progress: None,
             day_undo: None,
             photos: Vec::new(),
+            loaded_count: 0,
             index_of: HashMap::new(),
             nav: Nav::Library,
             sort: Sort::DateNewest,
             edited_only: false,
+            media_kind: MediaKind::All,
             stacking,
             search: String::new(),
             search_due: None,
@@ -1020,10 +1026,17 @@ impl PicassoApp {
     /// Makes `photos` the current view, keeping the photo `keep` open in the
     /// viewer and the selection where they are still in it.
     fn show_photos(&mut self, photos: Vec<Photo>, keep: Option<i64>) {
+        self.loaded_count = photos.len();
         self.photos = photos;
+        self.photos
+            .retain(|photo| type_shown(Path::new(&photo.path)));
         if self.edited_only {
             self.photos
                 .retain(|photo| self.edits.contains_key(&photo.id));
+        }
+        if self.media_kind != MediaKind::All {
+            let kind = self.media_kind;
+            self.photos.retain(|photo| kind.matches(photo));
         }
         if self.map_starred && self.nav == Nav::Places {
             self.photos.retain(|photo| photo.starred);
@@ -1064,6 +1077,25 @@ impl PicassoApp {
     /// How many photos the view holds, closed stacks' included.
     fn photos_in_view(&self) -> usize {
         self.photos.len() + self.stacking.hidden_count()
+    }
+
+    /// True when a visibility filter may hide loaded photos from the grid.
+    fn view_is_filtered(&self) -> bool {
+        self.edited_only
+            || self.media_kind != MediaKind::All
+            || FileType::ALL.iter().any(|kind| !kind.enabled())
+            || (self.map_starred && self.nav == Nav::Places)
+            || crate::db::edited_filter(&self.search).is_some()
+    }
+
+    /// Title and status count: `N photos`, or `N of M photos` while filtered.
+    fn view_count_label(&self) -> String {
+        let shown = self.photos_in_view();
+        if self.view_is_filtered() && self.loaded_count > shown {
+            trf("{} of {} photos", &[&shown, &self.loaded_count])
+        } else {
+            photo_count(shown)
+        }
     }
 
     /// Position of photo `id` in the current view.
@@ -2237,7 +2269,7 @@ impl PicassoApp {
                 self.open_export(&ids);
             }
         }
-        let mut text = photo_count(self.photos_in_view());
+        let mut text = self.view_count_label();
         if !self.activity.is_empty() {
             text.push_str("  ·  ");
             text.push_str(&self.activity);
@@ -2613,6 +2645,7 @@ impl PicassoApp {
         };
         if matches!(nav, Nav::Statistics | Nav::TravelMap | Nav::Trips) {
             self.edited_only = false;
+            self.media_kind = MediaKind::All;
         }
         if self.nav != nav {
             if let Nav::Trip(id) = self.nav {

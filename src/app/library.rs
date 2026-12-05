@@ -747,7 +747,7 @@ impl PicassoApp {
     /// in the order of the sort. Other views show none, and neither does
     /// the edited-only filter.
     pub(super) fn view_tracks(&self) -> Vec<usize> {
-        if self.edited_only {
+        if self.edited_only || self.media_kind == crate::types::MediaKind::Videos {
             return Vec::new();
         }
         let words: Vec<String> = self
@@ -910,7 +910,7 @@ impl PicassoApp {
             // count sits on the title's baseline.
             let mut title = egui::text::LayoutJob::default();
             title.append(&self.view_title(), 0.0, egui::TextFormat::simple(theme::font(22.0), theme::text()));
-            let mut count = super::photo_count(self.photos_in_view());
+            let mut count = self.view_count_label();
             let tracks = self.view_tracks().len();
             if tracks > 0 {
                 count = format!("{count} · {}", trf(if tracks == 1 { "{} track" } else { "{} tracks" }, &[&tracks]));
@@ -1003,6 +1003,41 @@ impl PicassoApp {
                     .checkbox(&mut self.edited_only, tr("Edited only"))
                     .changed()
                 {
+                    self.reload_view();
+                }
+                ui.add_space(12.0);
+                ui.label(
+                    egui::RichText::new(tr("Show"))
+                        .size(theme::px(13.0))
+                        .color(theme::muted()),
+                );
+                let mut kind = self.media_kind;
+                for choice in crate::types::MediaKind::ALL {
+                    let available = media_kind_shown(choice);
+                    let chosen = kind == choice;
+                    let response = ui
+                        .add_enabled_ui(available, |ui| {
+                            ui.selectable_label(chosen, tr(choice.label()))
+                        })
+                        .inner;
+                    if !available {
+                        let tip = match choice {
+                            crate::types::MediaKind::Photos => {
+                                tr("Photos are hidden in Settings → File types.")
+                            }
+                            crate::types::MediaKind::Videos => {
+                                tr("Videos are hidden in Settings → File types.")
+                            }
+                            crate::types::MediaKind::All => tr("Show"),
+                        };
+                        response.clone().on_disabled_hover_text(tip);
+                    }
+                    if response.clicked() {
+                        kind = choice;
+                    }
+                }
+                if kind != self.media_kind {
+                    self.media_kind = kind;
                     self.reload_view();
                 }
                 if super::stacks::shown_for(&self.nav) {
@@ -1382,7 +1417,14 @@ impl PicassoApp {
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
             theme::paint_logo(ui.painter(), &self.logo, rect);
             ui.add_space(16.0);
-            let state = empty_state(&self.nav, &self.search, self.edited_only);
+            let filtered_out = self.loaded_count > 0 && self.photos.is_empty();
+            let state = empty_state(
+                &self.nav,
+                &self.search,
+                self.edited_only,
+                self.media_kind,
+                filtered_out,
+            );
             ui.label(
                 egui::RichText::new(tr(state.title))
                     .size(theme::px(20.0))
@@ -1403,6 +1445,14 @@ impl PicassoApp {
                         self.edited_only = false;
                         self.reload_view();
                     }
+                    EmptyAction::ClearMedia => {
+                        self.media_kind = crate::types::MediaKind::All;
+                        self.reload_view();
+                    }
+                    EmptyAction::FileTypes => {
+                        self.open_settings(ui.ctx());
+                        self.settings.page = super::settings::Page::FileTypes;
+                    }
                     EmptyAction::Library => self.set_nav(Nav::Library),
                     EmptyAction::Rescan => self.rescan(),
                     EmptyAction::Import => {
@@ -1421,6 +1471,8 @@ impl PicassoApp {
 enum EmptyAction {
     ClearSearch,
     ClearEdited,
+    ClearMedia,
+    FileTypes,
     Library,
     Rescan,
     Import,
@@ -1433,7 +1485,23 @@ struct EmptyState {
     action: EmptyAction,
 }
 
-fn empty_state(nav: &Nav, search: &str, edited_only: bool) -> EmptyState {
+pub(super) fn media_kind_shown(kind: crate::types::MediaKind) -> bool {
+    match kind {
+        crate::types::MediaKind::All => true,
+        crate::types::MediaKind::Photos => crate::types::FileType::ALL
+            .iter()
+            .any(|file| *file != crate::types::FileType::Video && file.enabled()),
+        crate::types::MediaKind::Videos => crate::types::FileType::Video.enabled(),
+    }
+}
+
+fn empty_state(
+    nav: &Nav,
+    search: &str,
+    edited_only: bool,
+    media_kind: crate::types::MediaKind,
+    filtered_out: bool,
+) -> EmptyState {
     if !search.trim().is_empty() {
         return EmptyState {
             title: "No results found",
@@ -1448,6 +1516,52 @@ fn empty_state(nav: &Nav, search: &str, edited_only: bool) -> EmptyState {
             hint: "Remove the edited filter to see all photos in this view.",
             button: "Show all photos",
             action: EmptyAction::ClearEdited,
+        };
+    }
+    if media_kind != crate::types::MediaKind::All {
+        if !media_kind_shown(media_kind) {
+            let (title, hint) = match media_kind {
+                crate::types::MediaKind::Photos => (
+                    "No photos",
+                    "Photos are hidden in Settings → File types.",
+                ),
+                crate::types::MediaKind::Videos => (
+                    "No videos",
+                    "Videos are hidden in Settings → File types.",
+                ),
+                crate::types::MediaKind::All => unreachable!(),
+            };
+            return EmptyState {
+                title,
+                hint,
+                button: "File types",
+                action: EmptyAction::FileTypes,
+            };
+        }
+        let (title, hint) = match media_kind {
+            crate::types::MediaKind::Photos => (
+                "No photos",
+                "Show all to include videos in this view, or pick Videos.",
+            ),
+            crate::types::MediaKind::Videos => (
+                "No videos",
+                "Show all to include photos in this view, or pick Photos.",
+            ),
+            crate::types::MediaKind::All => unreachable!(),
+        };
+        return EmptyState {
+            title,
+            hint,
+            button: "Show all",
+            action: EmptyAction::ClearMedia,
+        };
+    }
+    if filtered_out {
+        return EmptyState {
+            title: "No photos found",
+            hint: "Some file types are hidden in Settings → File types.",
+            button: "File types",
+            action: EmptyAction::FileTypes,
         };
     }
     match nav {
@@ -1471,7 +1585,7 @@ fn empty_state(nav: &Nav, search: &str, edited_only: bool) -> EmptyState {
         },
         Nav::Folder(_) | Nav::Dir(_) => EmptyState {
             title: "No photos found",
-            hint: "Check the folder and enabled file types in Settings.",
+            hint: "Check the folder and which file types are shown in Settings.",
             button: "Refresh",
             action: EmptyAction::Rescan,
         },
@@ -1764,12 +1878,12 @@ mod tests {
     #[test]
     fn empty_search_offers_clear_search_instead_of_import() {
         for nav in [Nav::Library, Nav::Album(1), Nav::Starred, Nav::Folder(1)] {
-            let state = empty_state(&nav, "not-found", false);
+            let state = empty_state(&nav, "not-found", false, crate::types::MediaKind::All, false);
             assert_eq!(state.action, EmptyAction::ClearSearch);
             assert_eq!(state.title, "No results found");
             // Clearing search is useful even if a second filter is also active.
             assert_eq!(
-                empty_state(&nav, "not-found", true).action,
+                empty_state(&nav, "not-found", true, crate::types::MediaKind::All, false).action,
                 EmptyAction::ClearSearch
             );
         }
@@ -1789,8 +1903,15 @@ mod tests {
         crate::i18n::set_for_thread(Some(crate::i18n::Lang::German));
         let mut missing = Vec::new();
         for nav in &navs {
-            for (search, edited) in [("", false), ("", true), ("x", false)] {
-                let state = empty_state(nav, search, edited);
+            for (search, edited, media, filtered) in [
+                ("", false, crate::types::MediaKind::All, false),
+                ("", true, crate::types::MediaKind::All, false),
+                ("x", false, crate::types::MediaKind::All, false),
+                ("", false, crate::types::MediaKind::Photos, false),
+                ("", false, crate::types::MediaKind::Videos, false),
+                ("", false, crate::types::MediaKind::All, true),
+            ] {
+                let state = empty_state(nav, search, edited, media, filtered);
                 missing.extend(
                     [state.title, state.hint, state.button]
                         .into_iter()
@@ -1798,6 +1919,17 @@ mod tests {
                 );
             }
         }
+        // Settings-hidden media kinds need their hints translated too.
+        crate::types::FileType::set_enabled(&[crate::types::FileType::Jpeg]);
+        for media in [crate::types::MediaKind::Photos, crate::types::MediaKind::Videos] {
+            let state = empty_state(&Nav::Library, "", false, media, true);
+            missing.extend(
+                [state.title, state.hint, state.button]
+                    .into_iter()
+                    .filter(|text| tr(text) == *text),
+            );
+        }
+        crate::types::FileType::set_enabled(&crate::types::FileType::ALL);
         crate::i18n::set_for_thread(None);
         assert!(missing.is_empty(), "{missing:?}");
     }
@@ -1805,29 +1937,75 @@ mod tests {
     #[test]
     fn empty_views_offer_actions_for_the_current_collection() {
         assert_eq!(
-            empty_state(&Nav::Library, "", false).action,
+            empty_state(&Nav::Library, "", false, crate::types::MediaKind::All, false).action,
             EmptyAction::Import
         );
         assert_eq!(
-            empty_state(&Nav::Album(1), "", false).action,
+            empty_state(&Nav::Album(1), "", false, crate::types::MediaKind::All, false).action,
             EmptyAction::Library
         );
         assert_eq!(
-            empty_state(&Nav::Starred, "", false).action,
+            empty_state(&Nav::Starred, "", false, crate::types::MediaKind::All, false).action,
             EmptyAction::Library
         );
         assert_eq!(
-            empty_state(&Nav::Folder(1), "", false).action,
+            empty_state(&Nav::Folder(1), "", false, crate::types::MediaKind::All, false).action,
             EmptyAction::Rescan
         );
         assert_eq!(
-            empty_state(&Nav::Dir("photos".into()), "", false).action,
+            empty_state(
+                &Nav::Dir("photos".into()),
+                "",
+                false,
+                crate::types::MediaKind::All,
+                false
+            )
+            .action,
             EmptyAction::Rescan
         );
         assert_eq!(
-            empty_state(&Nav::Album(1), "  ", true).action,
+            empty_state(&Nav::Album(1), "  ", true, crate::types::MediaKind::All, false).action,
             EmptyAction::ClearEdited
         );
+        assert_eq!(
+            empty_state(
+                &Nav::Library,
+                "",
+                false,
+                crate::types::MediaKind::Photos,
+                false
+            )
+            .action,
+            EmptyAction::ClearMedia
+        );
+        assert_eq!(
+            empty_state(
+                &Nav::Library,
+                "",
+                false,
+                crate::types::MediaKind::Videos,
+                false
+            )
+            .action,
+            EmptyAction::ClearMedia
+        );
+        assert_eq!(
+            empty_state(&Nav::Library, "", false, crate::types::MediaKind::All, true).action,
+            EmptyAction::FileTypes
+        );
+        crate::types::FileType::set_enabled(&[crate::types::FileType::Jpeg]);
+        assert_eq!(
+            empty_state(
+                &Nav::Library,
+                "",
+                false,
+                crate::types::MediaKind::Videos,
+                true
+            )
+            .action,
+            EmptyAction::FileTypes
+        );
+        crate::types::FileType::set_enabled(&crate::types::FileType::ALL);
     }
 
     fn photo(name: &str, taken_at: i64) -> Photo {

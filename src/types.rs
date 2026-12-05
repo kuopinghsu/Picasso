@@ -223,14 +223,49 @@ pub fn is_video_path(path: &Path) -> bool {
     extension_in(path, VIDEO_EXTS)
 }
 
-/// Files the library indexes: photos and videos of the types turned on in
-/// Settings.
+/// Files the library indexes: every photo and video type Picasso knows.
 pub fn is_media_path(path: &Path) -> bool {
+    FileType::of(path).is_some()
+}
+
+/// Whether Settings → File types currently shows this path in the library.
+pub fn type_shown(path: &Path) -> bool {
     FileType::of(path).is_some_and(FileType::enabled)
 }
 
-/// Groups of the extensions Picasso indexes, each turned on or off in
-/// Settings. Matching is case-insensitive.
+/// Quick filter on the library grid: photos, videos, or both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MediaKind {
+    #[default]
+    All,
+    Photos,
+    Videos,
+}
+
+impl MediaKind {
+    pub const ALL: [MediaKind; 3] = [MediaKind::All, MediaKind::Photos, MediaKind::Videos];
+
+    /// English name, translated by the caller.
+    pub fn label(self) -> &'static str {
+        match self {
+            MediaKind::All => "All",
+            MediaKind::Photos => "Photos",
+            MediaKind::Videos => "Videos",
+        }
+    }
+
+    pub fn matches(self, photo: &Photo) -> bool {
+        match self {
+            MediaKind::All => true,
+            MediaKind::Photos => !photo.is_video(),
+            MediaKind::Videos => photo.is_video(),
+        }
+    }
+}
+
+/// Groups of the extensions Picasso indexes. Settings → File types turns each
+/// group on or off to show or hide it in the library; matching is
+/// case-insensitive. Scans still index every group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileType {
     Jpeg,
@@ -244,7 +279,7 @@ pub enum FileType {
     Video,
 }
 
-/// Bit per [`FileType`] that the scanner indexes; all of them by default.
+/// Bit per [`FileType`] that the library shows; all of them by default.
 static ENABLED_TYPES: AtomicU32 = AtomicU32::new(u32::MAX);
 
 impl FileType {
@@ -325,7 +360,7 @@ impl FileType {
         ENABLED_TYPES.load(Ordering::Relaxed) & self.bit() != 0
     }
 
-    /// Sets the types the scanner indexes from now on.
+    /// Sets the types the library shows from now on.
     pub fn set_enabled(types: &[FileType]) {
         ENABLED_TYPES.store(
             types.iter().fold(0, |bits, kind| bits | kind.bit()),
@@ -753,6 +788,19 @@ mod tests {
         assert!(is_video_path(Path::new("clip.MOV")));
         assert!(is_media_path(Path::new("clip.mp4")));
         assert_eq!(FileType::of(Path::new("clip.mp4")), Some(FileType::Video));
+    }
+
+    #[test]
+    fn file_types_filter_the_library_without_stopping_scans() {
+        FileType::set_enabled(&[FileType::Jpeg]);
+        assert!(is_media_path(Path::new("clip.mp4")));
+        assert!(is_media_path(Path::new("shot.NEF")));
+        assert!(type_shown(Path::new("a.jpg")));
+        assert!(!type_shown(Path::new("clip.mp4")));
+        assert!(!type_shown(Path::new("shot.NEF")));
+        FileType::set_enabled(&FileType::ALL);
+        assert!(type_shown(Path::new("clip.mp4")));
+        assert!(type_shown(Path::new("shot.NEF")));
     }
 
     #[test]

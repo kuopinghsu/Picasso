@@ -5,8 +5,22 @@ section of this file as the release notes.
 
 ## [0.9.7] - Unreleased
 
+### Changed
+
+- *Settings → File types* now only filters what the library shows. Ticking or
+  unticking a type updates the library at once—no Apply and no rescan—and does
+  not remove files from the library; scans still index every type, and unticked
+  types are hidden until you tick them again. Stars, captions and edits stay.
+- The library title and status bar show *N of M photos* while a visibility
+  filter (file types, *Edited only*, *Photos* / *Videos*, and so on) hides some
+  of the loaded items. The font *Scale* slider keeps a smaller thumb with a
+  larger hit target.
+
 ### Added
 
+- *Show* *All* / *Photos* / *Videos* above the library grid, next to *Edited
+  only*. When a kind is turned off in *Settings → File types*, that chip is
+  disabled with a hint, and the empty state can open File types.
 - Starting with this version, AppImages can be updated with AppImageUpdate and similar tools,
   which download only the parts that changed. Each AppImage looks for a newer version in the
   latest GitHub release, where each AppImage now has a `.zsync` file beside it; pre-releases are

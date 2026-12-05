@@ -132,7 +132,8 @@ pub(super) struct SettingsState {
     pending: Option<Receiver<Usage>>,
     clearing: bool,
     error: String,
-    /// File types ticked while the dialog is open, committed by Apply.
+    /// File types ticked while the dialog is open; each change hides or
+    /// shows them in the library without rescanning.
     file_types: Option<Vec<FileType>>,
     /// CARTO key being typed, saved when the field or the dialog closes.
     /// It holds [`KEY_MASK`] rather than a saved key, and is `None` while
@@ -197,9 +198,10 @@ impl PicassoApp {
     fn apply_file_types(&mut self, picked: Vec<FileType>) {
         FileType::set_enabled(&picked);
         self.config.set_file_types(&picked);
-        for folder in &self.folders {
-            let _ = self.cmd_tx.send(Command::Scan(folder.id));
+        if !super::library::media_kind_shown(self.media_kind) {
+            self.media_kind = crate::types::MediaKind::All;
         }
+        self.reload_view();
     }
 
     /// Measures the library and cache on a thread, first clearing the cache
@@ -575,13 +577,18 @@ impl PicassoApp {
         heading(ui, tr("File types"));
         note(
             ui,
-            tr("Picasso adds files of the ticked types when it scans your folders."),
+            tr("Shown in the library. Scans still index every type."),
         );
-        note(ui, tr("Turning a type off removes those files from the library, with their stars, captions, and edits, when you apply the change. The files stay on disk."));
+        note(ui, tr("Turning a type off hides those files. Stars, captions, and edits stay; tick the type again to show them."));
+        note(
+            ui,
+            tr("If a type was removed from the library before, Refresh the folder once to bring those files back."),
+        );
         ui.add_space(2.0);
 
         let mut all = picked.len() == FileType::ALL.len();
         let some = !picked.is_empty() && !all;
+        let mut changed = false;
         if ui
             .add(
                 egui::Checkbox::new(&mut all, RichText::new(tr("Select all")).strong())
@@ -594,6 +601,7 @@ impl PicassoApp {
             } else {
                 Vec::new()
             };
+            changed = true;
         }
         egui::Grid::new("settings-file-types")
             .num_columns(2)
@@ -608,6 +616,7 @@ impl PicassoApp {
                             if on {
                                 picked.push(kind);
                             }
+                            changed = true;
                         }
                     });
                     ui.label(
@@ -627,11 +636,7 @@ impl PicassoApp {
             .into_iter()
             .filter(|kind| picked.contains(kind))
             .collect();
-        let can_apply = !ordered.is_empty() && ordered != self.config.file_types();
-        if ui
-            .add_enabled(can_apply, theme::primary_button(tr("Apply")))
-            .clicked()
-        {
+        if changed && !ordered.is_empty() && ordered != self.config.file_types() {
             self.apply_file_types(ordered);
         }
     }
@@ -1579,13 +1584,15 @@ fn stop_slider(
                 .layout_no_wrap(l.clone(), theme::font(11.5), egui::Color32::PLACEHOLDER)
         })
         .collect();
-    const HANDLE: f32 = 8.0;
+    // Visible thumb at 0.8× the earlier 8 pt; hit/focus pad stays larger.
+    const HANDLE: f32 = 8.0 * 0.8;
+    const HIT: f32 = 11.0;
     let label_h = galleys.first().map_or(0.0, |g| g.size().y);
-    let track_h = 2.0 * HANDLE + 4.0;
+    let track_h = 2.0 * HIT + 4.0;
     let inset = galleys
         .iter()
         .map(|g| g.size().x / 2.0)
-        .fold(HANDLE, f32::max);
+        .fold(HIT, f32::max);
     let (rect, response) = ui.allocate_exact_size(
         Vec2::new(width.max(inset * 2.0 + 40.0), track_h + label_h + 2.0),
         egui::Sense::click_and_drag(),
@@ -1663,7 +1670,7 @@ fn stop_slider(
             let reached = i as f32 <= at + 0.001;
             painter.circle_filled(
                 egui::pos2(x, y),
-                3.0,
+                3.0 * 0.8,
                 if reached {
                     theme::accent()
                 } else {
@@ -1687,7 +1694,7 @@ fn stop_slider(
         theme::focus_ring(
             ui,
             &response,
-            egui::Rect::from_center_size(egui::pos2(hx, y), Vec2::splat(2.0 * HANDLE)),
+            egui::Rect::from_center_size(egui::pos2(hx, y), Vec2::splat(2.0 * HIT)),
         );
     }
     if picked.is_some() {

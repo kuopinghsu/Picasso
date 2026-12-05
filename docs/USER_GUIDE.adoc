@@ -103,7 +103,7 @@ Explicit file operations, such as *Rename files…* and *Move to trash*, affect 
 Picasso supports JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF and camera RAW files.
 For some cameras not supported by the RAW decoder, it uses the embedded JPEG preview.
 Video formats include MP4, MOV, AVI, MKV and WebM; videos require FFmpeg and cannot be edited.
-Choose which categories to scan in *Settings → File types*.
+Choose which categories to show in *Settings → File types*; scans still index every type.
 
 == The library window
 
@@ -116,7 +116,7 @@ Each folder shows how many photos it holds.
 
 The top bar and the toolbar::
 The top bar holds the search field.
-Above the grid are the title and photo count, the sort order, and buttons that act on the selected photos.
+Above the grid are the title and photo count, the sort order, *Edited only*, *All* / *Photos* / *Videos*, and buttons that act on the selected photos.
 
 The grid::
 Thumbnails grouped by the day they were taken.
@@ -882,8 +882,8 @@ Removing a folder leaves its files on disk.
 A folder excluded while it is being scanned stops being read at once, and the scan goes on with the rest.
 
 File types::
-Which files Picasso adds: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF, camera RAW, and videos.
-Files of a type you turn off leave the library but stay on disk.
+Which files the library shows: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF, camera RAW, and videos.
+Files of a type you turn off are hidden in the library; stars, captions and edits stay, and scans still index every type.
 
 Map::
 Choose the provider used in Places and the Map panel.
@@ -1024,7 +1024,7 @@ Maps need an internet connection.
 If you picked *CARTO*, check that its key is entered in *Settings → Map*, or switch to *OpenFreeMap Liberty*.
 
 A photo is missing::
-Check that its folder is in *Settings → Folders* and not under *Excluded folders*, and that its type is ticked in *Settings → File types*.
+Check that its folder is in *Settings → Folders* and not under *Excluded folders*, that its type is ticked in *Settings → File types*, and that *All* or the matching *Photos* / *Videos* filter is selected above the grid.
 Press kbd:[F5] to rescan, and look at the files that couldn't be read in the status bar.
 
 The Mac says Picasso can't be opened::

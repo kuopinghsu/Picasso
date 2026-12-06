@@ -85,6 +85,8 @@ def select(paths, full=False):
             plan["guide"] = True
         elif path.startswith("images/"):
             plan["guide"] = True
+        elif path.startswith("docker/test/"):
+            pass  # Local Linux tests; CI runs those on its own runners.
         elif path in {"scripts/check-docs.py", "scripts/make-help.py", ".gitignore", "LICENSE"}:
             pass  # Documentation/version checks always run.
         elif path.startswith(("docs/", ".github/")) or path.endswith((".md", ".txt", ".pdf")):

@@ -285,6 +285,8 @@ CI 建置的發行版本仍以臨時（ad hoc）方式簽署，除非已設定 D
 
 - `make test`：執行 正式模式測試；可用 `make test T=backup` 依名稱篩選。
 
+- `make docker-test`：只安裝 Docker 就在 Ubuntu 22.04 執行測試，與 CI 的 Linux 檢查相同。`make docker-test T=backup` 只執行名稱相符的測試。
+
 - `make check-ci`：測試 CI 工作選擇、Git 變更比對與最終狀態檢查。
 
 - `make check-docs`：依原始碼驗證文件連結、雙語結構、指令與設定。

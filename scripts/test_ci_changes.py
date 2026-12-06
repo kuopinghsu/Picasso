@@ -34,6 +34,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_docs_do_not_start_native_builds(self):
         self.assertEqual(self.selected('README.md', 'README_zh-TW.md', 'docs/TESTING.md'), set())
+        self.assertEqual(self.selected('docker/test/Dockerfile'), set())
         self.assertEqual(self.selected('docs/USER_GUIDE_zh-TW.adoc'), {'guide'})
         self.assertEqual(self.selected('images/editor.png'), {'guide'})
         self.assertEqual(self.selected('docs/guide-zh-TW-theme.yml'), {'guide'})

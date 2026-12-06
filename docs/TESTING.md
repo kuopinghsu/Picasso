@@ -12,6 +12,8 @@ make check-docs           # links, images, make targets, scripts, and settings n
 make deny                 # security advisories and licenses of the dependencies
 make ci                   # all five of the above
 make test T=backup        # only the tests whose name contains "backup"
+make docker-test          # the same tests on Ubuntu 22.04, with only Docker
+make docker-test T=backup # only matching tests, on Ubuntu 22.04
 make corpus CORPUS=~/corpus
 ```
 

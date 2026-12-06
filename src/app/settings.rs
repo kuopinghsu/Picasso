@@ -1589,10 +1589,7 @@ fn stop_slider(
     const HIT: f32 = 11.0;
     let label_h = galleys.first().map_or(0.0, |g| g.size().y);
     let track_h = 2.0 * HIT + 4.0;
-    let inset = galleys
-        .iter()
-        .map(|g| g.size().x / 2.0)
-        .fold(HIT, f32::max);
+    let inset = galleys.iter().map(|g| g.size().x / 2.0).fold(HIT, f32::max);
     let (rect, response) = ui.allocate_exact_size(
         Vec2::new(width.max(inset * 2.0 + 40.0), track_h + label_h + 2.0),
         egui::Sense::click_and_drag(),

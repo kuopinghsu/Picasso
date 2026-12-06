@@ -283,6 +283,8 @@ The [Makefile](Makefile) provides build, test, benchmark, documentation and pack
 
 - `make test`: run release-mode tests; use `make test T=backup` to select tests by name.
 
+- `make docker-test`: run those tests in Ubuntu 22.04 with only Docker installed, as CI's Linux checks do. `make docker-test T=backup` runs the matching tests.
+
 - `make check-ci`: test CI job selection, git comparisons and the final status check.
 
 - `make check-docs`: verify documentation links, bilingual structure, commands and settings against the source.

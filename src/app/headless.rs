@@ -1001,7 +1001,8 @@ mod tests {
         window.app.selection.clear();
         window.draw(Vec::new());
         window.draw(Vec::new());
-        let (reached, unnamed) = tab_through(&mut window, 30);
+        // Past the media filters (All, Photos, Videos) to the first photo.
+        let (reached, unnamed) = tab_through(&mut window, 32);
         assert!(
             unnamed.is_empty(),
             "Tab reached controls with no name: {unnamed:?}"
@@ -1610,7 +1611,8 @@ mod tests {
         window.app.restack();
         assert_eq!(window.app.photos.len(), 1);
         // Everything Tab reaches has a name, the stack's number among them.
-        let (reached, unnamed) = tab_through(&mut window, 30);
+        // One press past the media filters and the photo, which come first.
+        let (reached, unnamed) = tab_through(&mut window, 32);
         assert!(unnamed.is_empty(), "unnamed: {unnamed:?}");
         assert!(
             reached

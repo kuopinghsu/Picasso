@@ -53,6 +53,9 @@ section of this file as the release notes.
   to 40 for the Story editor, can be typed, to a tenth of a point, or picked on a slider at 0.8×,
   1×, 1.1×, 1.3× or 1.5× of the default size; Reset puts back the defaults. Text throughout the interface,
   and the height of controls, follow the interface size.
+- `make docker-test` runs the tests in Ubuntu 22.04 with only Docker installed,
+  the system CI's Linux checks use, so Linux-only code can be tested on macOS
+  and Windows. `make docker-test T=backup` runs the matching tests.
 
 ## [0.9.6] - 2026-11-28
 

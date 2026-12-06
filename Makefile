@@ -46,7 +46,7 @@ endif
 # `make` alone builds the release binary; `make help` lists every target.
 .DEFAULT_GOAL := release
 
-.PHONY: help release debug run run-stats version fmt fmt-check check lint test corpus bench bench-check check-docs check-ci deny ci translations \
+.PHONY: help release debug run run-stats version fmt fmt-check check lint test docker-test corpus bench bench-check check-docs check-ci deny ci translations \
 	sign-identity notices release-notes guide guide-pdf user-guide-pdf theme appimage appimage-docker appimage-docker-check install uninstall world-map clean
 
 # Each target's `##` text is what `make help` prints; `##@` starts a section.
@@ -102,6 +102,33 @@ lint: ## Run Clippy on the program and its tests
 # Unit tests, as CI runs them. T limits them by name: make test T=backup
 test: ## Run every test, as CI does; T=name runs only matching ones
 	$(CARGO) test --release --locked $(T)
+
+# The same tests on Ubuntu 22.04, the system CI's Linux checks use, so
+# Linux-only code is tested on macOS or Windows with nothing installed but
+# Docker. The image in docker/test has the libraries that job installs.
+# The build stays in target/docker-test between runs; on Windows and macOS,
+# where Docker Desktop's shared folders make a Rust build several times
+# slower, it stays in a Docker volume instead, as appimage-docker does.
+# T=name runs only the matching tests. RUST_VERSION, defined with the
+# AppImage image, is the toolchain here and part of the image's tag.
+TEST_TARGET = target/docker-test
+TEST_IMAGE = picasso-test:ubuntu22.04-rust$(RUST_VERSION)
+ifeq ($(PLATFORM),windows)
+TEST_ARCH := amd64
+else
+TEST_ARCH := $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+endif
+ifeq ($(PLATFORM),linux)
+TEST_RUN = $(DOCKER_RUN)
+else
+TEST_RUN = $(DOCKER) run --rm -v picasso-docker-test-$(TEST_ARCH):/work/$(TEST_TARGET)
+endif
+docker-test: ## Run the tests in Ubuntu 22.04, as CI's Linux checks do (needs only Docker)
+	$(DOCKER) build --build-arg RUST_VERSION=$(RUST_VERSION) -t $(TEST_IMAGE) docker/test
+	$(TEST_RUN) -v "$(CURDIR):/work" -w /work \
+		-e CARGO_TARGET_DIR=$(TEST_TARGET) -e CARGO_HOME=/work/$(TEST_TARGET)/cargo \
+		$(TEST_IMAGE) bash -c "mkdir -p $(TEST_TARGET)/cargo && flock $(TEST_TARGET)/.build.lock \
+		bash -c 'cargo test --release --locked $(T)'"
 
 # Every photo and video in CORPUS through the reading checks (docs/TESTING.md).
 corpus: ## Check your own photos: make corpus CORPUS=~/corpus
@@ -176,7 +203,8 @@ GUIDE_IMAGE = picasso-guide-pdf:asciidoctor-pdf-2.3.15-noto
 # on PATH; Docker Desktop gives the files to the person, and
 # MSYS_NO_PATHCONV, in the recipes' environment for either, keeps Git Bash
 # from rewriting the container's paths. Elsewhere the files are made as the
-# person rather than root. appimage-docker runs its container the same way.
+# person rather than root. appimage-docker and docker-test run their
+# containers the same way.
 ifeq ($(PLATFORM),windows)
 DOCKER_RUN = $(DOCKER) run --rm
 export MSYS_NO_PATHCONV := 1

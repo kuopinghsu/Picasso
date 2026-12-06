@@ -1521,14 +1521,12 @@ fn empty_state(
     if media_kind != crate::types::MediaKind::All {
         if !media_kind_shown(media_kind) {
             let (title, hint) = match media_kind {
-                crate::types::MediaKind::Photos => (
-                    "No photos",
-                    "Photos are hidden in Settings → File types.",
-                ),
-                crate::types::MediaKind::Videos => (
-                    "No videos",
-                    "Videos are hidden in Settings → File types.",
-                ),
+                crate::types::MediaKind::Photos => {
+                    ("No photos", "Photos are hidden in Settings → File types.")
+                }
+                crate::types::MediaKind::Videos => {
+                    ("No videos", "Videos are hidden in Settings → File types.")
+                }
                 crate::types::MediaKind::All => unreachable!(),
             };
             return EmptyState {
@@ -1878,7 +1876,13 @@ mod tests {
     #[test]
     fn empty_search_offers_clear_search_instead_of_import() {
         for nav in [Nav::Library, Nav::Album(1), Nav::Starred, Nav::Folder(1)] {
-            let state = empty_state(&nav, "not-found", false, crate::types::MediaKind::All, false);
+            let state = empty_state(
+                &nav,
+                "not-found",
+                false,
+                crate::types::MediaKind::All,
+                false,
+            );
             assert_eq!(state.action, EmptyAction::ClearSearch);
             assert_eq!(state.title, "No results found");
             // Clearing search is useful even if a second filter is also active.
@@ -1921,7 +1925,10 @@ mod tests {
         }
         // Settings-hidden media kinds need their hints translated too.
         crate::types::FileType::set_enabled(&[crate::types::FileType::Jpeg]);
-        for media in [crate::types::MediaKind::Photos, crate::types::MediaKind::Videos] {
+        for media in [
+            crate::types::MediaKind::Photos,
+            crate::types::MediaKind::Videos,
+        ] {
             let state = empty_state(&Nav::Library, "", false, media, true);
             missing.extend(
                 [state.title, state.hint, state.button]
@@ -1937,19 +1944,47 @@ mod tests {
     #[test]
     fn empty_views_offer_actions_for_the_current_collection() {
         assert_eq!(
-            empty_state(&Nav::Library, "", false, crate::types::MediaKind::All, false).action,
+            empty_state(
+                &Nav::Library,
+                "",
+                false,
+                crate::types::MediaKind::All,
+                false
+            )
+            .action,
             EmptyAction::Import
         );
         assert_eq!(
-            empty_state(&Nav::Album(1), "", false, crate::types::MediaKind::All, false).action,
+            empty_state(
+                &Nav::Album(1),
+                "",
+                false,
+                crate::types::MediaKind::All,
+                false
+            )
+            .action,
             EmptyAction::Library
         );
         assert_eq!(
-            empty_state(&Nav::Starred, "", false, crate::types::MediaKind::All, false).action,
+            empty_state(
+                &Nav::Starred,
+                "",
+                false,
+                crate::types::MediaKind::All,
+                false
+            )
+            .action,
             EmptyAction::Library
         );
         assert_eq!(
-            empty_state(&Nav::Folder(1), "", false, crate::types::MediaKind::All, false).action,
+            empty_state(
+                &Nav::Folder(1),
+                "",
+                false,
+                crate::types::MediaKind::All,
+                false
+            )
+            .action,
             EmptyAction::Rescan
         );
         assert_eq!(
@@ -1964,7 +1999,14 @@ mod tests {
             EmptyAction::Rescan
         );
         assert_eq!(
-            empty_state(&Nav::Album(1), "  ", true, crate::types::MediaKind::All, false).action,
+            empty_state(
+                &Nav::Album(1),
+                "  ",
+                true,
+                crate::types::MediaKind::All,
+                false
+            )
+            .action,
             EmptyAction::ClearEdited
         );
         assert_eq!(

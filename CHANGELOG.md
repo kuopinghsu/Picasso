@@ -7,9 +7,12 @@ section of this file as the release notes.
 
 ### Changed
 
-- *Use the KDE Plasma color scheme*, in Settings → General on Linux or wherever a KDE
+- *Use the KDE Plasma color scheme*, in Settings → General when a KDE Plasma
   `kdeglobals` file is present, follows that scheme and keeps following it when it changes.
-  Color schemes installed for Plasma are copied into the themes folder.
+  Without that file the setting is hidden. Breeze and Oxygen stay among the ready-made themes.
+  Color schemes installed for Plasma are copied into the themes folder. A light and a dark
+  variant of one scheme are copied as one theme file. A scheme that is already a ready-made
+  theme, such as Breeze, is not copied again.
 - Theme colors use KDE Plasma's names, the same ones OxideMerge uses: the page is `background`,
   the header `bar_background`, a selected item `item_selected`, secondary text `text_dim`, and
   so on. A theme saved with the previous names still opens. Breeze, Breeze Classic, Oxygen,
@@ -37,13 +40,13 @@ section of this file as the release notes.
   of the light and dark themes, from the page and its controls to map pins, stars and the
   green of Statistics, with a picker or a hex code and see them at once on every page
   and in a small sample of the library; filter the colors by name, put back one built-in color
-  or all of them, and Cancel to undo the session. Nine ready-made themes, each with a light and a
-  dark theme, load with a click: Breeze, Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Solarized
-  and Tokyo Night. *Light theme* and *Dark theme* switch those two appearances. Twenty more theme
-  files come with the source to import: Darkroom (neutral greys for judging color), Paper, High
-  Contrast, two color-blind friendly themes (Blue & Orange for red-green color blindness, Teal &
-  Rose for blue-yellow),
-  the KDE Plasma schemes Breeze Classic, Oxygen, Oxygen Cold and Zion, Rosé Pine, and
+  or all of them, and Cancel to undo the session. Ten ready-made themes, each with a light and a
+  dark theme, load with a click: Breeze, Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Oxygen,
+  Solarized and Tokyo Night. *Light theme* and *Dark theme* switch those two appearances. Nineteen
+  more theme files come with the source to import: Darkroom (neutral greys for judging color),
+  Paper, High Contrast, two color-blind friendly themes (Blue & Orange for red-green color
+  blindness, Teal & Rose for blue-yellow), the KDE Plasma schemes Breeze Classic, Oxygen Cold and
+  Zion, Rosé Pine, and
   the rest of OxideMerge's themes: Catppuccin Frappé and Macchiato, Eldritch Abyss and Cthulhu,
   Lavender, Ocean, Slate, Solarized Bordered, Tokyo Night Storm and YInkie. Themes
   export to and import from JSON theme files, OxideMerge theme files included; theme files put

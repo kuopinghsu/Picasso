@@ -2,7 +2,7 @@
 
 Color themes for Picasso. Each file holds a `light` and a `dark` theme; loading or importing one
 sets both. **Light theme** and **Dark theme** in the editor choose which of the two is shown.
-Open **Settings → General → Edit theme colors…**: nine of them are ready-made, under
+Open **Settings → General → Edit theme colors…**: ten of them are ready-made, under
 **Themes** (marked ★ below). The others are listed there under **More themes**, and **Import…**
 reads a theme file from anywhere. Every Picasso download has these files in
 its `themes` folder: beside `picasso.exe` in the Windows `.zip`, in the Linux `.tar.gz`, in
@@ -83,7 +83,7 @@ items, and secondary and accent text at 4.5:1, as a test checks.
 | `one.json` | One ★ | One Light | One Dark |
 | `breeze.json` | Breeze ★ | Breeze Light | Breeze Dark |
 | `breeze-classic.json` | Breeze Classic | Breeze Classic | Breeze Dark |
-| `oxygen.json` | Oxygen | Oxygen | Oxygen Dark |
+| `oxygen.json` | Oxygen ★ | Oxygen | Oxygen Dark |
 | `oxygen-cold.json` | Oxygen Cold | Oxygen Cold | Oxygen Dark |
 | `zion.json` | Zion | Zion | Zion Reversed |
 | `nord.json` | Nord ★ | Snow Storm | Polar Night |
@@ -128,9 +128,12 @@ Picasso's MIT License (see `LICENSE.md`).
 The KDE themes take their colors from KDE Plasma color schemes, through the surfaces OxideMerge
 maps them onto (the page, the header, the frame, menus, the view, and the hover and pressed
 states). The theme keys use those names. Colors are adjusted where text on them was hard to
-read. On Linux, or wherever a `kdeglobals` file is present, **Use the KDE Plasma color scheme**
-in Settings follows the scheme in use. Color schemes installed for Plasma are copied into the
-themes folder of Picasso's settings folder and listed with the other theme files. Breeze and
+read. When a `kdeglobals` file is present, **Use the KDE Plasma color scheme** in Settings
+follows the scheme in use; without that file the setting is hidden. Breeze and Oxygen remain
+ready-made themes everywhere. Color schemes installed for Plasma are copied into the themes
+folder of Picasso's settings folder and listed with the other theme files. A light and a dark
+variant of one scheme are one theme file, and a scheme that is already ready-made, such as
+Breeze, is not copied again. Breeze and
 Breeze Classic come from [KDE Breeze](https://invent.kde.org/plasma/breeze) (`BreezeLight`,
 `BreezeClassic` and `BreezeDark`), by Andrew Lake, Marco Martin, Nate Graham, Noah Davis, Neal
 Gompa, David Redondo and Thomas Duckworth, under LGPL-2.0-or-later. Oxygen, Oxygen Cold and Zion

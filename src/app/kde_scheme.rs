@@ -38,9 +38,10 @@ pub fn available() -> bool {
     kdeglobals_path().is_some_and(|path| path.is_file())
 }
 
-/// The setting is offered on Linux, and anywhere a `kdeglobals` file is present.
+/// The setting is offered only when a KDE Plasma `kdeglobals` file is present.
+/// Ready-made themes such as Breeze and Oxygen are available everywhere.
 pub fn offer() -> bool {
-    cfg!(target_os = "linux") || available()
+    available()
 }
 
 /// When `kdeglobals` was last written, or none when it is not there.
@@ -84,12 +85,21 @@ fn classify(result: std::io::Result<String>) -> Read {
     }
 }
 
+/// One Plasma color scheme chosen for copying.
+struct Piece {
+    stem: String,
+    scheme: Scheme,
+}
+
 /// Copies the color schemes installed for Plasma into `folder`, as Picasso
 /// theme files. `system` is the `XDG_DATA_DIRS` scheme directories, first
 /// listed first: the first file of a name is the one those directories
 /// contribute. `user` is the scheme directory in `XDG_DATA_HOME`, and a
 /// scheme there takes priority over a system scheme of the same name.
-/// Existing files in `folder` are kept. Returns how many files were written.
+/// A light and a dark variant of one scheme, such as Breeze Light and Breeze
+/// Dark, are written as one theme file under the shared name. A scheme that
+/// is already a ready-made theme is not copied. Existing files in `folder`
+/// are kept. Returns how many files were written.
 pub fn install_into(system: &[PathBuf], user: Option<&Path>, folder: &Path) -> usize {
     let mut chosen: BTreeMap<String, PathBuf> = BTreeMap::new();
     for dir in system {
@@ -98,25 +108,112 @@ pub fn install_into(system: &[PathBuf], user: Option<&Path>, folder: &Path) -> u
     if let Some(dir) = user {
         collect_schemes(dir, &mut chosen, true);
     }
-    let mut written = 0;
+    let mut groups: BTreeMap<String, Vec<Piece>> = BTreeMap::new();
     for (stem, path) in chosen {
-        let dest = folder.join(format!("{stem}.json"));
-        if std::fs::symlink_metadata(&dest).is_ok() {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Some(scheme) = parse(&text) else {
+            continue;
+        };
+        let family = appearance_family(&scheme.theme.name).to_string();
+        groups
+            .entry(family)
+            .or_default()
+            .push(Piece { stem, scheme });
+    }
+    let ready = ready_made_names();
+    let mut written = 0;
+    for (family, pieces) in groups {
+        written += publish_group(folder, &family, &pieces, &ready);
+    }
+    written
+}
+
+/// Writes one theme file for `pieces`, which share `family`. A single light
+/// scheme and a single dark scheme are the two appearances of that theme.
+/// Anything else is copied one file per scheme, as it was chosen.
+fn publish_group(folder: &Path, family: &str, pieces: &[Piece], ready: &[String]) -> usize {
+    let lights: Vec<&Piece> = pieces.iter().filter(|piece| !piece.scheme.dark).collect();
+    let darks: Vec<&Piece> = pieces.iter().filter(|piece| piece.scheme.dark).collect();
+    if lights.len() <= 1 && darks.len() <= 1 {
+        return publish_family(
+            folder,
+            family,
+            lights.first().copied(),
+            darks.first().copied(),
+            ready,
+        );
+    }
+    pieces.iter().map(|piece| publish_stem(folder, piece)).sum()
+}
+
+/// Writes `family` with the light and dark appearances it has. A ready-made
+/// theme of that name is not written. A previous one-appearance copy of a
+/// variant is removed when it is still the file this installer wrote.
+fn publish_family(
+    folder: &Path,
+    family: &str,
+    light: Option<&Piece>,
+    dark: Option<&Piece>,
+    ready: &[String],
+) -> usize {
+    let dest = folder.join(theme_file::file_name(family));
+    let mut written = 0;
+    if !ready.iter().any(|name| name == family) && std::fs::symlink_metadata(&dest).is_err() {
+        if let Some(text) = scheme_json(
+            family,
+            light.map(|piece| &piece.scheme),
+            dark.map(|piece| &piece.scheme),
+        ) {
+            if std::fs::create_dir_all(folder).is_ok()
+                && theme_file::publish_file(&dest, &text, false).is_ok()
+            {
+                written = 1;
+            }
+        }
+    }
+    for piece in light.into_iter().chain(dark) {
+        let old = folder.join(format!("{}.json", piece.stem));
+        if old == dest {
             continue;
         }
-        let Some(text) = std::fs::read_to_string(&path).ok() else {
+        let (light, dark) = if piece.scheme.dark {
+            (None, Some(&piece.scheme))
+        } else {
+            (Some(&piece.scheme), None)
+        };
+        let Some(text) = scheme_json(&piece.scheme.theme.name, light, dark) else {
             continue;
         };
-        let Some(file) = theme_file(&text) else {
-            continue;
-        };
-        if std::fs::create_dir_all(folder).is_ok()
-            && theme_file::publish_file(&dest, &file, false).is_ok()
-        {
-            written += 1;
+        if std::fs::read_to_string(&old).ok().as_deref() == Some(text.as_str()) {
+            let _ = std::fs::remove_file(&old);
         }
     }
     written
+}
+
+/// Copies one scheme under its own file name. An existing file is kept.
+fn publish_stem(folder: &Path, piece: &Piece) -> usize {
+    let dest = folder.join(format!("{}.json", piece.stem));
+    if std::fs::symlink_metadata(&dest).is_ok() {
+        return 0;
+    }
+    let (light, dark) = if piece.scheme.dark {
+        (None, Some(&piece.scheme))
+    } else {
+        (Some(&piece.scheme), None)
+    };
+    let Some(text) = scheme_json(&piece.scheme.theme.name, light, dark) else {
+        return 0;
+    };
+    if std::fs::create_dir_all(folder).is_ok()
+        && theme_file::publish_file(&dest, &text, false).is_ok()
+    {
+        1
+    } else {
+        0
+    }
 }
 
 /// Adds the `.colors` files in `dir` to `chosen`. When `replace` is set, a
@@ -238,27 +335,81 @@ pub fn parse(text: &str) -> Option<Scheme> {
     Some(Scheme { dark, theme })
 }
 
-fn theme_file(text: &str) -> Option<String> {
-    let scheme = parse(text)?;
-    let group = if scheme.dark { "dark" } else { "light" };
-    let lines: Vec<String> = theme_file::KEYS
+/// The scheme name without a trailing light or dark variant, so Breeze Light
+/// and Breeze Dark are both Breeze. The name is kept when stripping would
+/// leave it empty.
+pub(super) fn appearance_family(name: &str) -> &str {
+    let spaced = name
+        .strip_suffix(" Light")
+        .or_else(|| name.strip_suffix(" Dark"));
+    if let Some(base) = spaced.filter(|base| !base.is_empty()) {
+        return base;
+    }
+    for suffix in ["Light", "Dark"] {
+        let Some(base) = name.strip_suffix(suffix).filter(|base| !base.is_empty()) else {
+            continue;
+        };
+        let camel = base
+            .chars()
+            .next_back()
+            .is_some_and(|last| last.is_lowercase())
+            && suffix
+                .chars()
+                .next()
+                .is_some_and(|first| first.is_uppercase());
+        if camel {
+            return base;
+        }
+    }
+    name
+}
+
+/// The names of the ready-made themes.
+pub(super) fn ready_made_names() -> Vec<String> {
+    theme_file::PRESETS
         .iter()
-        .filter_map(|key| {
-            scheme
-                .theme
-                .colors
-                .get(*key)
-                .map(|color| format!("    \"{key}\": \"{color}\""))
-        })
-        .collect();
-    if lines.is_empty() {
+        .filter_map(|text| theme_file::import(text).ok())
+        .map(|theme| theme.name().to_string())
+        .collect()
+}
+
+/// Whether `name` is a light or dark variant of a ready-made theme, such as
+/// Breeze Light beside the ready-made Breeze.
+pub(super) fn split_ready_made(name: &str, ready: &[String]) -> bool {
+    let family = appearance_family(name);
+    family != name && ready.iter().any(|item| item == family)
+}
+
+/// A theme file named `name` holding the appearances `light` and `dark` have.
+fn scheme_json(name: &str, light: Option<&Scheme>, dark: Option<&Scheme>) -> Option<String> {
+    let group = |label: &str, scheme: &Scheme| {
+        let lines: Vec<String> = theme_file::KEYS
+            .iter()
+            .filter_map(|key| {
+                scheme
+                    .theme
+                    .colors
+                    .get(*key)
+                    .map(|color| format!("    \"{key}\": \"{color}\""))
+            })
+            .collect();
+        (!lines.is_empty()).then(|| format!("  \"{label}\": {{\n{}\n  }}", lines.join(",\n")))
+    };
+    let mut groups = Vec::new();
+    if let Some(scheme) = light {
+        groups.extend(group("light", scheme));
+    }
+    if let Some(scheme) = dark {
+        groups.extend(group("dark", scheme));
+    }
+    if groups.is_empty() {
         return None;
     }
     Some(format!(
-        "{{\n  \"$schema\": \"{}\",\n  \"name\": {},\n  \"{group}\": {{\n{}\n  }}\n}}\n",
+        "{{\n  \"$schema\": \"{}\",\n  \"name\": {},\n{}\n}}\n",
         theme_file::SCHEMA,
-        serde_json::Value::from(scheme.theme.name.as_str()),
-        lines.join(",\n")
+        serde_json::Value::from(name),
+        groups.join(",\n")
     ))
 }
 
@@ -498,6 +649,7 @@ frameContrast=0.2
     #[test]
     fn a_missing_kdeglobals_is_absent() {
         assert!(matches!(read_current(), Read::Absent));
+        assert!(!offer());
     }
 
     #[test]
@@ -547,18 +699,117 @@ frameContrast=0.2
         let folder = dir.join("themes");
         let schemes = dir.join("color-schemes");
         std::fs::create_dir_all(&schemes).unwrap();
-        std::fs::write(schemes.join("BreezeDark.colors"), DARK).unwrap();
+        let sea = DARK.replace("Name=Breeze Dark", "Name=Sea Dark");
+        std::fs::write(schemes.join("SeaDark.colors"), &sea).unwrap();
         assert_eq!(install_into(&[schemes.clone()], None, &folder), 1);
-        let written = std::fs::read_to_string(folder.join("BreezeDark.json")).unwrap();
+        let written = std::fs::read_to_string(folder.join("Sea.json")).unwrap();
         let imported = super::super::theme_file::import(&written).unwrap();
-        assert_eq!(imported.name(), "Breeze Dark");
+        assert_eq!(imported.name(), "Sea");
         assert!(imported.light.is_none() && imported.dark.is_some());
         // The same scheme is already present.
         assert_eq!(install_into(&[schemes], None, &folder), 0);
         assert_eq!(
-            std::fs::read_to_string(folder.join("BreezeDark.json")).unwrap(),
+            std::fs::read_to_string(folder.join("Sea.json")).unwrap(),
             written
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_light_and_dark_variant_are_one_theme_file() {
+        let dir = std::env::temp_dir().join(format!("picasso-kde-pair-{}", std::process::id()));
+        let folder = dir.join("themes");
+        let schemes = dir.join("color-schemes");
+        std::fs::create_dir_all(&schemes).unwrap();
+        let dark = DARK
+            .replace("Name=Breeze Dark", "Name=Sea Dark")
+            .replace("ColorScheme=BreezeDark", "ColorScheme=SeaDark");
+        let light = "\
+[General]
+Name=Sea Light
+ColorScheme=SeaLight
+[Colors:Window]
+BackgroundNormal=252,252,252
+ForegroundNormal=35,38,41
+";
+        std::fs::write(schemes.join("SeaDark.colors"), &dark).unwrap();
+        std::fs::write(schemes.join("SeaLight.colors"), light).unwrap();
+        let dark_scheme = parse(&dark).unwrap();
+        let light_scheme = parse(light).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("SeaDark.json"),
+            scheme_json(&dark_scheme.theme.name, None, Some(&dark_scheme)).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("SeaLight.json"),
+            scheme_json(&light_scheme.theme.name, Some(&light_scheme), None).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(install_into(&[schemes], None, &folder), 1);
+        let imported = super::super::theme_file::import(
+            &std::fs::read_to_string(folder.join("Sea.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(imported.name(), "Sea");
+        assert!(imported.light.is_some() && imported.dark.is_some());
+        assert!(!folder.join("SeaDark.json").exists());
+        assert!(!folder.join("SeaLight.json").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn installed_breeze_variants_are_not_copied_beside_the_ready_made_theme() {
+        let dir = std::env::temp_dir().join(format!("picasso-kde-breeze-{}", std::process::id()));
+        let folder = dir.join("themes");
+        let schemes = dir.join("color-schemes");
+        std::fs::create_dir_all(&schemes).unwrap();
+        let light = DARK
+            .replace("Name=Breeze Dark", "Name=Breeze Light")
+            .replace("ColorScheme=BreezeDark", "ColorScheme=BreezeLight")
+            .replace("BackgroundNormal=35,38,41", "BackgroundNormal=252,252,252")
+            .replace("ForegroundNormal=239,240,241", "ForegroundNormal=35,38,41");
+        std::fs::write(schemes.join("BreezeDark.colors"), DARK).unwrap();
+        std::fs::write(schemes.join("BreezeLight.colors"), &light).unwrap();
+        let dark_scheme = parse(DARK).unwrap();
+        let light_scheme = parse(&light).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("BreezeDark.json"),
+            scheme_json(&dark_scheme.theme.name, None, Some(&dark_scheme)).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("BreezeLight.json"),
+            scheme_json(&light_scheme.theme.name, Some(&light_scheme), None).unwrap(),
+        )
+        .unwrap();
+        // An edited copy is not the file the installer wrote, so it stays.
+        let edited = scheme_json(&dark_scheme.theme.name, None, Some(&dark_scheme))
+            .unwrap()
+            .replace("#232629", "#111111");
+        // The edited file uses a different name path: keep a second folder's file below.
+        assert_eq!(install_into(&[schemes.clone()], None, &folder), 0);
+        assert!(!folder.join("BreezeDark.json").exists());
+        assert!(!folder.join("BreezeLight.json").exists());
+        assert!(!folder.join("Breeze.json").exists());
+        let kept = dir.join("kept");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join("BreezeDark.json"), &edited).unwrap();
+        assert_eq!(install_into(&[schemes], None, &kept), 0);
+        assert_eq!(
+            std::fs::read_to_string(kept.join("BreezeDark.json")).unwrap(),
+            edited
+        );
+        let ready = ready_made_names();
+        assert!(split_ready_made("Breeze Light", &ready));
+        assert!(split_ready_made("Breeze Dark", &ready));
+        assert!(split_ready_made("BreezeLight", &ready));
+        assert!(split_ready_made("Oxygen Dark", &ready));
+        assert!(!split_ready_made("Breeze", &ready));
+        assert!(!split_ready_made("Oxygen", &ready));
+        assert!(!split_ready_made("Breeze Classic", &ready));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -574,41 +825,42 @@ frameContrast=0.2
         }
         let user_scheme = "\
 [General]
-Name=User Breeze
+Name=User Sea
 [Colors:Window]
 BackgroundNormal=252,252,252
 ForegroundNormal=35,38,41
 ";
-        std::fs::write(first.join("BreezeDark.colors"), DARK).unwrap();
-        std::fs::write(second.join("BreezeDark.colors"), user_scheme).unwrap();
-        std::fs::write(user.join("BreezeDark.colors"), user_scheme).unwrap();
+        let sea = DARK.replace("Name=Breeze Dark", "Name=Sea Dark");
+        std::fs::write(first.join("SeaDark.colors"), &sea).unwrap();
+        std::fs::write(second.join("SeaDark.colors"), user_scheme).unwrap();
+        std::fs::write(user.join("SeaDark.colors"), user_scheme).unwrap();
         // The user's file is the oldest, and the later system directory is the newest.
         let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
         let mid = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(2_000_000);
         let new = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(3_000_000);
-        set_modified(&user.join("BreezeDark.colors"), old);
-        set_modified(&first.join("BreezeDark.colors"), mid);
-        set_modified(&second.join("BreezeDark.colors"), new);
+        set_modified(&user.join("SeaDark.colors"), old);
+        set_modified(&first.join("SeaDark.colors"), mid);
+        set_modified(&second.join("SeaDark.colors"), new);
         // Among system directories the first listed wins, so the later one does not.
         assert_eq!(install_into(&[first.clone(), second], None, &folder), 1);
-        let system_copy = std::fs::read_to_string(folder.join("BreezeDark.json")).unwrap();
+        let system_copy = std::fs::read_to_string(folder.join("Sea.json")).unwrap();
         assert_eq!(
             super::super::theme_file::import(&system_copy)
                 .unwrap()
                 .name(),
-            "Breeze Dark"
+            "Sea"
         );
         // In one pass the user's scheme is the one written, though its file is the oldest.
         let user_folder = dir.join("themes-user");
         assert_eq!(install_into(&[first], Some(&user), &user_folder), 1);
-        let written = std::fs::read_to_string(user_folder.join("BreezeDark.json")).unwrap();
+        let written = std::fs::read_to_string(user_folder.join("User Sea.json")).unwrap();
         assert_eq!(
             super::super::theme_file::import(&written).unwrap().name(),
-            "User Breeze"
+            "User Sea"
         );
         // A user's copy stays even when the source scheme is newer.
         let kept = "{\n  \"name\": \"Kept\"\n}\n";
-        let dest = user_folder.join("BreezeDark.json");
+        let dest = user_folder.join("User Sea.json");
         std::fs::write(&dest, kept).unwrap();
         set_modified(&dest, std::time::SystemTime::UNIX_EPOCH);
         assert_eq!(install_into(&[], Some(&user), &user_folder), 0);

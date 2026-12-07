@@ -573,7 +573,13 @@ enum Choice {
 
 /// The theme files of the themes folder.
 fn folder_themes() -> Vec<Entry> {
+    // Breeze Light and Breeze Dark are the ready-made Breeze theme. The
+    // editor's Light theme and Dark theme choose the appearance.
+    let ready = super::kde_scheme::ready_made_names();
     theme_file::list(&theme_file::folder())
+        .into_iter()
+        .filter(|entry| !super::kde_scheme::split_ready_made(entry.theme.name(), &ready))
+        .collect()
 }
 
 /// The theme files that come with Picasso, without the ready-made ones,
@@ -903,13 +909,20 @@ mod tests {
     fn every_ready_made_theme_loads_both_themes() {
         let all = ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);
         assert_eq!(all.presets.len(), PRESETS.len());
-        assert!(all.presets.iter().any(|preset| {
-            preset.name() == "Breeze" && preset.light.is_some() && preset.dark.is_some()
+        for wanted in ["Breeze", "Oxygen"] {
+            assert!(
+                all.presets.iter().any(|preset| {
+                    preset.name() == wanted && preset.light.is_some() && preset.dark.is_some()
+                }),
+                "{wanted}"
+            );
+        }
+        assert!(all.presets.iter().all(|preset| {
+            !matches!(
+                preset.name(),
+                "Breeze Light" | "Breeze Dark" | "Oxygen Dark"
+            )
         }));
-        assert!(all
-            .presets
-            .iter()
-            .all(|preset| preset.name() != "Breeze Light" && preset.name() != "Breeze Dark"));
         for i in 0..PRESETS.len() {
             let mut editor =
                 ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);

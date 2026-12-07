@@ -170,8 +170,8 @@ check-ci: ## Test CI job selection, comparisons, and result gating
 deny: ## Check the dependencies' advisories and licenses (needs cargo-deny)
 	$(CARGO) deny --locked check
 
-# What CI checks before it packages, so a failure shows up before a push.
-ci: fmt-check check-ci check-docs deny test bench-check ## Run the checks CI runs: formatting, docs, deny, tests, bench-check (needs cargo-deny)
+# The local checks before a push: type-check, Clippy, tests, and dependency policy.
+ci: check lint test deny ## Type-check, lint, test, and check dependency advisories and licenses (needs cargo-deny)
 
 ##@ Package
 

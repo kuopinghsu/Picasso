@@ -289,7 +289,7 @@ The [Makefile](Makefile) provides build, test, benchmark, documentation and pack
 
 - `make check-docs`: verify documentation links, bilingual structure, commands and settings against the source.
 
-- `make ci`: check Rust formatting, CI selection rules, documentation and dependencies, run tests and check benchmark limits. Requires cargo-deny.
+- `make ci`: type-check, run Clippy, run tests, and check dependency advisories and licenses. Requires cargo-deny.
 
 - `make guide` and `make guide-pdf`: build both user guides as HTML or PDF. Require Asciidoctor or Asciidoctor PDF and the fonts described in the Makefile.
 

@@ -7,6 +7,7 @@ section of this file as the release notes.
 
 ### Changed
 
+- `serde_json` is 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 - *Use the KDE Plasma color scheme*, in Settings → General when a KDE Plasma
   `kdeglobals` file is present, follows that scheme and keeps following it when it changes.
   Without that file the setting is hidden. Breeze and Oxygen stay among the ready-made themes.

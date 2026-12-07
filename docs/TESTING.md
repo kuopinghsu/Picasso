@@ -5,12 +5,14 @@ What the automated tests cover, how to run the slower checks, and what has to be
 ## Running the tests
 
 ```sh
-make fmt-check            # Rust formatting, without changing files
+make check                # type-check the program and its tests
+make lint                 # Clippy on the program and its tests
 make test                 # every unit and integration test, as CI runs them
+make deny                 # security advisories and licenses of the dependencies
+make ci                   # check, lint, test, and deny
+make fmt-check            # Rust formatting, without changing files
 make bench-check          # the performance limits, as CI runs them (docs/PERFORMANCE.md)
 make check-docs           # links, images, make targets, scripts, and settings named in the documents
-make deny                 # security advisories and licenses of the dependencies
-make ci                   # all five of the above
 make test T=backup        # only the tests whose name contains "backup"
 make docker-test          # the same tests on Ubuntu 22.04, with only Docker
 make docker-test T=backup # only matching tests, on Ubuntu 22.04

@@ -57,13 +57,14 @@ Use an unused version if its tag has already been pushed.
    git diff --check
    ```
 
-   `make ci` checks Rust formatting; documentation links, commands and settings; dependency
-   advisories, licenses and sources; release-mode tests; and benchmark limits.
-   The benchmark check uses 20,000 generated photos. See
-   [PERFORMANCE.md](PERFORMANCE.md) for its methodology and limits.
+   `make ci` type-checks the program and its tests, runs Clippy, runs the
+   release-mode tests, and checks dependency advisories, licenses and sources.
+   Clippy reports suggestions and does not fail on them.
 
    Use `make fmt` to fix formatting differences, or `make fmt-check` to check
-   formatting alone without changing files.
+   formatting alone without changing files. `make bench-check` checks the
+   performance limits with 20,000 generated photos. See
+   [PERFORMANCE.md](PERFORMANCE.md) for its methodology and limits.
 
    The release-notes command checks that the section exists, is nonempty and no
    longer says `Unreleased`. It prints the changelog portion of the notes.

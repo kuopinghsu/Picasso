@@ -291,7 +291,7 @@ CI 建置的發行版本仍以臨時（ad hoc）方式簽署，除非已設定 D
 
 - `make check-docs`：依原始碼驗證文件連結、雙語結構、指令與設定。
 
-- `make ci`：檢查 Rust 格式、CI 工作選擇規則、文件與相依套件、執行測試並檢查基準測試門檻，需要 cargo-deny。
+- `make ci`：檢查型別、執行 Clippy 與測試，並檢查相依套件的安全公告與授權，需要 cargo-deny。
 
 - `make guide` 與 `make guide-pdf`：將兩種語言的使用手冊建置為 HTML 或 PDF，需要 Asciidoctor 或 Asciidoctor PDF，以及 Makefile 說明的字型。
 

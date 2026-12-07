@@ -1,8 +1,10 @@
 # Theme files
 
 Color themes for Picasso. Each file holds a `light` and a `dark` theme; loading or importing one
-sets both. Open **Settings → General → Edit theme colors…**: eight of them are built in, under
-**Themes** (marked ★ below), and the others load with **Import…**. Every Picasso download has these files in
+sets both. **Light theme** and **Dark theme** in the editor choose which of the two is shown.
+Open **Settings → General → Edit theme colors…**: nine of them are ready-made, under
+**Themes** (marked ★ below). The others are listed there under **More themes**, and **Import…**
+reads a theme file from anywhere. Every Picasso download has these files in
 its `themes` folder: beside `picasso.exe` in the Windows `.zip`, in the Linux `.tar.gz`, in
 `/usr/share/picasso/themes` for the `.deb`, the AppImage and `make install` (under its
 `PREFIX`), and in the `.dmg` and `Picasso.app/Contents/Resources/themes` on macOS. Copy a file
@@ -79,7 +81,7 @@ items, and secondary and accent text at 4.5:1, as a test checks.
 | `colorblind-teal-rose.json` | Teal & Rose (blue-yellow safe) | Warm grey with a rose accent | Charcoal with a pink accent |
 | `github.json` | GitHub ★ | GitHub Light | GitHub Dark |
 | `one.json` | One ★ | One Light | One Dark |
-| `breeze.json` | Breeze | Breeze Light | Breeze Dark |
+| `breeze.json` | Breeze ★ | Breeze Light | Breeze Dark |
 | `breeze-classic.json` | Breeze Classic | Breeze Classic | Breeze Dark |
 | `oxygen.json` | Oxygen | Oxygen | Oxygen Dark |
 | `oxygen-cold.json` | Oxygen Cold | Oxygen Cold | Oxygen Dark |

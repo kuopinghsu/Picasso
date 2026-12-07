@@ -868,7 +868,8 @@ The default interface size is 13 pt on macOS, 10.5 pt on Windows (larger or smal
 *Edit theme colors…* opens the theme editor, where any color of the light and dark themes can be changed with a picker or a hex code, seen at once on every page.
 On Linux, or wherever a KDE Plasma `kdeglobals` file is present, *Use the KDE Plasma color scheme* follows that scheme and keeps following it when it changes.
 Color schemes installed for Plasma are copied into the themes folder and listed with the other theme files.
-*Themes* loads one of eight ready-made themes, such as Nord, Solarized or GitHub, or a theme file of the themes folder, which *Themes folder* opens.
+*Themes* loads one of nine ready-made themes, such as Breeze, Nord, Solarized or GitHub, or a theme file of the themes folder, which *Themes folder* opens.
+*Light theme* and *Dark theme* switch the two appearances of the loaded theme.
 Under *More themes* it also lists the other theme files that come with every download, among them Darkroom, whose neutral greys leave photos their own colors, and two color-blind friendly themes.
 They are in the `themes` folder of the package: beside `picasso.exe` on Windows and in the `.tar.gz`, in `Picasso.app/Contents/Resources` on macOS, and in `/usr/share/picasso` for the `.deb` and the AppImage.
 *Export…* saves both themes to one JSON theme file and *Import…* reads one back; OxideMerge theme files can be imported too.

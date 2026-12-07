@@ -903,6 +903,13 @@ mod tests {
     fn every_ready_made_theme_loads_both_themes() {
         let all = ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);
         assert_eq!(all.presets.len(), PRESETS.len());
+        assert!(all.presets.iter().any(|preset| {
+            preset.name() == "Breeze" && preset.light.is_some() && preset.dark.is_some()
+        }));
+        assert!(all
+            .presets
+            .iter()
+            .all(|preset| preset.name() != "Breeze Light" && preset.name() != "Breeze Dark"));
         for i in 0..PRESETS.len() {
             let mut editor =
                 ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), false);

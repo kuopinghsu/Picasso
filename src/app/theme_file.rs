@@ -834,7 +834,8 @@ pub fn list(dir: &Path) -> Vec<Entry> {
 /// The ready-made themes of the editor, each with a light and a dark theme:
 /// the best known of the theme files in the `themes` folder of the source
 /// (see its README for their sources). The others there are imported.
-pub const PRESETS: [&str; 8] = [
+pub const PRESETS: [&str; 9] = [
+    include_str!("../../themes/breeze.json"),
     include_str!("../../themes/catppuccin.json"),
     include_str!("../../themes/dracula.json"),
     include_str!("../../themes/github.json"),

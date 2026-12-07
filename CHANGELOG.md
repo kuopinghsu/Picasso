@@ -37,12 +37,13 @@ section of this file as the release notes.
   of the light and dark themes, from the page and its controls to map pins, stars and the
   green of Statistics, with a picker or a hex code and see them at once on every page
   and in a small sample of the library; filter the colors by name, put back one built-in color
-  or all of them, and Cancel to undo the session. Eight ready-made themes, each with a light and a
-  dark theme, load with a click: Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Solarized
-  and Tokyo Night, the same as OxideMerge's. Twenty-one more theme files come with the source to
-  import: Darkroom (neutral greys for judging color), Paper, High Contrast, two color-blind
-  friendly themes (Blue & Orange for red-green color blindness, Teal & Rose for blue-yellow),
-  the KDE Plasma schemes Breeze, Breeze Classic, Oxygen, Oxygen Cold and Zion, Rosé Pine, and
+  or all of them, and Cancel to undo the session. Nine ready-made themes, each with a light and a
+  dark theme, load with a click: Breeze, Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Solarized
+  and Tokyo Night. *Light theme* and *Dark theme* switch those two appearances. Twenty more theme
+  files come with the source to import: Darkroom (neutral greys for judging color), Paper, High
+  Contrast, two color-blind friendly themes (Blue & Orange for red-green color blindness, Teal &
+  Rose for blue-yellow),
+  the KDE Plasma schemes Breeze Classic, Oxygen, Oxygen Cold and Zion, Rosé Pine, and
   the rest of OxideMerge's themes: Catppuccin Frappé and Macchiato, Eldritch Abyss and Cthulhu,
   Lavender, Ocean, Slate, Solarized Bordered, Tokyo Night Storm and YInkie. Themes
   export to and import from JSON theme files, OxideMerge theme files included; theme files put

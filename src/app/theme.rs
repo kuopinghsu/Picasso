@@ -261,14 +261,16 @@ pub fn custom_palette(dark: bool, theme: &CustomTheme) -> Palette {
     palette
 }
 
+// Which palette is on screen, and the palettes in use, light then dark.
+// Tests keep their own on each thread, so one that changes the colors or
+// switches light and dark never changes another's.
+#[cfg(not(test))]
 static DARK_ACTIVE: AtomicBool = AtomicBool::new(false);
-
-// The palettes in use, light then dark. Tests keep their own on each thread,
-// so one that changes the colors never changes another's.
 #[cfg(not(test))]
 static ACTIVE: RwLock<[Palette; 2]> = RwLock::new([LIGHT, DARK]);
 #[cfg(test)]
 thread_local! {
+    static DARK_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static ACTIVE: std::cell::Cell<[Palette; 2]> = const { std::cell::Cell::new([LIGHT, DARK]) };
 }
 
@@ -307,7 +309,14 @@ pub fn set_custom(ctx: &egui::Context, light: &CustomTheme, dark: &CustomTheme) 
 }
 
 pub fn is_dark() -> bool {
-    DARK_ACTIVE.load(Ordering::Relaxed)
+    #[cfg(not(test))]
+    {
+        DARK_ACTIVE.load(Ordering::Relaxed)
+    }
+    #[cfg(test)]
+    {
+        DARK_ACTIVE.get()
+    }
 }
 
 pub fn bg() -> Color32 {
@@ -512,7 +521,10 @@ pub fn floating_scroll_bar(ui: &mut egui::Ui) {
 
 /// Switches every page to the light or dark palette.
 pub fn set_dark(ctx: &egui::Context, dark: bool) {
+    #[cfg(not(test))]
     DARK_ACTIVE.store(dark, Ordering::Relaxed);
+    #[cfg(test)]
+    DARK_ACTIVE.set(dark);
     ctx.set_theme(if dark {
         egui::ThemePreference::Dark
     } else {

@@ -78,8 +78,12 @@ run: release ## Build and start Picasso; ARGS adds photo folders
 	target/release/picasso $(ARGS)
 
 # Prints frame times to the terminal every five seconds (docs/PERFORMANCE.md).
+# The variable is exported by Make. A `VAR=value` prefix on the recipe is a
+# shell assignment, and on Windows make runs recipes with cmd.exe, which
+# tries to run that name as a program.
+run-stats: export PICASSO_FRAME_STATS := 1
 run-stats: ## Start Picasso printing frame times (PICASSO_FRAME_STATS=1)
-	PICASSO_FRAME_STATS=1 $(CARGO) run --release -- $(ARGS)
+	$(CARGO) run --release -- $(ARGS)
 
 version: ## Print the version in Cargo.toml
 	@echo $(VERSION)
@@ -131,12 +135,14 @@ docker-test: ## Run the tests in Ubuntu 22.04, as CI's Linux checks do (needs on
 		bash -c 'cargo test --release --locked $(T)'"
 
 # Every photo and video in CORPUS through the reading checks (docs/TESTING.md).
+# Exported by Make, like run-stats, so the path reaches cargo on cmd.exe too.
+corpus: export PICASSO_CORPUS = $(CORPUS_DIR)
 corpus: ## Check your own photos: make corpus CORPUS=~/corpus
 ifeq ($(strip $(CORPUS)),)
 	@echo "Set CORPUS to a folder of photos: make corpus CORPUS=~/corpus" >&2
 	@exit 1
 else
-	PICASSO_CORPUS='$(CORPUS_DIR)' $(CARGO) test --release --locked corpus -- --nocapture
+	$(CARGO) test --release --locked corpus -- --nocapture
 endif
 
 # Timings for a large library (see docs/PERFORMANCE.md). Sizes:
@@ -145,8 +151,11 @@ bench: ## Time a large made-up library (docs/PERFORMANCE.md)
 	$(CARGO) test --release --locked bench_large_library -- --ignored --nocapture --test-threads=1
 
 # A small run of the same timings that fails on a large regression, as CI runs it.
-bench-check: ## A small benchmark that fails past its limits, as CI runs it
-	PICASSO_BENCH_CHECK=1 PICASSO_BENCH_PHOTOS=20000 PICASSO_BENCH_FILES=500 $(MAKE) bench
+# Exported by Make, like run-stats: `VAR=value $(MAKE) bench` is not a command cmd.exe can run.
+bench-check: export PICASSO_BENCH_CHECK := 1
+bench-check: export PICASSO_BENCH_PHOTOS := 20000
+bench-check: export PICASSO_BENCH_FILES := 500
+bench-check: bench ## A small benchmark that fails past its limits, as CI runs it
 
 # Documentation against the code: links, make targets, scripts, settings, and
 # CHANGELOG.md sections (scripts/check-docs.py).

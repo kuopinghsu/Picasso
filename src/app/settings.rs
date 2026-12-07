@@ -196,9 +196,9 @@ impl PicassoApp {
     }
 
     fn apply_file_types(&mut self, picked: Vec<FileType>) {
-        FileType::set_enabled(&picked);
         self.config.set_file_types(&picked);
-        if !super::library::media_kind_shown(self.media_kind) {
+        self.shown_file_types = picked;
+        if !super::library::media_kind_shown(self.media_kind, &self.shown_file_types) {
             self.media_kind = crate::types::MediaKind::All;
         }
         self.reload_view();
@@ -427,12 +427,26 @@ impl PicassoApp {
                 }
 
                 ui.label(tr("Color theme"));
+                let scheme = self.scheme_showing().then(|| self.kde_scheme.clone()).flatten();
                 ui.horizontal_wrapped(|ui| {
                     for mode in ThemeMode::ALL {
-                        if ui
-                            .selectable_label(self.theme_mode == mode, tr(mode.label()))
-                            .clicked()
-                        {
+                        // While a scheme is on screen, the highlighted choice is its
+                        // appearance. The saved mode is left as it is.
+                        let selected = match scheme.as_ref() {
+                            Some(scheme) => match mode {
+                                ThemeMode::Dark => scheme.dark,
+                                ThemeMode::Light => !scheme.dark,
+                                ThemeMode::System => false,
+                            },
+                            None => self.theme_mode == mode,
+                        };
+                        let mut response = ui.selectable_label(selected, tr(mode.label()));
+                        if scheme.is_some() {
+                            response = response.on_hover_text(tr(
+                                "Take the colors, and the light or dark appearance, from the KDE Plasma color scheme, and follow it when it changes",
+                            ));
+                        }
+                        if response.clicked() {
                             self.set_theme_mode(ui.ctx(), mode);
                         }
                     }
@@ -441,7 +455,12 @@ impl PicassoApp {
                 ui.label(tr("Theme colors"));
                 ui.horizontal_wrapped(|ui| {
                     let (light, dark) = &self.custom_theme;
-                    let name = if !light.name.is_empty() {
+                    let scheme_name = self.kde_scheme.as_ref().and_then(|scheme| {
+                        (!scheme.theme.name.is_empty()).then(|| scheme.theme.name.clone())
+                    });
+                    let name = if let Some(name) = scheme_name.as_deref() {
+                        name
+                    } else if !light.name.is_empty() {
                         light.name.as_str()
                     } else if !dark.name.is_empty() {
                         dark.name.as_str()
@@ -462,6 +481,17 @@ impl PicassoApp {
                         self.open_theme_editor();
                     }
                 });
+                if super::kde_scheme::offer() {
+                    let mut follow = self.kde_colors;
+                    let response = ui
+                        .checkbox(&mut follow, tr("Use the KDE Plasma color scheme"))
+                        .on_hover_text(tr(
+                            "Take the colors, and the light or dark appearance, from the KDE Plasma color scheme, and follow it when it changes",
+                        ));
+                    if response.changed() {
+                        self.set_kde_colors(ui.ctx(), follow);
+                    }
+                }
             });
 
         heading(ui, tr("Fonts"));

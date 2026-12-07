@@ -23,7 +23,8 @@ pub(super) struct Scheme {
 }
 
 /// The `kdeglobals` file of the KDE Plasma session: in `$XDG_CONFIG_HOME`,
-/// else `~/.config`. Tests are given a path that is not a file, so they never
+/// else `~/.config`. On Windows the home directory is `%USERPROFILE%` when
+/// `HOME` is unset. Tests are given a path that is not a file, so they never
 /// follow the color scheme of the machine they run on.
 pub fn kdeglobals_path() -> Option<PathBuf> {
     if cfg!(test) {
@@ -47,19 +48,48 @@ pub fn modified() -> Option<std::time::SystemTime> {
     std::fs::metadata(kdeglobals_path()?).ok()?.modified().ok()
 }
 
-/// The color scheme in use, or none when `kdeglobals` has no window color.
-pub fn current() -> Option<Scheme> {
-    let text = std::fs::read_to_string(kdeglobals_path()?).ok()?;
-    parse(&text)
+/// What a read of `kdeglobals` produced. A read that fails while the file is
+/// still there is [`Read::Unread`], so the colors already on screen stay and
+/// the next look tries again. [`Read::Absent`] is a file that is missing, is
+/// not UTF-8 text, or has no window color. Those stay as they are until the
+/// file changes.
+pub enum Read {
+    Scheme(Scheme),
+    Absent,
+    Unread,
+}
+
+/// The color scheme in `kdeglobals`.
+pub fn read_current() -> Read {
+    let Some(path) = kdeglobals_path() else {
+        return Read::Absent;
+    };
+    classify(std::fs::read_to_string(path))
+}
+
+/// A missing file and a file that is not UTF-8 text have no scheme to follow.
+/// Any other error may be transient, so the next look tries again.
+fn classify(result: std::io::Result<String>) -> Read {
+    match result {
+        Ok(text) => parse(&text).map_or(Read::Absent, Read::Scheme),
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData
+            ) =>
+        {
+            Read::Absent
+        }
+        Err(_) => Read::Unread,
+    }
 }
 
 /// Copies the color schemes installed for Plasma into `folder`, as Picasso
 /// theme files. `system` is the `XDG_DATA_DIRS` scheme directories, first
 /// listed first: the first file of a name is the one those directories
 /// contribute. `user` is the scheme directory in `XDG_DATA_HOME`, and a
-/// scheme there replaces a system scheme of the same name. A theme file
-/// already in `folder` is left as it is when it is newer than the scheme
-/// that won, so an edit of it stays. Returns how many files were written.
+/// scheme there takes priority over a system scheme of the same name.
+/// Existing files in `folder` are kept. Returns how many files were written.
 pub fn install_into(system: &[PathBuf], user: Option<&Path>, folder: &Path) -> usize {
     let mut chosen: BTreeMap<String, PathBuf> = BTreeMap::new();
     for dir in system {
@@ -70,19 +100,19 @@ pub fn install_into(system: &[PathBuf], user: Option<&Path>, folder: &Path) -> u
     }
     let mut written = 0;
     for (stem, path) in chosen {
+        let dest = folder.join(format!("{stem}.json"));
+        if std::fs::symlink_metadata(&dest).is_ok() {
+            continue;
+        }
         let Some(text) = std::fs::read_to_string(&path).ok() else {
             continue;
         };
         let Some(file) = theme_file(&text) else {
             continue;
         };
-        let dest = folder.join(format!("{stem}.json"));
-        if let Ok(existing) = std::fs::read_to_string(&dest) {
-            if existing == file || !source_newer(&path, &dest) {
-                continue;
-            }
-        }
-        if std::fs::create_dir_all(folder).is_ok() && std::fs::write(&dest, file).is_ok() {
+        if std::fs::create_dir_all(folder).is_ok()
+            && theme_file::publish_file(&dest, &file, false).is_ok()
+        {
             written += 1;
         }
     }
@@ -180,15 +210,9 @@ pub fn parse(text: &str) -> Option<Scheme> {
         let accent = over(c, window);
         set(&mut ui, "accent", accent);
         set(&mut ui, "item_selected", mix(view, accent, 0.5));
-        if let Some(label) = get("Selection", "ForegroundNormal") {
-            let label = over(label, accent);
-            let label = if contrast(label, accent) >= 2.0 {
-                label
-            } else {
-                readable_on(accent, label, 3.0)
-            };
-            set(&mut ui, "accent_text", label);
-        }
+        let label = get("Selection", "ForegroundNormal").unwrap_or(fg);
+        let label = readable_on(accent, over(label, accent), 4.5);
+        set(&mut ui, "accent_text", label);
     }
     for (key, color) in [
         ("success", get("View", "ForegroundPositive")),
@@ -247,30 +271,34 @@ fn scheme_sources() -> (Vec<PathBuf>, Option<PathBuf>) {
         .map(|d| d.to_string_lossy().into_owned())
         .unwrap_or_else(|| "/usr/local/share:/usr/share".to_string());
     for dir in std::env::split_paths(&data_dirs) {
-        system.push(dir.join("color-schemes"));
+        // An empty or relative entry would read a `color-schemes` folder in
+        // the current directory. XDG directories are absolute.
+        if dir.is_absolute() {
+            system.push(dir.join("color-schemes"));
+        }
     }
     let user = data_home().map(|home| home.join("color-schemes"));
     (system, user)
 }
 
 fn data_home() -> Option<PathBuf> {
-    std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/share")))
+    absolute_dir("XDG_DATA_HOME").or_else(|| home_dir().map(|home| home.join(".local/share")))
 }
 
 fn config_dir() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".config")))
+    absolute_dir("XDG_CONFIG_HOME").or_else(|| home_dir().map(|home| home.join(".config")))
 }
 
-fn source_newer(source: &Path, dest: &Path) -> bool {
-    let source = std::fs::metadata(source).and_then(|meta| meta.modified());
-    let dest = std::fs::metadata(dest).and_then(|meta| meta.modified());
-    matches!((source, dest), (Ok(source), Ok(dest)) if source > dest)
+/// `$HOME`, or on Windows `%USERPROFILE%` when `HOME` is unset. A relative
+/// value is ignored, so it cannot name a folder in the current directory.
+fn home_dir() -> Option<PathBuf> {
+    absolute_dir("HOME").or_else(|| cfg!(windows).then(|| absolute_dir("USERPROFILE")).flatten())
+}
+
+fn absolute_dir(key: &str) -> Option<PathBuf> {
+    std::env::var_os(key)
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute())
 }
 
 /// The `[Colors:…]` groups, by group and key. `[Colors:Header][Inactive]` is
@@ -468,6 +496,21 @@ frameContrast=0.2
 ";
 
     #[test]
+    fn a_missing_kdeglobals_is_absent() {
+        assert!(matches!(read_current(), Read::Absent));
+    }
+
+    #[test]
+    fn text_that_is_not_utf8_is_absent_and_a_failed_read_is_tried_again() {
+        let invalid = std::io::Error::new(std::io::ErrorKind::InvalidData, "not utf-8");
+        assert!(matches!(classify(Err(invalid)), Read::Absent));
+        let missing = std::io::Error::new(std::io::ErrorKind::NotFound, "gone");
+        assert!(matches!(classify(Err(missing)), Read::Absent));
+        let busy = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "busy");
+        assert!(matches!(classify(Err(busy)), Read::Unread));
+    }
+
+    #[test]
     fn a_dark_scheme_maps_its_window_header_and_hover() {
         let scheme = parse(DARK).unwrap();
         assert!(scheme.dark);
@@ -478,7 +521,14 @@ frameContrast=0.2
         assert_eq!(p.field, eframe::egui::Color32::from_rgb(27, 30, 32));
         assert_ne!(p.bg, eframe::egui::Color32::from_rgb(1, 2, 3));
         assert_eq!(p.button, eframe::egui::Color32::from_rgb(61, 174, 233));
-        assert_eq!(p.on_button, eframe::egui::Color32::from_rgb(252, 252, 252));
+        let [r, g, b, _] = p.on_button.to_array();
+        assert!(contrast([r, g, b, 255], [61, 174, 233, 255]) >= 4.5);
+
+        let without_label = DARK.replace("ForegroundNormal=252,252,252", "");
+        let scheme = parse(&without_label).unwrap();
+        let p = super::super::theme::custom_palette(true, &scheme.theme);
+        let [r, g, b, _] = p.on_button.to_array();
+        assert!(contrast([r, g, b, 255], [61, 174, 233, 255]) >= 4.5);
     }
 
     #[test]
@@ -492,7 +542,7 @@ frameContrast=0.2
     }
 
     #[test]
-    fn installed_schemes_are_copied_into_the_themes_folder_and_a_newer_copy_stays() {
+    fn installed_schemes_are_copied_into_themes_folder_once() {
         let dir = std::env::temp_dir().join(format!("picasso-kde-schemes-{}", std::process::id()));
         let folder = dir.join("themes");
         let schemes = dir.join("color-schemes");
@@ -503,7 +553,7 @@ frameContrast=0.2
         let imported = super::super::theme_file::import(&written).unwrap();
         assert_eq!(imported.name(), "Breeze Dark");
         assert!(imported.light.is_none() && imported.dark.is_some());
-        // Written again with nothing newer, the copy stays and is not rewritten.
+        // The same scheme is already present.
         assert_eq!(install_into(&[schemes], None, &folder), 0);
         assert_eq!(
             std::fs::read_to_string(folder.join("BreezeDark.json")).unwrap(),
@@ -556,11 +606,11 @@ ForegroundNormal=35,38,41
             super::super::theme_file::import(&written).unwrap().name(),
             "User Breeze"
         );
-        // An edit of the theme file newer than the user's scheme stays.
+        // A user's copy stays even when the source scheme is newer.
         let kept = "{\n  \"name\": \"Kept\"\n}\n";
         let dest = user_folder.join("BreezeDark.json");
         std::fs::write(&dest, kept).unwrap();
-        set_modified(&dest, new);
+        set_modified(&dest, std::time::SystemTime::UNIX_EPOCH);
         assert_eq!(install_into(&[], Some(&user), &user_folder), 0);
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), kept);
         std::fs::remove_dir_all(&dir).unwrap();

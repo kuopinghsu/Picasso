@@ -14,8 +14,8 @@ listed under **Themes** too. To change a theme, edit it there and **Export…** 
 ```json
 {
   "name": "Darkroom",
-  "light": { "bg": "#F2F2F2", "accent": "#24599A" },
-  "dark": { "bg": "#1C1C1C", "stage": "#121212" }
+  "light": { "background": "#F2F2F2", "accent": "#24599A" },
+  "dark": { "background": "#1C1C1C", "stage": "#121212" }
 }
 ```
 
@@ -23,40 +23,41 @@ Colors are `#RRGGBB`. [`docs/theme.schema.json`](../docs/theme.schema.json) is t
 the format; with `"$schema"` pointing to it, as exported files and the files here do, editors
 such as VS Code complete the keys and check the colors. A color left out keeps Picasso's built-in color for that theme, so a theme
 may name only what it changes; an unknown key is refused, as it is most likely a typing mistake.
+A theme written with the previous names (`bg`, `toolbar`, `select`, and the rest) still opens.
 The keys, in the order the editor lists them:
 
 | Key | Colors |
 |-----|--------|
-| `bg` | The library page and dialogs |
-| `toolbar` | The header and the viewer toolbar |
+| `background` | The library page and dialogs |
+| `bar_background` | The header and the viewer toolbar |
 | `tray` | The status bar at the bottom of the library |
 | `sidebar` | The folder list, side panels, and the editor |
 | `stage` | Behind the photo in the viewer |
 | `well` | Inset areas such as the histogram and the curve graph |
-| `select` | Selected items |
-| `hover` | Items under the pointer |
+| `item_selected` | Selected items |
+| `item_hover` | Items under the pointer |
 | `placeholder` | Photos not loaded yet |
 | `text` | Text |
-| `muted` | Secondary text |
-| `hairline` | Dividers |
+| `text_dim` | Secondary text |
+| `border` | Dividers |
 | `accent` | Text, outlines, and charts in the accent color |
 | `button` | Primary buttons and the keyboard focus ring |
-| `on_button` | Text on primary buttons |
-| `window` | Menus and floating windows |
-| `field` | Text fields |
-| `faint` | Stripes of striped lists |
+| `accent_text` | Text on primary buttons |
+| `menu_background` | Menus and floating windows |
+| `view_background` | Text fields |
+| `view_background_alt` | Stripes of striped lists |
 | `selection` | Selected text |
 | `control` | Buttons at rest |
 | `control_fill` | Checkboxes and slider rails |
-| `control_line` | Button outlines |
+| `border_strong` | Button outlines |
 | `control_hover`, `control_hover_line` | A button under the pointer, and its outline |
-| `control_active`, `control_active_line` | A button being pressed, and its outline |
+| `control_pressed`, `control_active_line` | A button being pressed, and its outline |
 | `danger` | Errors, warnings, and buttons that delete, with white text on them |
 | `pin` | Map pins and everything about where photos were taken |
-| `gold` | Places with photos on the travel map, and the marks that lead there |
-| `green` | Statistics, from its sidebar icon to its charts |
+| `warning` | Places with photos on the travel map, and the marks that lead there |
+| `success` | Statistics, from its sidebar icon to its charts |
 | `star` | Stars |
-| `folder` | Folder icons |
+| `folder_icon` | Folder icons |
 | `album` | Albums |
 
 Picasso also imports OxideMerge theme files, mapping their interface colors to these.
@@ -122,8 +123,12 @@ bluish green of Statistics.
 Darkroom, Paper, High Contrast and the color-blind friendly themes were made for Picasso, under
 Picasso's MIT License (see `LICENSE.md`).
 
-The KDE themes take their colors from KDE Plasma color schemes, converted with the mapping
-Picasso uses for OxideMerge theme files, adjusted where text on them was hard to read. Breeze and
+The KDE themes take their colors from KDE Plasma color schemes, through the surfaces OxideMerge
+maps them onto (the page, the header, the frame, menus, the view, and the hover and pressed
+states). The theme keys use those names. Colors are adjusted where text on them was hard to
+read. On Linux, or wherever a `kdeglobals` file is present, **Use the KDE Plasma color scheme**
+in Settings follows the scheme in use. Color schemes installed for Plasma are copied into the
+themes folder of Picasso's settings folder and listed with the other theme files. Breeze and
 Breeze Classic come from [KDE Breeze](https://invent.kde.org/plasma/breeze) (`BreezeLight`,
 `BreezeClassic` and `BreezeDark`), by Andrew Lake, Marco Martin, Nate Graham, Noah Davis, Neal
 Gompa, David Redondo and Thomas Duckworth, under LGPL-2.0-or-later. Oxygen, Oxygen Cold and Zion

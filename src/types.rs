@@ -1,7 +1,6 @@
 //! Library records shared by the database, the scanner, and the UI.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Video extensions Picasso indexes and plays through FFmpeg.
 pub const VIDEO_EXTS: &[&str] = &[
@@ -229,8 +228,8 @@ pub fn is_media_path(path: &Path) -> bool {
 }
 
 /// Whether Settings → File types currently shows this path in the library.
-pub fn type_shown(path: &Path) -> bool {
-    FileType::of(path).is_some_and(FileType::enabled)
+pub fn type_shown(path: &Path, shown: &[FileType]) -> bool {
+    FileType::of(path).is_some_and(|kind| shown.contains(&kind))
 }
 
 /// Quick filter on the library grid: photos, videos, or both.
@@ -278,9 +277,6 @@ pub enum FileType {
     Raw,
     Video,
 }
-
-/// Bit per [`FileType`] that the library shows; all of them by default.
-static ENABLED_TYPES: AtomicU32 = AtomicU32::new(u32::MAX);
 
 impl FileType {
     pub const ALL: [FileType; 9] = [
@@ -347,25 +343,6 @@ impl FileType {
         FileType::ALL
             .into_iter()
             .find(|kind| extension_in(path, kind.extensions()))
-    }
-
-    fn bit(self) -> u32 {
-        1 << FileType::ALL
-            .iter()
-            .position(|kind| *kind == self)
-            .unwrap_or(0)
-    }
-
-    pub fn enabled(self) -> bool {
-        ENABLED_TYPES.load(Ordering::Relaxed) & self.bit() != 0
-    }
-
-    /// Sets the types the library shows from now on.
-    pub fn set_enabled(types: &[FileType]) {
-        ENABLED_TYPES.store(
-            types.iter().fold(0, |bits, kind| bits | kind.bit()),
-            Ordering::Relaxed,
-        );
     }
 }
 
@@ -792,15 +769,14 @@ mod tests {
 
     #[test]
     fn file_types_filter_the_library_without_stopping_scans() {
-        FileType::set_enabled(&[FileType::Jpeg]);
+        let shown = [FileType::Jpeg];
         assert!(is_media_path(Path::new("clip.mp4")));
         assert!(is_media_path(Path::new("shot.NEF")));
-        assert!(type_shown(Path::new("a.jpg")));
-        assert!(!type_shown(Path::new("clip.mp4")));
-        assert!(!type_shown(Path::new("shot.NEF")));
-        FileType::set_enabled(&FileType::ALL);
-        assert!(type_shown(Path::new("clip.mp4")));
-        assert!(type_shown(Path::new("shot.NEF")));
+        assert!(type_shown(Path::new("a.jpg"), &shown));
+        assert!(!type_shown(Path::new("clip.mp4"), &shown));
+        assert!(!type_shown(Path::new("shot.NEF"), &shown));
+        assert!(type_shown(Path::new("clip.mp4"), &FileType::ALL));
+        assert!(type_shown(Path::new("shot.NEF"), &FileType::ALL));
     }
 
     #[test]

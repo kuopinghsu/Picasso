@@ -690,6 +690,37 @@ mod tests {
     }
 
     #[test]
+    fn a_loaded_theme_previews_without_changing_kde_until_done() {
+        use super::super::{kde_scheme, theme, theme_editor::Outcome};
+
+        let (_scratch, mut window) = library("theme-editor-kde", 1);
+        let scheme = kde_scheme::parse(
+            "[Colors:Window]\nBackgroundNormal=33,37,41\nForegroundNormal=252,252,252\n",
+        )
+        .unwrap();
+        let background = egui::Color32::from_rgb(33, 37, 41);
+        window.app.kde_colors = true;
+        window.app.config.set("kde_colors", true);
+        window.app.kde_scheme = Some(scheme);
+        window.app.kde_stamp = Some(None);
+        window.app.apply_shown_colors(&window.ctx);
+
+        for outcome in [Outcome::Cancel, Outcome::Done] {
+            window.app.open_theme_editor();
+            window.app.theme_editor.as_mut().unwrap().load_preset(0);
+            window.draw(Vec::new());
+            assert_eq!(window.app.config.flag("kde_colors"), Some(true));
+            assert_ne!(theme::bg(), background);
+
+            window.app.close_theme_editor(&window.ctx, outcome);
+            let following = outcome == Outcome::Cancel;
+            assert_eq!(window.app.config.flag("kde_colors"), Some(following));
+            assert_eq!(window.app.scheme_showing(), following);
+            assert_eq!(theme::bg() == background, following);
+        }
+    }
+
+    #[test]
     fn settings_pages_share_a_frame_in_every_language() {
         let (_scratch, mut window) = library("settings-layout", 1);
         window.app.map_source = crate::geo::MapSource::CartoPositron;

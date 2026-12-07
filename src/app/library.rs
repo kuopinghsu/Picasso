@@ -8,7 +8,8 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Vec2};
 
 use crate::i18n::{tr, trf};
 use crate::types::{
-    day_key, file_extension, folder_label, format_bytes, format_day, format_month, Nav, Photo, Sort,
+    day_key, file_extension, folder_label, format_bytes, format_day, format_month, FileType,
+    MediaKind, Nav, Photo, Sort,
 };
 
 use super::theme::{self, THUMB_RADIUS, WHITE};
@@ -1013,7 +1014,7 @@ impl PicassoApp {
                 );
                 let mut kind = self.media_kind;
                 for choice in crate::types::MediaKind::ALL {
-                    let available = media_kind_shown(choice);
+                    let available = media_kind_shown(choice, &self.shown_file_types);
                     let chosen = kind == choice;
                     let response = ui
                         .add_enabled_ui(available, |ui| {
@@ -1424,6 +1425,7 @@ impl PicassoApp {
                 self.edited_only,
                 self.media_kind,
                 filtered_out,
+                &self.shown_file_types,
             );
             ui.label(
                 egui::RichText::new(tr(state.title))
@@ -1485,13 +1487,11 @@ struct EmptyState {
     action: EmptyAction,
 }
 
-pub(super) fn media_kind_shown(kind: crate::types::MediaKind) -> bool {
+pub(super) fn media_kind_shown(kind: MediaKind, shown: &[FileType]) -> bool {
     match kind {
         crate::types::MediaKind::All => true,
-        crate::types::MediaKind::Photos => crate::types::FileType::ALL
-            .iter()
-            .any(|file| *file != crate::types::FileType::Video && file.enabled()),
-        crate::types::MediaKind::Videos => crate::types::FileType::Video.enabled(),
+        MediaKind::Photos => shown.iter().any(|file| *file != FileType::Video),
+        MediaKind::Videos => shown.contains(&FileType::Video),
     }
 }
 
@@ -1501,6 +1501,7 @@ fn empty_state(
     edited_only: bool,
     media_kind: crate::types::MediaKind,
     filtered_out: bool,
+    shown: &[FileType],
 ) -> EmptyState {
     if !search.trim().is_empty() {
         return EmptyState {
@@ -1519,7 +1520,7 @@ fn empty_state(
         };
     }
     if media_kind != crate::types::MediaKind::All {
-        if !media_kind_shown(media_kind) {
+        if !media_kind_shown(media_kind, shown) {
             let (title, hint) = match media_kind {
                 crate::types::MediaKind::Photos => {
                     ("No photos", "Photos are hidden in Settings → File types.")
@@ -1880,14 +1881,23 @@ mod tests {
                 &nav,
                 "not-found",
                 false,
-                crate::types::MediaKind::All,
+                MediaKind::All,
                 false,
+                &FileType::ALL,
             );
             assert_eq!(state.action, EmptyAction::ClearSearch);
             assert_eq!(state.title, "No results found");
             // Clearing search is useful even if a second filter is also active.
             assert_eq!(
-                empty_state(&nav, "not-found", true, crate::types::MediaKind::All, false).action,
+                empty_state(
+                    &nav,
+                    "not-found",
+                    true,
+                    MediaKind::All,
+                    false,
+                    &FileType::ALL
+                )
+                .action,
                 EmptyAction::ClearSearch
             );
         }
@@ -1908,14 +1918,14 @@ mod tests {
         let mut missing = Vec::new();
         for nav in &navs {
             for (search, edited, media, filtered) in [
-                ("", false, crate::types::MediaKind::All, false),
-                ("", true, crate::types::MediaKind::All, false),
-                ("x", false, crate::types::MediaKind::All, false),
-                ("", false, crate::types::MediaKind::Photos, false),
-                ("", false, crate::types::MediaKind::Videos, false),
-                ("", false, crate::types::MediaKind::All, true),
+                ("", false, MediaKind::All, false),
+                ("", true, MediaKind::All, false),
+                ("x", false, MediaKind::All, false),
+                ("", false, MediaKind::Photos, false),
+                ("", false, MediaKind::Videos, false),
+                ("", false, MediaKind::All, true),
             ] {
-                let state = empty_state(nav, search, edited, media, filtered);
+                let state = empty_state(nav, search, edited, media, filtered, &FileType::ALL);
                 missing.extend(
                     [state.title, state.hint, state.button]
                         .into_iter()
@@ -1924,19 +1934,18 @@ mod tests {
             }
         }
         // Settings-hidden media kinds need their hints translated too.
-        crate::types::FileType::set_enabled(&[crate::types::FileType::Jpeg]);
-        for media in [
-            crate::types::MediaKind::Photos,
-            crate::types::MediaKind::Videos,
-        ] {
-            let state = empty_state(&Nav::Library, "", false, media, true);
+        for media in [MediaKind::Photos, MediaKind::Videos] {
+            let shown = match media {
+                MediaKind::Photos => FileType::Video,
+                _ => FileType::Jpeg,
+            };
+            let state = empty_state(&Nav::Library, "", false, media, true, &[shown]);
             missing.extend(
                 [state.title, state.hint, state.button]
                     .into_iter()
                     .filter(|text| tr(text) == *text),
             );
         }
-        crate::types::FileType::set_enabled(&crate::types::FileType::ALL);
         crate::i18n::set_for_thread(None);
         assert!(missing.is_empty(), "{missing:?}");
     }
@@ -1948,8 +1957,9 @@ mod tests {
                 &Nav::Library,
                 "",
                 false,
-                crate::types::MediaKind::All,
-                false
+                MediaKind::All,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::Import
@@ -1959,8 +1969,9 @@ mod tests {
                 &Nav::Album(1),
                 "",
                 false,
-                crate::types::MediaKind::All,
-                false
+                MediaKind::All,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::Library
@@ -1970,8 +1981,9 @@ mod tests {
                 &Nav::Starred,
                 "",
                 false,
-                crate::types::MediaKind::All,
-                false
+                MediaKind::All,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::Library
@@ -1981,8 +1993,9 @@ mod tests {
                 &Nav::Folder(1),
                 "",
                 false,
-                crate::types::MediaKind::All,
-                false
+                MediaKind::All,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::Rescan
@@ -1992,8 +2005,9 @@ mod tests {
                 &Nav::Dir("photos".into()),
                 "",
                 false,
-                crate::types::MediaKind::All,
-                false
+                MediaKind::All,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::Rescan
@@ -2003,8 +2017,9 @@ mod tests {
                 &Nav::Album(1),
                 "  ",
                 true,
-                crate::types::MediaKind::All,
-                false
+                MediaKind::All,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::ClearEdited
@@ -2014,8 +2029,9 @@ mod tests {
                 &Nav::Library,
                 "",
                 false,
-                crate::types::MediaKind::Photos,
-                false
+                MediaKind::Photos,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::ClearMedia
@@ -2025,29 +2041,37 @@ mod tests {
                 &Nav::Library,
                 "",
                 false,
-                crate::types::MediaKind::Videos,
-                false
+                MediaKind::Videos,
+                false,
+                &FileType::ALL,
             )
             .action,
             EmptyAction::ClearMedia
         );
         assert_eq!(
-            empty_state(&Nav::Library, "", false, crate::types::MediaKind::All, true).action,
+            empty_state(
+                &Nav::Library,
+                "",
+                false,
+                MediaKind::All,
+                true,
+                &FileType::ALL
+            )
+            .action,
             EmptyAction::FileTypes
         );
-        crate::types::FileType::set_enabled(&[crate::types::FileType::Jpeg]);
         assert_eq!(
             empty_state(
                 &Nav::Library,
                 "",
                 false,
-                crate::types::MediaKind::Videos,
-                true
+                MediaKind::Videos,
+                true,
+                &[FileType::Jpeg],
             )
             .action,
             EmptyAction::FileTypes
         );
-        crate::types::FileType::set_enabled(&crate::types::FileType::ALL);
     }
 
     fn photo(name: &str, taken_at: i64) -> Photo {

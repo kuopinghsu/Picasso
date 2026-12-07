@@ -7,8 +7,8 @@
 //! ```json
 //! {
 //!   "name": "Darkroom",
-//!   "light": { "bg": "#F4F4F4", "accent": "#2F6FB0" },
-//!   "dark": { "bg": "#1A1A1A", "stage": "#121212" }
+//!   "light": { "background": "#F4F4F4", "accent": "#2F6FB0" },
+//!   "dark": { "background": "#1A1A1A", "stage": "#121212" }
 //! }
 //! ```
 //!
@@ -40,40 +40,65 @@ const MAX_FILE: u64 = 1 << 20;
 
 /// The colors of a theme by their key, in the order of [`slots`].
 pub const KEYS: [&str; 33] = [
-    "bg",
-    "toolbar",
+    "background",
+    "bar_background",
     "tray",
     "sidebar",
     "stage",
     "well",
-    "select",
-    "hover",
+    "item_selected",
+    "item_hover",
     "placeholder",
     "text",
-    "muted",
-    "hairline",
+    "text_dim",
+    "border",
     "accent",
     "button",
-    "on_button",
-    "window",
-    "field",
-    "faint",
+    "accent_text",
+    "menu_background",
+    "view_background",
+    "view_background_alt",
     "selection",
     "control",
     "control_fill",
-    "control_line",
+    "border_strong",
     "control_hover",
     "control_hover_line",
-    "control_active",
+    "control_pressed",
     "control_active_line",
     "danger",
     "pin",
-    "gold",
-    "green",
+    "warning",
+    "success",
     "star",
-    "folder",
+    "folder_icon",
     "album",
 ];
+
+/// Earlier names of keys that were renamed to match OxideMerge's KDE Plasma
+/// theme keys. Read so a theme saved before the rename still loads; files
+/// are written with the names in [`KEYS`].
+fn canonical_key(key: &str) -> Option<&'static str> {
+    let name = match key {
+        "bg" => "background",
+        "toolbar" => "bar_background",
+        "select" => "item_selected",
+        "hover" => "item_hover",
+        "muted" => "text_dim",
+        "hairline" => "border",
+        "on_button" => "accent_text",
+        "window" => "menu_background",
+        "field" => "view_background",
+        "faint" => "view_background_alt",
+        "control_line" => "border_strong",
+        "control_active" => "control_pressed",
+        "gold" => "warning",
+        "green" => "success",
+        "folder" => "folder_icon",
+        other => other,
+    };
+    KEYS.iter().copied().find(|key| *key == name)
+}
 
 /// The colors of `p`, in the order of [`KEYS`].
 pub fn slots(p: &mut Palette) -> [&mut Color32; KEYS.len()] {
@@ -122,38 +147,38 @@ pub fn colors(mut p: Palette) -> [Color32; KEYS.len()] {
 /// English name of the color of `key`, translated with `tr` where shown.
 pub fn label(key: &str) -> &'static str {
     match key {
-        "bg" => "Page background",
-        "toolbar" => "Header and toolbars",
+        "background" => "Page background",
+        "bar_background" => "Header and toolbars",
         "tray" => "Status bar",
         "sidebar" => "Side panels",
         "stage" => "Behind the photo",
         "well" => "Charts and graphs",
-        "select" => "Selected item",
-        "hover" => "Item under the pointer",
+        "item_selected" => "Selected item",
+        "item_hover" => "Item under the pointer",
         "placeholder" => "Photo not loaded yet",
         "text" => "Text",
-        "muted" => "Secondary text",
-        "hairline" => "Dividers",
+        "text_dim" => "Secondary text",
+        "border" => "Dividers",
         "accent" => "Accent",
         "button" => "Primary buttons",
-        "on_button" => "Text on primary buttons",
-        "window" => "Menus and windows",
-        "field" => "Text fields",
-        "faint" => "List stripes",
+        "accent_text" => "Text on primary buttons",
+        "menu_background" => "Menus and windows",
+        "view_background" => "Text fields",
+        "view_background_alt" => "List stripes",
         "selection" => "Selected text",
         "control" => "Buttons",
         "control_fill" => "Checkboxes and sliders",
-        "control_line" => "Button outlines",
+        "border_strong" => "Button outlines",
         "control_hover" => "Button under the pointer",
         "control_hover_line" => "Its outline",
-        "control_active" => "Button being pressed",
+        "control_pressed" => "Button being pressed",
         "control_active_line" => "Its outline when pressed",
         "danger" => "Warnings and delete buttons",
         "pin" => "Map pins",
-        "gold" => "Places with photos",
-        "green" => "Statistics",
+        "warning" => "Places with photos",
+        "success" => "Statistics",
         "star" => "Stars",
-        "folder" => "Folders",
+        "folder_icon" => "Folders",
         "album" => "Albums",
         _ => "",
     }
@@ -214,8 +239,8 @@ impl CustomTheme {
     }
 }
 
-/// `#RRGGBB` in either case as red, green and blue. `#RRGGBBAA`, as
-/// OxideMerge themes may have, is read without its alpha.
+/// `#RRGGBB` in either case as red, green and blue. An 8-digit color is
+/// accepted without its alpha.
 pub fn parse_color(text: &str) -> Option<[u8; 3]> {
     let digits = text.trim().strip_prefix('#')?;
     if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -348,11 +373,17 @@ fn import_group(group: &str, value: &Value, dark: bool) -> Result<CustomTheme, T
     let mut theme = CustomTheme::default();
     for (key, value) in object {
         let path = format!("{group}.{key}");
-        if !KEYS.contains(&key.as_str()) {
+        let Some(name) = canonical_key(key) else {
             return Err(ThemeError::UnknownKey(path));
+        };
+        // A file from before the rename can name a color both ways. The
+        // current name wins.
+        if name != key && theme.colors.contains_key(name) {
+            continue;
         }
-        let color = read_color(&path, value)?;
-        theme.colors.insert(key.clone(), color);
+        theme
+            .colors
+            .insert(name.to_string(), read_color(&path, value)?);
     }
     theme.drop_built_in(dark);
     Ok(theme)
@@ -372,8 +403,10 @@ fn read_color(path: &str, value: &Value) -> Result<String, ThemeError> {
 }
 
 /// Picasso's colors from the `ui` colors of a group of an OxideMerge theme
-/// file, which has a few colors more and some fewer; its `diff` and
-/// `syntax` colors have nothing to color here.
+/// file. Those keys follow KDE Plasma's surfaces and states. Older OxideMerge
+/// files, which named the page `surface` and the bar `chrome`, are read too.
+/// A tint with an alpha channel is flattened onto the surface it sits on.
+/// `diff` and `syntax` colors have nothing to color here.
 fn oxidemerge_group(
     group: &str,
     object: &Map<String, Value>,
@@ -386,48 +419,73 @@ fn oxidemerge_group(
         .ok_or_else(|| ThemeError::NotGroup(path.clone()))?;
     let mut from = BTreeMap::new();
     for (key, value) in ui {
-        let [r, g, b] =
-            value
-                .as_str()
-                .and_then(parse_color)
-                .ok_or_else(|| ThemeError::BadColor {
-                    key: format!("{path}.{key}"),
-                    value: value.to_string(),
-                })?;
-        from.insert(key.as_str(), Color32::from_rgb(r, g, b));
+        let color = value
+            .as_str()
+            .and_then(parse_rgba)
+            .ok_or_else(|| ThemeError::BadColor {
+                key: format!("{path}.{key}"),
+                value: value.to_string(),
+            })?;
+        from.insert(key.as_str(), color);
     }
     let built_in = theme::built_in(dark);
-    let get = |key: &str| from.get(key).copied();
-    let surface = get("surface").unwrap_or(built_in.bg);
-    let text = get("text").unwrap_or(built_in.text);
-    let mix = |a: Color32, b: Color32, t: f32| {
-        let channel =
-            |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
-        Color32::from_rgb(
-            channel(a.r(), b.r()),
-            channel(a.g(), b.g()),
-            channel(a.b(), b.b()),
-        )
+    let get = |keys: &[&str]| keys.iter().find_map(|key| from.get(*key).copied());
+    let text = opaque(get(&["text"]).unwrap_or(rgba(built_in.text)));
+    let background = opaque(get(&["background", "surface"]).unwrap_or(rgba(built_in.bg)));
+    let bar = opaque(get(&["bar_background", "chrome"]).unwrap_or(rgba(background)));
+    // A new file paints the side panel with `frame_background`. An older one
+    // used `surface_alt` when it differed from the page, and the bar otherwise.
+    let frame = if let Some(frame) = get(&["frame_background"]) {
+        opaque(frame)
+    } else if let Some(alt) = get(&["surface_alt"]).filter(|c| opaque(*c) != background) {
+        opaque(alt)
+    } else if get(&["background"]).is_none() && get(&["bar_background"]).is_none() {
+        bar
+    } else {
+        background
     };
-    let sidebar = get("surface_alt")
-        .filter(|c| *c != surface)
-        .unwrap_or(get("chrome").unwrap_or_else(|| mix(surface, text, 0.03)));
-    let control = get("control").unwrap_or(built_in.control);
+    let plasma = get(&["background"]).is_some() || get(&["bar_background"]).is_some();
+    let control = opaque(get(&["control"]).unwrap_or(rgba(built_in.control)));
+    let accent = opaque(get(&["accent"]).unwrap_or(rgba(built_in.button)));
+    let accent_text =
+        opaque(get(&["accent_text", "on_accent"]).unwrap_or(rgba(built_in.on_button)));
+    let view = opaque(get(&["view_background", "input"]).unwrap_or(rgba(built_in.field)));
+    let view_alt =
+        opaque(get(&["view_background_alt"]).unwrap_or(rgba(if dark { view } else { frame })));
+    let item_selected = flatten(
+        get(&["item_selected", "accent_soft"]).unwrap_or(rgba(built_in.select)),
+        view,
+    );
+    let item_hover = match get(&["item_hover"]).or_else(|| get(&["control_hover"])) {
+        Some(color) => flatten(color, background),
+        None => mix(frame, text, 0.06),
+    };
+    let control_hover = flatten(
+        get(&["control_hover"]).unwrap_or(rgba(built_in.control_hover)),
+        control,
+    );
+    let control_pressed = flatten(
+        get(&["control_pressed", "control_active"]).unwrap_or(rgba(built_in.control_active)),
+        control,
+    );
+    let border_strong = opaque(get(&["border_strong"]).unwrap_or(rgba(built_in.control_line)));
     let mut p = built_in;
-    p.bg = surface;
-    p.toolbar = get("chrome").unwrap_or(surface);
-    p.tray = p.toolbar;
-    p.sidebar = sidebar;
-    p.stage = mix(surface, if dark { Color32::BLACK } else { text }, 0.12);
-    p.well = mix(sidebar, text, 0.05);
-    p.select = get("accent_soft").unwrap_or(built_in.select);
-    p.hover = get("control_hover").unwrap_or(mix(sidebar, text, 0.06));
-    p.placeholder = mix(sidebar, text, 0.05);
+    p.bg = background;
+    p.toolbar = bar;
+    // The status bar takes the window color. Older files had no window color
+    // of their own, and the bar stood in for it.
+    p.tray = if plasma { background } else { bar };
+    p.sidebar = frame;
+    p.stage = mix(background, if dark { Color32::BLACK } else { text }, 0.12);
+    p.well = mix(frame, text, 0.05);
+    p.select = item_selected;
+    p.hover = item_hover;
+    p.placeholder = mix(frame, text, 0.05);
     p.text = text;
-    p.muted = get("text_dim").unwrap_or(built_in.muted);
-    p.hairline = get("border").unwrap_or(built_in.hairline);
-    p.button = get("accent").unwrap_or(built_in.button);
-    p.on_button = get("on_accent").unwrap_or(built_in.on_button);
+    p.muted = opaque(get(&["text_dim"]).unwrap_or(rgba(built_in.muted)));
+    p.hairline = opaque(get(&["border"]).unwrap_or(rgba(built_in.hairline)));
+    p.button = accent;
+    p.on_button = accent_text;
     // OxideMerge's accent is a fill. Where a dark theme writes on it in its
     // own color, it can't be read on the page either, so the theme's own
     // side color, made for marks, stands in; OxideMerge's stock side color
@@ -439,38 +497,97 @@ fn oxidemerge_group(
         ]
         .contains(c)
     };
-    p.accent = match get("side_left") {
-        Some(side) if dark && !generic(&side) && get("on_accent") == Some(p.button) => side,
-        _ => p.button,
+    let ink = get(&["accent_text", "on_accent"]).map(opaque);
+    p.accent = match get(&["side_left"]).map(opaque) {
+        Some(side) if dark && !generic(&side) && ink == Some(accent) => side,
+        _ => accent,
     };
-    p.window = if dark {
-        sidebar
+    p.window = opaque(get(&["menu_background"]).unwrap_or(rgba(if dark {
+        frame
     } else {
-        mix(surface, Color32::WHITE, 0.5)
-    };
-    p.field = get("input").unwrap_or(built_in.field);
-    p.faint = if dark { p.field } else { sidebar };
+        mix(background, Color32::WHITE, 0.5)
+    })));
+    p.field = view;
+    p.faint = view_alt;
     p.selection = mix(p.select, p.accent, 0.2);
     p.control = control;
-    p.control_fill = get("border_strong").unwrap_or(built_in.control_fill);
-    p.control_line = get("border_strong").unwrap_or(built_in.control_line);
-    p.control_hover = get("control_hover").unwrap_or(built_in.control_hover);
-    p.control_hover_line = mix(p.control_hover, text, 0.2);
-    p.control_active = get("control_active").unwrap_or(built_in.control_active);
-    p.control_active_line = mix(p.control_active, text, 0.28);
-    p.danger = get("danger").unwrap_or(built_in.danger);
-    p.pin = get("danger").unwrap_or(built_in.pin);
-    p.gold = get("warning").unwrap_or(built_in.gold);
-    p.star = get("warning").unwrap_or(built_in.star);
-    p.green = get("success").unwrap_or(built_in.green);
-    p.folder = get("folder").unwrap_or(built_in.folder);
-    p.album = get("side_middle").unwrap_or(built_in.album);
+    p.control_fill = border_strong;
+    p.control_line = border_strong;
+    p.control_hover = control_hover;
+    // Plasma turns a hovered control's outline into the accent. Older files
+    // darkened the hover fill instead.
+    p.control_hover_line = if plasma {
+        accent
+    } else {
+        mix(control_hover, text, 0.2)
+    };
+    p.control_active = control_pressed;
+    p.control_active_line = mix(control_pressed, text, 0.28);
+    p.danger = opaque(get(&["danger"]).unwrap_or(rgba(built_in.danger)));
+    p.pin = opaque(get(&["danger"]).unwrap_or(rgba(built_in.pin)));
+    p.gold = opaque(get(&["warning"]).unwrap_or(rgba(built_in.gold)));
+    p.star = opaque(get(&["warning"]).unwrap_or(rgba(built_in.star)));
+    p.green = opaque(get(&["success"]).unwrap_or(rgba(built_in.green)));
+    p.folder = opaque(get(&["folder_icon", "folder"]).unwrap_or(rgba(built_in.folder)));
+    p.album = opaque(get(&["side_middle"]).unwrap_or(rgba(built_in.album)));
     let mut theme = CustomTheme::default();
     for (key, color) in KEYS.into_iter().zip(colors(p)) {
         theme.set(key, color);
     }
     theme.drop_built_in(dark);
     Ok(theme)
+}
+
+/// Straight `#RRGGBB` or `#RRGGBBAA` bytes. These stay out of [`Color32`] until
+/// the blend: that type stores premultiplied channels, and converting back
+/// rounds a tint off.
+fn parse_rgba(text: &str) -> Option<[u8; 4]> {
+    let digits = text.trim().strip_prefix('#')?;
+    if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&digits[i..i + 2], 16).ok();
+    Some([
+        byte(0)?,
+        byte(2)?,
+        byte(4)?,
+        if digits.len() == 8 { byte(6)? } else { 255 },
+    ])
+}
+
+/// An opaque color as straight bytes. `color` itself is opaque.
+fn rgba(color: Color32) -> [u8; 4] {
+    [color.r(), color.g(), color.b(), 255]
+}
+
+/// Paints `color` over `onto` and drops the alpha. An opaque color is unchanged.
+fn flatten(color: [u8; 4], onto: Color32) -> Color32 {
+    let [r, g, b, a] = color;
+    if a == 255 {
+        return Color32::from_rgb(r, g, b);
+    }
+    let alpha = f32::from(a) / 255.0;
+    let channel = |front: u8, back: u8| {
+        (f32::from(front) * alpha + f32::from(back) * (1.0 - alpha)).round() as u8
+    };
+    Color32::from_rgb(
+        channel(r, onto.r()),
+        channel(g, onto.g()),
+        channel(b, onto.b()),
+    )
+}
+
+fn opaque(color: [u8; 4]) -> Color32 {
+    Color32::from_rgb(color[0], color[1], color[2])
+}
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let channel = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
+    Color32::from_rgb(
+        channel(a.r(), b.r()),
+        channel(a.g(), b.g()),
+        channel(a.b(), b.b()),
+    )
 }
 
 /// The colors of `theme` for the dark or light theme as the lines of a
@@ -538,10 +655,14 @@ pub fn from_setting(value: Option<&Value>) -> (CustomTheme, CustomTheme) {
         };
         if let Some(colors) = value.get(key).and_then(Value::as_object) {
             for (key, color) in colors {
-                if KEYS.contains(&key.as_str()) {
-                    if let Ok(color) = read_color(key, color) {
-                        theme.colors.insert(key.clone(), color);
-                    }
+                let Some(name) = canonical_key(key) else {
+                    continue;
+                };
+                if name != key && theme.colors.contains_key(name) {
+                    continue;
+                }
+                if let Ok(color) = read_color(key, color) {
+                    theme.colors.insert(name.to_string(), color);
                 }
             }
         }
@@ -596,6 +717,13 @@ pub fn write_file(
         name.push(EXT);
         PathBuf::from(name)
     };
+    // Only the exact path approved in the save dialog may be replaced.
+    publish_file(&path, &export(name, light, dark), approved_path)?;
+    Ok(path)
+}
+
+/// Publishes a complete theme, optionally replacing its destination.
+pub(super) fn publish_file(path: &Path, text: &str, replace: bool) -> std::io::Result<()> {
     use ring::rand::{SecureRandom, SystemRandom};
 
     let mut random = [0; 16];
@@ -610,22 +738,19 @@ pub fn write_file(
         .write(true)
         .create_new(true)
         .open(&temporary)?;
-    let written = file.write_all(export(name, light, dark).as_bytes());
+    let written = file.write_all(text.as_bytes());
     drop(file);
     let published = written.and_then(|()| {
-        if approved_path {
-            std::fs::rename(&temporary, &path)
+        if replace {
+            std::fs::rename(&temporary, path)
         } else {
-            // The save dialog checked a different path. Publish only if
-            // the destination is still absent, even with concurrent exports.
-            std::fs::hard_link(&temporary, &path)
+            std::fs::hard_link(&temporary, path)
         }
     });
-    if !approved_path || published.is_err() {
+    if !replace || published.is_err() {
         let _ = std::fs::remove_file(&temporary);
     }
-    published?;
-    Ok(path)
+    published
 }
 
 /// A file name for the exported theme: its name, or a general one when it
@@ -764,7 +889,7 @@ mod tests {
             name: "Soft \"grey\"".into(),
             ..Default::default()
         };
-        theme.colors.insert("bg".into(), "#ECEDEF".into());
+        theme.colors.insert("background".into(), "#ECEDEF".into());
         theme.colors.insert("accent".into(), "#3E6FD8".into());
         theme
     }
@@ -893,7 +1018,7 @@ mod tests {
         let imported = import(r##"{"dark": {"bg": "#2a2b30"}}"##).unwrap();
         assert!(imported.light.is_none());
         let dark = imported.dark.unwrap();
-        assert_eq!(dark.colors["bg"], "#2A2B30");
+        assert_eq!(dark.colors["background"], "#2A2B30");
         let p = theme::custom_palette(true, &dark);
         assert_eq!(p.bg, Color32::from_rgb(0x2A, 0x2B, 0x30));
         assert_eq!(p.accent, theme::DARK.accent);
@@ -967,6 +1092,31 @@ mod tests {
         assert_eq!(p.album, Color32::from_rgb(0xF5, 0xC2, 0xE7));
         let bad = r##"{"light": {"ui": {"surface": "pink"}}}"##;
         assert!(matches!(import(bad), Err(ThemeError::BadColor { .. })));
+        // KDE Plasma names: the page, the bar, the frame and a hover tint.
+        let plasma = r##"{"light": {"ui": {
+            "background": "#EFF0F1", "bar_background": "#DEE0E2",
+            "frame_background": "#F4F5F5", "menu_background": "#F4F5F5",
+            "view_background": "#FFFFFF", "view_background_alt": "#F7F7F7",
+            "item_selected": "#9ED7F4", "item_hover": "#3DAEE94D",
+            "control": "#FCFCFC", "control_pressed": "#C3E5F6",
+            "text": "#232629", "accent": "#3DAEE9", "accent_text": "#FFFFFF",
+            "folder_icon": "#E0A42E"
+        }}}"##;
+        let p = theme::custom_palette(false, &import(plasma).unwrap().light.unwrap());
+        assert_eq!(p.bg, Color32::from_rgb(0xEF, 0xF0, 0xF1));
+        assert_eq!(p.toolbar, Color32::from_rgb(0xDE, 0xE0, 0xE2));
+        assert_eq!(p.sidebar, Color32::from_rgb(0xF4, 0xF5, 0xF5));
+        assert_eq!(p.tray, p.bg);
+        assert_eq!(p.window, p.sidebar);
+        assert_eq!(p.field, Color32::WHITE);
+        assert_eq!(p.faint, Color32::from_rgb(0xF7, 0xF7, 0xF7));
+        assert_eq!(p.select, Color32::from_rgb(0x9E, 0xD7, 0xF4));
+        // `#3DAEE9` at 30% opacity over the page `#EFF0F1`.
+        assert_eq!(p.hover, Color32::from_rgb(0xB9, 0xDC, 0xEF));
+        assert_eq!(p.button, Color32::from_rgb(0x3D, 0xAE, 0xE9));
+        assert_eq!(p.control_hover_line, p.button);
+        assert_eq!(p.control_active, Color32::from_rgb(0xC3, 0xE5, 0xF6));
+        assert_eq!(p.folder, Color32::from_rgb(0xE0, 0xA4, 0x2E));
     }
 
     #[test]
@@ -975,10 +1125,27 @@ mod tests {
             serde_json::from_str(include_str!("../../docs/theme.schema.json")).unwrap();
         assert_eq!(schema["$id"], SCHEMA);
         let colors = schema["$defs"]["theme"]["properties"].as_object().unwrap();
-        let named: Vec<&str> = colors.keys().map(String::as_str).collect();
+        let named: Vec<&str> = colors
+            .iter()
+            .filter(|(_, spec)| spec["deprecated"] != true)
+            .map(|(key, _)| key.as_str())
+            .collect();
         let mut keys = KEYS.to_vec();
         keys.sort_unstable();
         assert_eq!(named, keys);
+        for (key, spec) in colors {
+            assert_eq!(spec["$ref"], "#/$defs/color");
+            if spec["deprecated"] == true {
+                assert_ne!(canonical_key(key), Some(key.as_str()));
+                assert!(canonical_key(key).is_some(), "{key}");
+            }
+        }
+        let legacy = r##"{"light":{"bg":"#102030","toolbar":"#203040","on_button":"#FFFFFF"}}"##;
+        let file: Value = serde_json::from_str(legacy).unwrap();
+        for key in file["light"].as_object().unwrap().keys() {
+            assert_eq!(colors[key]["deprecated"], true);
+        }
+        assert!(import(legacy).is_ok());
         for text in SAMPLES {
             let file: Value = serde_json::from_str(text).unwrap();
             assert_eq!(file["$schema"], SCHEMA);
@@ -1051,10 +1218,10 @@ mod tests {
                 assert!(!theme.is_default(), "{name}");
                 let p = theme::custom_palette(dark, theme);
                 for (place, fill) in [
-                    ("bg", p.bg),
+                    ("background", p.bg),
                     ("sidebar", p.sidebar),
-                    ("toolbar", p.toolbar),
-                    ("select", p.select),
+                    ("bar_background", p.toolbar),
+                    ("item_selected", p.select),
                 ] {
                     assert!(
                         contrast(p.text, fill) >= 7.0,

@@ -46,6 +46,10 @@ pub(super) struct ThemeEditor {
     /// Whether one of the editor's widgets had the keyboard focus when it
     /// was last shown.
     focused: bool,
+    /// The Plasma scheme is on, so the pages behind the editor keep its colors.
+    kde_on: bool,
+    /// A loaded theme takes over the preview until the editor closes.
+    pub(super) preview_loaded: bool,
 }
 
 impl ThemeEditor {
@@ -67,6 +71,8 @@ impl ThemeEditor {
                 .filter_map(|text| theme_file::import(text).ok())
                 .collect(),
             focused: false,
+            kde_on: false,
+            preview_loaded: false,
         }
     }
 
@@ -98,8 +104,10 @@ impl ThemeEditor {
         }
     }
 
-    /// Shows the editor; the colors it edits show on every page at once.
-    pub(super) fn show(&mut self, ctx: &egui::Context) -> Outcome {
+    /// Shows the editor. The colors it edits show on every page at once,
+    /// unless `kde` is on. Loading a theme takes over the preview.
+    pub(super) fn show(&mut self, ctx: &egui::Context, kde: bool) -> Outcome {
+        self.kde_on = kde;
         let mut open = true;
         let mut outcome = Outcome::Open;
         let id = egui::Id::unique("theme-editor");
@@ -124,7 +132,10 @@ impl ThemeEditor {
         ctx.accesskit_node_builder(id.with("__title_click"), |node| {
             node.set_label(tr("Theme editor"));
         });
-        theme::set_custom(ctx, &self.light_theme, &self.dark_theme);
+        // A loaded theme takes over the preview for the rest of the session.
+        if !kde || self.preview_loaded {
+            theme::set_custom(ctx, &self.light_theme, &self.dark_theme);
+        }
         if !open {
             // Closing the window keeps the colors, as Done does.
             return Outcome::Done;
@@ -157,6 +168,15 @@ impl ThemeEditor {
                 }
             });
         });
+        if self.kde_on {
+            ui.label(
+                RichText::new(tr(
+                    "The KDE Plasma color scheme is in use, so the colors edited here don't show. Turn it off in Settings → General.",
+                ))
+                .color(theme::muted())
+                .size(theme::px(12.5)),
+            );
+        }
         ui.add_space(4.0);
         // Lower in a short window, so the colors still have room.
         let tall = ui.ctx().content_rect().height() >= 700.0;
@@ -494,6 +514,7 @@ impl ThemeEditor {
             self.dark_theme.name = name;
         }
         self.typing.clear();
+        self.preview_loaded = true;
     }
 
     /// Exports both themes to one theme file, named as the shown one is.
@@ -897,7 +918,7 @@ mod tests {
     #[test]
     fn a_theme_with_one_appearance_shows_it_and_keeps_the_other() {
         let mut light = CustomTheme::default();
-        light.colors.insert("bg".into(), "#EEEEEE".into());
+        light.colors.insert("background".into(), "#EEEEEE".into());
         let mut editor = ThemeEditor::new(light.clone(), CustomTheme::default(), false);
         let dusk = theme_file::import(r##"{"name": "Dusk", "dark": {"bg": "#202020"}}"##).unwrap();
         editor.take(dusk);
@@ -915,7 +936,7 @@ mod tests {
         editor.load_preset(0);
         let mut outcome = Outcome::Open;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            outcome = editor.show(ui.ctx());
+            outcome = editor.show(ui.ctx(), false);
         });
         output.textures_delta.clear();
         assert_eq!(outcome, Outcome::Open);

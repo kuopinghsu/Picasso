@@ -13,6 +13,7 @@ mod geotagging;
 #[cfg(test)]
 pub(crate) mod headless;
 mod help;
+mod kde_scheme;
 mod library;
 mod loader;
 mod photo_meta;
@@ -342,6 +343,7 @@ pub struct PicassoApp {
     edited_only: bool,
     /// Photos, videos, or both, independent of the file-type settings.
     media_kind: MediaKind,
+    shown_file_types: Vec<FileType>,
     /// Stacks of photos taken close together or looking alike, and whether
     /// the grid shows them.
     stacking: stacks::Stacking,
@@ -445,6 +447,15 @@ pub struct PicassoApp {
     fonts: fonts::Fonts,
     /// The colors of the light and dark themes changed in the theme editor.
     custom_theme: (theme_file::CustomTheme, theme_file::CustomTheme),
+    /// Follow the KDE Plasma color scheme in `kdeglobals`, when the setting is on.
+    kde_colors: bool,
+    /// The scheme last read, while [`Self::kde_colors`] is on.
+    kde_scheme: Option<kde_scheme::Scheme>,
+    /// When the scheme file was last looked at, in egui's time.
+    kde_checked: Option<f64>,
+    /// The scheme file's modification time at the last look. `None` means it
+    /// was missing.
+    kde_stamp: Option<Option<std::time::SystemTime>>,
     /// The theme editor, while it is open.
     theme_editor: Option<Box<theme_editor::ThemeEditor>>,
     return_to_settings: bool,
@@ -572,6 +583,23 @@ pub fn start(ctx: &egui::Context, args: Vec<PathBuf>) -> Box<dyn eframe::App> {
     }
 }
 
+/// The colors on screen: the theme editor's, with the Plasma scheme standing
+/// in for the appearance it belongs to while the colors follow it.
+fn shown_themes(
+    custom: &(theme_file::CustomTheme, theme_file::CustomTheme),
+    scheme: Option<&kde_scheme::Scheme>,
+) -> (theme_file::CustomTheme, theme_file::CustomTheme) {
+    let (mut light, mut dark) = custom.clone();
+    if let Some(scheme) = scheme {
+        if scheme.dark {
+            dark = scheme.theme.clone();
+        } else {
+            light = scheme.theme.clone();
+        }
+    }
+    (light, dark)
+}
+
 impl PicassoApp {
     fn new(ctx: &egui::Context, args: Vec<PathBuf>) -> Result<Self, String> {
         Self::open(ctx, args, db::app_dirs(), &db::config_dir())
@@ -610,13 +638,31 @@ impl PicassoApp {
                 });
         }
         let mut config = Config::load(config_dir, &database);
-        FileType::set_enabled(&config.file_types());
+        let shown_file_types = config.file_types();
         let theme_mode = ThemeMode::from_code(config.text("theme").unwrap_or_default());
+        let kde_colors = config.flag("kde_colors").unwrap_or(false);
+        kde_scheme::install_user();
         let fonts = fonts::Fonts::load(&config);
         fonts.install(ctx);
         theme::apply(ctx, theme_mode.is_dark(system_dark(ctx)));
         let custom_theme = theme_file::from_setting(config.value("theme_colors"));
         theme::set_custom(ctx, &custom_theme.0, &custom_theme.1);
+        // A failed read leaves the stamp unset, so the next look tries again.
+        // A missing file remembers that it was missing.
+        let (kde_scheme, kde_stamp) = if kde_colors {
+            match kde_scheme::read_current() {
+                kde_scheme::Read::Scheme(scheme) => {
+                    let (light, dark) = shown_themes(&custom_theme, Some(&scheme));
+                    theme::set_custom(ctx, &light, &dark);
+                    theme::set_dark(ctx, scheme.dark);
+                    (Some(scheme), Some(kde_scheme::modified()))
+                }
+                kde_scheme::Read::Absent => (None, Some(kde_scheme::modified())),
+                kde_scheme::Read::Unread => (None, None),
+            }
+        } else {
+            (None, None)
+        };
         let language = config.text("language").and_then(Lang::from_code);
         i18n::set(language.unwrap_or_else(i18n::system));
         let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
@@ -725,6 +771,7 @@ impl PicassoApp {
             sort: Sort::DateNewest,
             edited_only: false,
             media_kind: MediaKind::All,
+            shown_file_types,
             stacking,
             search: String::new(),
             search_due: None,
@@ -788,6 +835,10 @@ impl PicassoApp {
             theme_mode,
             fonts,
             custom_theme,
+            kde_colors,
+            kde_scheme,
+            kde_checked: None,
+            kde_stamp,
             theme_editor: None,
             return_to_settings: false,
             last_system_dark: None,
@@ -1029,7 +1080,7 @@ impl PicassoApp {
         self.loaded_count = photos.len();
         self.photos = photos;
         self.photos
-            .retain(|photo| type_shown(Path::new(&photo.path)));
+            .retain(|photo| type_shown(Path::new(&photo.path), &self.shown_file_types));
         if self.edited_only {
             self.photos
                 .retain(|photo| self.edits.contains_key(&photo.id));
@@ -1083,7 +1134,9 @@ impl PicassoApp {
     fn view_is_filtered(&self) -> bool {
         self.edited_only
             || self.media_kind != MediaKind::All
-            || FileType::ALL.iter().any(|kind| !kind.enabled())
+            || FileType::ALL
+                .iter()
+                .any(|kind| !self.shown_file_types.contains(kind))
             || (self.map_starred && self.nav == Nav::Places)
             || crate::db::edited_filter(&self.search).is_some()
     }
@@ -2019,7 +2072,22 @@ impl PicassoApp {
         });
     }
 
+    /// A Plasma scheme is on screen, so it decides the light or dark appearance.
+    fn scheme_showing(&self) -> bool {
+        self.kde_colors
+            && self.kde_scheme.is_some()
+            && !self
+                .theme_editor
+                .as_ref()
+                .is_some_and(|editor| editor.preview_loaded)
+    }
+
     fn set_theme_mode(&mut self, ctx: &egui::Context, mode: ThemeMode) {
+        // The scheme decides the appearance. The saved mode is what shows
+        // again when the option is turned off.
+        if self.scheme_showing() {
+            return;
+        }
         self.theme_mode = mode;
         // The editor shows the theme it edits: the one picked now.
         if let Some(editor) = &mut self.theme_editor {
@@ -2027,6 +2095,92 @@ impl PicassoApp {
         }
         self.config.set("theme", mode.code());
         theme::set_dark(ctx, mode.is_dark(system_dark(ctx)));
+    }
+
+    /// Turns following the KDE Plasma color scheme on or off, and shows it at once.
+    fn set_kde_colors(&mut self, ctx: &egui::Context, on: bool) {
+        self.kde_colors = on;
+        self.config.set("kde_colors", on);
+        self.kde_checked = None;
+        if on {
+            self.pull_kde(ctx);
+        } else {
+            self.kde_scheme = None;
+            self.kde_stamp = None;
+            if self.theme_editor.is_none() {
+                let (light, dark) = &self.custom_theme;
+                theme::set_custom(ctx, light, dark);
+                theme::set_dark(ctx, self.theme_mode.is_dark(system_dark(ctx)));
+            }
+        }
+    }
+
+    /// While the colors follow KDE Plasma, reads its color scheme again whenever
+    /// `kdeglobals` changes, looking every two seconds.
+    fn follow_kde(&mut self, ctx: &egui::Context) {
+        if !self.kde_colors {
+            return;
+        }
+        const EVERY: f64 = 2.0;
+        let now = ctx.input(|input| input.time);
+        if self
+            .kde_checked
+            .is_none_or(|then| now - then >= EVERY || now < then)
+        {
+            self.kde_checked = Some(now);
+            self.pull_kde(ctx);
+        }
+        ctx.request_repaint_after(Duration::from_secs_f64(EVERY));
+    }
+
+    /// Reads `kdeglobals` when its modification time has changed. A read that
+    /// fails leaves the scheme on screen and tries again next time.
+    fn pull_kde(&mut self, ctx: &egui::Context) {
+        let stamp = kde_scheme::modified();
+        if self.kde_stamp == Some(stamp) {
+            return;
+        }
+        match kde_scheme::read_current() {
+            kde_scheme::Read::Unread => {}
+            kde_scheme::Read::Absent => {
+                self.kde_stamp = Some(stamp);
+                if self.kde_scheme.take().is_some() {
+                    self.restore_own_colors(ctx);
+                }
+            }
+            kde_scheme::Read::Scheme(scheme) => {
+                self.kde_stamp = Some(stamp);
+                self.kde_scheme = Some(scheme);
+                if self.scheme_showing() {
+                    self.apply_shown_colors(ctx);
+                }
+            }
+        }
+    }
+
+    /// Shows the Plasma scheme when one was read, and the theme editor's
+    /// colors when the scheme file has gone or has no window color.
+    fn apply_shown_colors(&mut self, ctx: &egui::Context) {
+        let Some(scheme) = self.kde_scheme.clone() else {
+            self.restore_own_colors(ctx);
+            return;
+        };
+        let (light, dark) = shown_themes(&self.custom_theme, Some(&scheme));
+        theme::set_custom(ctx, &light, &dark);
+        theme::set_dark(ctx, scheme.dark);
+    }
+
+    /// Puts back the colors the theme editor holds, or the saved theme when
+    /// the editor is closed, and the appearance the theme mode asks for.
+    fn restore_own_colors(&mut self, ctx: &egui::Context) {
+        if let Some(editor) = &self.theme_editor {
+            theme::set_custom(ctx, &editor.light_theme, &editor.dark_theme);
+            theme::set_dark(ctx, editor.dark);
+            return;
+        }
+        let (light, dark) = &self.custom_theme;
+        theme::set_custom(ctx, light, dark);
+        theme::set_dark(ctx, self.theme_mode.is_dark(system_dark(ctx)));
     }
 
     /// Uses `fonts` from now on and keeps them for the next start.
@@ -2050,6 +2204,7 @@ impl PicassoApp {
         if self.theme_editor.is_some() {
             return;
         }
+        kde_scheme::install_user();
         let (light, dark) = self.custom_theme.clone();
         self.theme_editor = Some(Box::new(theme_editor::ThemeEditor::new(
             light,
@@ -2059,10 +2214,11 @@ impl PicassoApp {
     }
 
     fn theme_editor_window(&mut self, ctx: &egui::Context) {
+        let showing = self.scheme_showing();
         let Some(editor) = &mut self.theme_editor else {
             return;
         };
-        let outcome = editor.show(ctx);
+        let outcome = editor.show(ctx, showing);
         if outcome != theme_editor::Outcome::Open {
             self.close_theme_editor(ctx, outcome);
         }
@@ -2074,6 +2230,7 @@ impl PicassoApp {
         let Some(editor) = self.theme_editor.take() else {
             return;
         };
+        let keep_loaded_theme = outcome == theme_editor::Outcome::Done && editor.preview_loaded;
         self.custom_theme = if outcome == theme_editor::Outcome::Cancel {
             editor.original().clone()
         } else {
@@ -2088,6 +2245,13 @@ impl PicassoApp {
                 .set("theme_colors", theme_file::to_setting(light, dark));
         }
         theme::set_custom(ctx, light, dark);
+        if self.kde_colors {
+            if keep_loaded_theme {
+                self.set_kde_colors(ctx, false);
+            } else {
+                self.apply_shown_colors(ctx);
+            }
+        }
         self.resume_settings(ctx);
         ctx.request_repaint();
     }
@@ -2104,6 +2268,9 @@ impl PicassoApp {
 
     /// Flips between the light and dark themes from the viewer toolbar.
     pub(super) fn toggle_theme(&mut self, ctx: &egui::Context) {
+        if self.scheme_showing() {
+            return;
+        }
         let mode = if theme::is_dark() {
             ThemeMode::Light
         } else {
@@ -3679,19 +3846,27 @@ impl eframe::App for PicassoApp {
         self.poll_restore(ctx);
         // The theme editor shows the theme it edits while it is open; when
         // the system switches and the mode follows it, so does the editor.
+        // While the colors follow KDE Plasma, its scheme decides instead.
+        self.follow_kde(ctx);
         let system = self.theme_mode.is_dark(system_dark(ctx));
+        // A scheme on screen owns the appearance, so an operating-system
+        // change does not switch which side the editor is editing.
+        let showing = self.scheme_showing();
+        let follow_system = self.theme_mode == ThemeMode::System;
+        let system_changed = self.last_system_dark.is_some_and(|last| last != system);
         if let Some(editor) = &mut self.theme_editor {
-            if self.theme_mode == ThemeMode::System
-                && self.last_system_dark.is_some_and(|last| last != system)
-            {
+            if !showing && follow_system && system_changed {
                 editor.show_theme(system);
             }
         }
         self.last_system_dark = Some(system);
-        let dark = self
-            .theme_editor
-            .as_ref()
-            .map_or(system, |editor| editor.dark);
+        let dark = if let Some(scheme) = self.kde_scheme.as_ref().filter(|_| showing) {
+            scheme.dark
+        } else {
+            self.theme_editor
+                .as_ref()
+                .map_or(system, |editor| editor.dark)
+        };
         if dark != theme::is_dark() {
             theme::set_dark(ctx, dark);
         }

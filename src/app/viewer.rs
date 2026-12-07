@@ -197,7 +197,9 @@ impl PicassoApp {
                 let heading = self.viewer_heading();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let dark = theme::is_dark();
-                    let tip = if dark {
+                    let tip = if self.scheme_showing() {
+                        "Take the colors, and the light or dark appearance, from the KDE Plasma color scheme, and follow it when it changes"
+                    } else if dark {
                         "Switch to the light theme"
                     } else {
                         "Switch to the dark theme"

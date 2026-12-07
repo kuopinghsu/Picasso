@@ -7,6 +7,13 @@ section of this file as the release notes.
 
 ### Changed
 
+- *Use the KDE Plasma color scheme*, in Settings → General on Linux or wherever a KDE
+  `kdeglobals` file is present, follows that scheme and keeps following it when it changes.
+  Color schemes installed for Plasma are copied into the themes folder.
+- Theme colors use KDE Plasma's names, the same ones OxideMerge uses: the page is `background`,
+  the header `bar_background`, a selected item `item_selected`, secondary text `text_dim`, and
+  so on. A theme saved with the previous names still opens. Breeze, Breeze Classic, Oxygen,
+  Oxygen Cold and Zion are rebuilt from that mapping.
 - *Settings → File types* now only filters what the library shows. Ticking or
   unticking a type updates the library at once—no Apply and no rescan—and does
   not remove files from the library; scans still index every type, and unticked

@@ -44,11 +44,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "bg": {
+        "background": {
           "$ref": "#/$defs/color",
           "description": "Page background."
         },
-        "toolbar": {
+        "bar_background": {
           "$ref": "#/$defs/color",
           "description": "Header and toolbars."
         },
@@ -68,11 +68,11 @@
           "$ref": "#/$defs/color",
           "description": "Charts and graphs."
         },
-        "select": {
+        "item_selected": {
           "$ref": "#/$defs/color",
           "description": "Selected item."
         },
-        "hover": {
+        "item_hover": {
           "$ref": "#/$defs/color",
           "description": "Item under the pointer."
         },
@@ -84,11 +84,11 @@
           "$ref": "#/$defs/color",
           "description": "Text."
         },
-        "muted": {
+        "text_dim": {
           "$ref": "#/$defs/color",
           "description": "Secondary text."
         },
-        "hairline": {
+        "border": {
           "$ref": "#/$defs/color",
           "description": "Dividers."
         },
@@ -100,19 +100,19 @@
           "$ref": "#/$defs/color",
           "description": "Primary buttons."
         },
-        "on_button": {
+        "accent_text": {
           "$ref": "#/$defs/color",
           "description": "Text on primary buttons."
         },
-        "window": {
+        "menu_background": {
           "$ref": "#/$defs/color",
           "description": "Menus and windows."
         },
-        "field": {
+        "view_background": {
           "$ref": "#/$defs/color",
           "description": "Text fields."
         },
-        "faint": {
+        "view_background_alt": {
           "$ref": "#/$defs/color",
           "description": "List stripes."
         },
@@ -128,7 +128,7 @@
           "$ref": "#/$defs/color",
           "description": "Checkboxes and sliders."
         },
-        "control_line": {
+        "border_strong": {
           "$ref": "#/$defs/color",
           "description": "Button outlines."
         },
@@ -140,7 +140,7 @@
           "$ref": "#/$defs/color",
           "description": "Its outline."
         },
-        "control_active": {
+        "control_pressed": {
           "$ref": "#/$defs/color",
           "description": "Button being pressed."
         },
@@ -156,11 +156,11 @@
           "$ref": "#/$defs/color",
           "description": "Map pins."
         },
-        "gold": {
+        "warning": {
           "$ref": "#/$defs/color",
           "description": "Places with photos."
         },
-        "green": {
+        "success": {
           "$ref": "#/$defs/color",
           "description": "Statistics."
         },
@@ -168,13 +168,88 @@
           "$ref": "#/$defs/color",
           "description": "Stars."
         },
-        "folder": {
+        "folder_icon": {
           "$ref": "#/$defs/color",
           "description": "Folders."
         },
         "album": {
           "$ref": "#/$defs/color",
           "description": "Albums."
+        },
+        "bg": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use background."
+        },
+        "toolbar": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use bar_background."
+        },
+        "select": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use item_selected."
+        },
+        "hover": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use item_hover."
+        },
+        "muted": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use text_dim."
+        },
+        "hairline": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use border."
+        },
+        "on_button": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use accent_text."
+        },
+        "window": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use menu_background."
+        },
+        "field": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use view_background."
+        },
+        "faint": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use view_background_alt."
+        },
+        "control_line": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use border_strong."
+        },
+        "control_active": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use control_pressed."
+        },
+        "gold": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use warning."
+        },
+        "green": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use success."
+        },
+        "folder": {
+          "$ref": "#/$defs/color",
+          "deprecated": true,
+          "description": "Use folder_icon."
         }
       }
     }

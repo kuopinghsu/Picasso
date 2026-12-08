@@ -15,23 +15,14 @@ Inspired by Picasa, Picasso is written in Rust. It stores your library and edits
 ## Contents
 
 - [Features](#features)
-
 - [Installation](#installation)
-
 - [Getting started](#getting-started)
-
 - [Configuration and data](#configuration-and-data)
-
 - [Privacy and limitations](#privacy-and-limitations)
-
 - [Documentation](#documentation)
-
 - [Development](#development)
-
 - [Releases](#releases)
-
 - [Contributing](#contributing)
-
 - [License](#license)
 
 ## Features
@@ -98,7 +89,7 @@ Copy an edited photo to the clipboard, copy file paths, or open a file in its de
 
 ### Languages and appearance
 
-The interface supports English, Traditional Chinese, Simplified Chinese, Japanese, Korean, German, Spanish, French, Italian and Brazilian Portuguese. Choose a language and a light, dark or system theme in **Settings → General**.
+The interface supports English, Traditional Chinese, Simplified Chinese, Japanese, Korean, German, Spanish, French, Italian and Brazilian Portuguese. In **Settings → General**, choose a language, a light, dark or system appearance, and a color theme: one of ten ready-made themes such as Breeze, Nord and Solarized, another theme file, your own colors with **Edit theme colors…**, or your KDE Plasma color scheme. See [Theme files](themes/README.md).
 
 ## Installation
 
@@ -190,7 +181,7 @@ Renaming history is stored in `.picasso-renames.json` beside your photos. Keep i
 
 - **Publishing:** only when you choose, a Story's text and photos rendered from your edits are sent to the WordPress site you connect. Uploaded photos can be accessed by their URL even while the post is a draft. Camera metadata is included only if you choose to keep it. Location metadata is always removed. You can separately choose to show selected Places on the post's map. Only self-hosted WordPress sites with an Application Password are supported. Passwords are kept in macOS Keychain, Windows Credential Manager or a Secret Service keyring on Linux; without one, a password lasts until Picasso quits.
 
-- **Updates:** automatic update checks are enabled by default and contact GitHub at most once a day. Disable them in **Settings → General**. Updates are downloaded manually from the release page.
+- **Updates:** automatic update checks are enabled by default and contact GitHub at most once a day. Disable them in **Settings → General**. Picasso does not install updates itself: download them from the release page, or update an AppImage with AppImageUpdate.
 
 - **Original files:** photo edits, rotations and date corrections are stored in the library. GPS matching also writes sidecar files. Explicit file operations, such as renaming files or moving photos to the trash, affect the files on disk.
 
@@ -211,6 +202,8 @@ Renaming history is stored in `.picasso-renames.json` beside your photos. Keep i
 - [Testing](docs/TESTING.md): automated coverage and manual release checks.
 
 - [Performance](docs/PERFORMANCE.md): benchmarks and external or network drive behavior.
+
+- [Theme files](themes/README.md): the theme file format, the themes that come with Picasso and their sources.
 
 - [Release procedure](docs/RELEASING.md) and [changelog](CHANGELOG.md).
 
@@ -254,7 +247,6 @@ CI release builds use ad hoc signing unless Developer ID credentials are configu
 
 To build the Linux AppImage on any system with only Docker installed, run `make appimage-docker`. It builds in an AlmaLinux 8 container (glibc 2.28), as CI does, so the AppImage in `dist/` runs on RHEL 8.4 and newer. `APPIMAGE_PLATFORM=linux/arm64` builds the Arm64 one instead. `make appimage-docker-check` then checks it in a bare AlmaLinux 8.4 container: every library and glibc symbol it needs must be there. An AppImage from `make appimage` runs only on systems as new as the one that built it. Neither embeds update information unless built with `UPDATE_INFORMATION=github`, which also writes the `.zsync` file AppImageUpdate reads beside the AppImage. CI does this for release tags only: AppImageUpdate compares files, not versions, so it would replace a newer build with the older latest release.
 
-
 ### Renderer
 
 OpenGL is the default renderer. Set `PICASSO_RENDERER=wgpu` to select the alternative wgpu renderer.
@@ -289,7 +281,7 @@ The [Makefile](Makefile) provides build, test, benchmark, documentation and pack
 
 - `make check-docs`: verify documentation links, bilingual structure, commands and settings against the source.
 
-- `make ci`: type-check, run Clippy, run tests, and check dependency advisories and licenses. Requires cargo-deny.
+- `make ci`: check Rust formatting, type-check, run Clippy, run tests, and check dependency advisories and licenses. Requires cargo-deny.
 
 - `make guide` and `make guide-pdf`: build both user guides as HTML or PDF. Require Asciidoctor or Asciidoctor PDF and the fonts described in the Makefile.
 

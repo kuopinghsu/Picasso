@@ -741,7 +741,22 @@ pub fn video_bytes(video_ms: u64) -> u64 {
 
 /// Free bytes on the volume of `folder`, where the system says.
 pub fn free_space(folder: &Path) -> Option<u64> {
-    #[cfg(unix)]
+    // On macOS `statvfs` gives 32-bit block counts, which large volumes
+    // overflow; `statfs` gives 64-bit ones.
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let path = std::ffi::CString::new(folder.as_os_str().as_bytes()).ok()?;
+        // SAFETY: an all-zero `statfs` is valid, `path` is a valid C string,
+        // and `stat` lives for the call.
+        let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statfs(path.as_ptr(), &mut stat) } != 0 {
+            return None;
+        }
+        #[allow(clippy::unnecessary_cast)]
+        Some(stat.f_bavail as u64 * stat.f_bsize as u64)
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         use std::os::unix::ffi::OsStrExt;
         let path = std::ffi::CString::new(folder.as_os_str().as_bytes()).ok()?;

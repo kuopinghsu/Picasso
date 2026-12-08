@@ -1,6 +1,6 @@
 # The library database
 
-Picasso keeps its library in one SQLite file, `picasso.db`, in the app data directory (README → Data). This page describes what is in it, how its layout is versioned, and how an older library is brought up to date. The code is `src/db.rs`.
+Picasso keeps its library in one SQLite file, `picasso.db`, in the app data directory ([README → Storage locations](../README.md#storage-locations)). This page describes what is in it, how its layout is versioned, and how an older library is brought up to date. The code is `src/db.rs`.
 
 The photos themselves are never in the database. It holds what Picasso learned from them and what you added: stars, captions, albums, edits, places, and the list of folders.
 
@@ -16,6 +16,9 @@ The photos themselves are never in the database. It holds what Picasso learned f
 | `thumbs.db` | cache directory | Thumbnails, and the thumbnails of edited photos | Yes: made again |
 | `hashes.db` | cache directory | File hashes of the last duplicate search | Yes: computed again |
 | `tiles/` | cache directory | Downloaded map and terrain tiles | Yes: downloaded again |
+| `places/` | cache directory | Place names looked up online for Trip Places, one file per rounded position and language | Yes: looked up again when asked |
+| `story-videos/` | cache directory | Video clips made for Story exports and publishing, up to 4 GB, least recently used removed first | Yes: made again |
+| `story-preview/` | cache directory | The latest browser preview of each Story | Yes: made again on the next Preview |
 | `.picasso-geotags.json` | each photo folder you geotagged | Places set by **Geotag from GPS track**, beside the photos | Then the places stay only in the library |
 | `.picasso-renames.json` | each photo folder you renamed files in | The old and new names of the last 50 renamings by **Rename files…**, newest last, removed once all are undone | Yes: **Undo** can no longer put the names back |
 
@@ -40,11 +43,11 @@ Picasso also reads the `.picasa.ini` files Picasa left in photo folders, for sta
 | `trips` | Trip | Title, description, destination, optional `first_day` and `last_day` (`YYYY-MM-DD`), `zone` (a named zone such as `Asia/Taipei`, or an offset such as `+08:00`), `trip_time` (cameras without a recorded offset were set to Trip time), `cover_ref`, and `archived`. |
 | `trip_days` | Day of a Trip | `position` orders them; `day` is an optional date, and several Days may share one. A Day never moves to another Trip. |
 | `trip_media` | Photo or video in a Trip | `position` is the order they joined; `day_id` is a Day of the same Trip, which triggers enforce, with `day_position` its order there and `day_source` who chose it (0 none, 1 suggested, 2 the user). `review` says why Suggest days couldn't place it (0 nothing to review), until the user does. `place_id` is a Place of the same Trip with `place_source` who chose it (0 none, 1 suggested, 2 the user). |
-| `trip_places` | Place of a Trip | `position` orders them; `name`, `local_name` (the name in the local language) and `notes` are the user's; `lat` and `lon` are checked to lie on Earth. `kept` is 1 once the user named or moved one, and Suggest places then leaves it and its members. Deleting a Place leaves its members in the Trip at no Place.
-| `trip_resources` | Document, link, note, or track file kept with a Trip | `kind` is `document`, `link`, `note`, or `track`; `reference` is the file's path or the web address (empty for a note); `title` and `notes` are the user's. `publish` is 0 until the user allows that one resource to be published; nothing else sets it. Files are referred to, never copied. Deleted with their Trip.
+| `trip_places` | Place of a Trip | `position` orders them; `name`, `local_name` (the name in the local language) and `notes` are the user's; `lat` and `lon` are checked to lie on Earth. `kept` is 1 once the user named or moved one, and Suggest places then leaves it and its members. Deleting a Place leaves its members in the Trip at no Place. |
+| `trip_resources` | Document, link, note, or track file kept with a Trip | `kind` is `document`, `link`, `note`, or `track`; `reference` is the file's path or the web address (empty for a note); `title` and `notes` are the user's. `publish` is 0 until the user allows that one resource to be published; nothing else sets it. Files are referred to, never copied. Deleted with their Trip. |
 | `trip_tracks` | GPS track linked to a Trip | `track_id` while the track is in the library; the path and name stay when it goes. |
 | `publish_sites` | WordPress site connected in Settings → Publishing | Its label, address, API root, the addresses WordPress gives itself and its pages (where its editor opens and what posts link to), user name, the account's display name, whether it may upload, edit posts, and publish, and when it was last checked. The Application Password is never here: `secret_ref` names where it is kept in the system's credential store. One row per site address and user name. |
-| `publish_media` | Photo uploaded to a site | The site, the SHA-256 of the uploaded bytes, the upload size, and the media ID and URL WordPress gave it, so the same bytes are not sent twice. A row is removed when the site no longer has the upload.. Also what the site made of each upload: its width, height and type, and the address of each smaller size it made. |
+| `publish_media` | Photo uploaded to a site | The site, the SHA-256 of the uploaded bytes, the upload size, and the media ID and URL WordPress gave it, so the same bytes are not sent twice. A row is removed when the site no longer has the upload. Also what the site made of each upload: its width, height and type, and the address of each smaller size it made. |
 | `publications` | A Story saved to a site | The Story, the site, the post ID, the status last seen there, the upload size, the Story revision sent, and when; a digest of the title, excerpt, content and featured image as the site kept them after the save, and whether the post was since found edited there. One post per Story and site (key `main`), or, for a Story published by Day, its index (`index`) and a post per Day (`day:` and the Day heading block's id); kept when a site is disconnected. Kept when the Story is archived or deleted, as the post stays on the site; Story IDs are never reused, so no other Story takes it up. |
 | `publication_terms` | The categories and tags chosen for a Story's post on a site | The Story, the site, the taxonomy (`category` or `post_tag`), the term ID, and its name as the site gave it. None of a kind leaves the post's own as they are. |
 | `publication_media` | The site's media a Story's posts use | The Story, the site and each media ID its post, or its index and Day posts, used at the last confirmed save: photos, videos, cover and route maps. Replaced on each save. An upload Picasso made that no Story's post on the site uses any more is offered for deletion and deleted there only when the person asks; its `publish_media` rows go with it. |
@@ -75,7 +78,7 @@ Opening a library runs `Database::migrate` before anything else:
 3. It sets `user_version` to `SCHEMA_VERSION`, unless the library is from a newer Picasso.
 4. It commits.
 
-A step that fails, or a crash or power loss before the commit, rolls everything back: the library is left exactly as it was and can be opened by the version that made it. If the library can't be opened at all, Picasso shows a recovery window instead of starting (README → Data).
+A step that fails, or a crash or power loss before the commit, rolls everything back: the library is left exactly as it was and can be opened by the version that made it. If the library can't be opened at all, Picasso shows a recovery window instead of starting ([README → Backups and recovery](../README.md#backups-and-recovery)).
 
 A library from a newer Picasso opens too, and keeps its number. Changes to the layout only ever add tables and columns, which an older build ignores, so a library can go back and forth between versions.
 

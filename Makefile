@@ -170,8 +170,8 @@ check-ci: ## Test CI job selection, comparisons, and result gating
 deny: ## Check the dependencies' advisories and licenses (needs cargo-deny)
 	$(CARGO) deny --locked check
 
-# The local checks before a push: type-check, Clippy, tests, and dependency policy.
-ci: check lint test deny ## Type-check, lint, test, and check dependency advisories and licenses (needs cargo-deny)
+# The local checks before a push, including the Rust formatting CI runs.
+ci: fmt-check check lint test deny ## Check formatting, type-check, lint, test, and check dependency advisories and licenses (needs cargo-deny)
 
 ##@ Package
 

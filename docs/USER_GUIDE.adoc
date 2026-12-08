@@ -643,7 +643,7 @@ Photos without a location can be placed by a GPS track linked to the Trip; this 
 
 Click a Place to see its photos.
 *Edit place* gives it a name, a name in the local language and notes.
-*Look up name* fills the names from OpenStreetMap; it works only after *Look up place names online* is turned on in *Settings › Map*, and sends only the position rounded to about 100 m.
+*Look up name* fills the names from OpenStreetMap; it works only after *Look up place names online* is turned on in *Settings → Map*, and sends only the position rounded to about 100 m.
 
 === Tracks and resources
 
@@ -807,7 +807,7 @@ Picasso remembers the last export until it quits.
 
 === Publishing to WordPress
 
-Connect a self-hosted WordPress site in *Settings › Publishing* with its address, your user name and an *Application Password* made in WordPress.
+Connect a self-hosted WordPress site in *Settings → Publishing* with its address, your user name and an *Application Password* made in WordPress.
 The password is kept in the system's credential store, never in the library or its backups.
 
 *Publish to WordPress…*, under a Story's *Publish*, saves the Story as a draft on the site.

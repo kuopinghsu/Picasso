@@ -57,11 +57,11 @@ Use an unused version if its tag has already been pushed.
    git diff --check
    ```
 
-   `make ci` type-checks the program and its tests, runs Clippy, runs the
-   release-mode tests, and checks dependency advisories, licenses and sources.
-   Clippy reports suggestions and does not fail on them.
+   `make ci` checks Rust formatting, type-checks the program and its tests,
+   runs Clippy, runs the release-mode tests, and checks dependency advisories,
+   licenses and sources. Clippy reports suggestions and does not fail on them.
 
-   Use `make fmt` to fix formatting differences, or `make fmt-check` to check
+   Use `make fmt` to fix formatting differences. `make fmt-check` checks
    formatting alone without changing files. `make bench-check` checks the
    performance limits with 20,000 generated photos. See
    [PERFORMANCE.md](PERFORMANCE.md) for its methodology and limits.
@@ -72,7 +72,8 @@ Use an unused version if its tag has already been pushed.
    a release date. Neither command includes the download instructions that CI adds.
 
 4. Review and commit the version files, changelog and any intended release changes.
-   Push the commit to `main` and wait for its CI run to pass.
+   Push the commit to `main`. Pushing does not start CI, so start the CI workflow
+   manually on `main` from the Actions tab and wait for that run to pass.
 5. Complete the manual checks in
    [Before a release, by hand](TESTING.md#before-a-release-by-hand) on the supported
    platforms. Record the systems, processor architectures and results in the
@@ -82,7 +83,7 @@ Use an unused version if its tag has already been pushed.
 ## Tag the verified commit
 
 Confirm that the working tree has no pending release changes and that `HEAD` is
-the exact commit whose CI run and manual checks passed:
+the exact commit whose manual CI run and manual checks passed:
 
 ```sh
 git status --short
@@ -236,7 +237,7 @@ the top of CHANGELOG.md and a comparison link at the bottom:
 
 Record subsequent changes in that section. When changing the package version,
 update Cargo.toml and Cargo.lock together and keep a nonempty matching changelog
-section so the main-branch checks continue to pass.
+section so the daily and manual CI checks continue to pass.
 
 ## Recover from a failed or incorrect release
 
@@ -260,7 +261,7 @@ a correction or incomplete publication.
 1. Fix the problem on `main`, preserving the original tag and any published files.
 2. Select a new, unused patch version, such as `0.9.6`. Update Cargo.toml and
    Cargo.lock and add a dated, nonempty changelog section describing the correction.
-3. Repeat the local checks, main-branch CI run and relevant manual checks.
+3. Repeat the local checks, a manual CI run on `main` and the relevant manual checks.
 4. Tag the newly verified commit with the new version and push that tag.
 5. Verify the new release and record which earlier version it corrects.
 

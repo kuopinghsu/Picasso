@@ -701,7 +701,10 @@ frameContrast=0.2
         std::fs::create_dir_all(&schemes).unwrap();
         let sea = DARK.replace("Name=Breeze Dark", "Name=Sea Dark");
         std::fs::write(schemes.join("SeaDark.colors"), &sea).unwrap();
-        assert_eq!(install_into(std::slice::from_ref(&schemes), None, &folder), 1);
+        assert_eq!(
+            install_into(std::slice::from_ref(&schemes), None, &folder),
+            1
+        );
         let written = std::fs::read_to_string(folder.join("Sea.json")).unwrap();
         let imported = super::super::theme_file::import(&written).unwrap();
         assert_eq!(imported.name(), "Sea");
@@ -790,7 +793,10 @@ ForegroundNormal=35,38,41
             .unwrap()
             .replace("#232629", "#111111");
         // The edited file uses a different name path: keep a second folder's file below.
-        assert_eq!(install_into(std::slice::from_ref(&schemes), None, &folder), 0);
+        assert_eq!(
+            install_into(std::slice::from_ref(&schemes), None, &folder),
+            0
+        );
         assert!(!folder.join("BreezeDark.json").exists());
         assert!(!folder.join("BreezeLight.json").exists());
         assert!(!folder.join("Breeze.json").exists());

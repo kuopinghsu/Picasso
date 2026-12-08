@@ -34,7 +34,7 @@ Files read since the computer started stay in the system's file cache, so a seco
 
 Start Picasso with `PICASSO_FRAME_STATS=1` to print frame times to the terminal every five seconds of drawing:
 
-```
+```text
 frames 300 · cpu per frame: median 2.1 ms, 95% 4.0 ms, slowest 9.8 ms · over 16.7 ms: 0
 ```
 
@@ -89,7 +89,7 @@ for newest first on the same machine. `make bench-check` holds each list to one 
 | A Story from all 365 Days | 53.6 ms |
 | List Trips | 0.9 ms, p95 1.2 ms |
 
-The Trip's numbers are the same with 20,000 or 100,000 other photos in the catalog, and peak memory doesn't grow past the catalog's. Keeping capture times measures the library's side only; reading them from the files is limited by the disk, like the scan. The Trips view keeps what it read until the library changes: a write of its own, or a commit by the scanner. Between changes, a frame costs only the 0.9 µs check, and the 3.2 ms of queries come once after each change.
+The Trip's numbers are the same with 20,000 or 100,000 other photos in the catalog, and peak memory doesn't grow past the catalog's. Keeping capture times measures the library's side only; reading them from the files is limited by the disk, like the scan. The Trips view keeps what it read until the library changes: a write of its own, or a commit by the scanner. Between changes, a frame costs only the 0.9 µs check, and the 3.0 ms of queries come once after each change.
 
 | Scrolling a Trip of 10,000 photos over 365 Days | after 0.9.6 (median, p95) |
 | --- | ---: |
@@ -125,7 +125,7 @@ Each limit of `make bench-check` was set after measuring, far enough above the m
 | Open one Day | p95 0.1 ms | p95 100 ms |
 | List Trips | p95 1.2 ms | p95 100 ms |
 | Suggest days, 365 Days | 44.8 ms | 10 s |
-| Library queries, 100,000 photos | 0.1–68.9 ms | 1 s each |
+| Library queries, 100,000 photos | 0.1–63.3 ms | 1 s each |
 | First scan | 43,000 photos/s | 200 photos/s |
 | Thumbnails | 730 photos/s | 20 photos/s |
 | Export a Story | 130 photos/s | 5 photos/s |
@@ -143,7 +143,7 @@ Add a row for each release that changes scanning, the catalog, Trips, thumbnails
 
 The window draws on one thread, so anything slow there shows as a stutter. Each frame it draws from what it already has. The Trips view and the Story editor keep their library reads until the library changes, checked in about a microsecond. Small reads and file checks run there only once for a click, such as moving photos to a Day or checking a folder before it is added. Everything else has a thread of its own, and is bounded:
 
-- **The photo list** is read by a loader thread with its own connection; only the newest request is answered. The list is read whole, not in pages: 69 ms for 100,000 photos and 320 ms for 500,000 (see the baselines). That time is spent off the window's thread, the window keeps showing the earlier list until it arrives, and the grid draws only the rows on screen, so a page at a time would not draw any faster. Sorting, selecting a range and jumping to a date also need the whole list.
+- **The photo list** is read by a loader thread with its own connection; only the newest request is answered. The list is read whole, not in pages: 63 ms for 100,000 photos and 320 ms for 500,000 (see the baselines). That time is spent off the window's thread, the window keeps showing the earlier list until it arrives, and the grid draws only the rows on screen, so a page at a time would not draw any faster. Sorting, selecting a range and jumping to a date also need the whole list.
 - **Thumbnails** are decoded on 2 to 8 threads, three quarters of the cores. A photo is asked for once, and a request for one scrolled out of view is dropped before it is decoded; one decoded after it left the view is dropped before it is uploaded, so a fast scroll doesn't queue images. At most 400 thumbnail textures are kept, and 48 sharper copies for big tiles, or twice what one frame shows if that is more. The least recently drawn go first.
 - **The viewer's photo** is decoded on those threads; a newer request for the same photo makes an older one stale, and it is dropped. A file that never answers, as on a share that hangs, holds up only the thread reading it: a test opens one in the viewer and the window keeps drawing and opens the photo beside it.
 - **Exporting and publishing** render three photos at a time and send one upload at a time. Their files are written under a temporary name and cleared when the job ends, and on the next run when a crash cut it short.

@@ -8,6 +8,7 @@ section of this file as the release notes.
 ### Changed
 
 - `serde_json` is 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+- Updated Serde, Serde Core and Serde Derive to 1.0.230 after 1.0.229 was yanked.
 - *Use the KDE Plasma color scheme*, in Settings → General when a KDE Plasma
   `kdeglobals` file is present, follows that scheme and keeps following it when it changes.
   Without that file the setting is hidden. Breeze and Oxygen stay among the ready-made themes.

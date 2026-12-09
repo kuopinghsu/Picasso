@@ -168,10 +168,11 @@ check-ci: ## Test CI job selection, comparisons, and result gating
 # Security advisories, licenses, and sources of the dependencies (deny.toml).
 # Needs cargo-deny: cargo install cargo-deny --locked
 deny: ## Check the dependencies' advisories and licenses (needs cargo-deny)
+	$(CARGO) deny --version
 	$(CARGO) deny --locked check
 
-# The local checks before a push, including the Rust formatting CI runs.
-ci: fmt-check check lint test deny ## Check formatting, type-check, lint, test, and check dependency advisories and licenses (needs cargo-deny)
+# Run the dependency audit before the compile and test steps in a serial build.
+ci: fmt-check deny check lint test ## Check formatting, type-check, lint, test, and check dependency advisories and licenses (needs cargo-deny)
 
 ##@ Package
 

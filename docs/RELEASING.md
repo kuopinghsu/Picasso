@@ -29,7 +29,7 @@ not replace the manual application checks in [TESTING.md](TESTING.md).
 - When Cargo.toml's `rust-version` rises above `RUST_VERSION` in the Makefile, raise
   that too: it is the Rust `make appimage-docker` builds with. CI builds the AppImage
   with the newest stable Rust instead.
-- Install cargo-deny with `cargo install cargo-deny --locked` for local dependency checks.
+- Install the CI version of cargo-deny with `cargo install cargo-deny --version 0.22.2 --locked`.
 - Confirm that you can push the release commit and tag to the repository.
 - If the macOS release must be notarized, configure the signing secrets described
   under [macOS signing](#macos-signing) before starting the workflow.
@@ -298,11 +298,13 @@ The generated release notes report the signing outcome.
 
 ## Dependencies and license files
 
-`make deny` runs cargo-deny with [deny.toml](../deny.toml). The policy checks
+GitHub Actions and `make ci` both run `make deny` with [deny.toml](../deny.toml). The policy checks
 security advisories, yanked crates, allowed licenses, dependency sources and
 wildcard requirements for the configured release targets; development dependencies
-are excluded. Fix dependency issues before tagging. After changing a dependency,
-update Cargo.lock and run the relevant tests and checks.
+are excluded. Yank detection uses the registry index Cargo has cached locally.
+A release can be yanked after a local run, or CI can see updated registry data before
+the local cache does. Fix dependency issues before tagging. After changing a
+dependency, update Cargo.lock and run the relevant tests and checks.
 
 Review a new license before changing the allow list. Keep crate-specific exceptions
 limited to the named crate and document the reason in deny.toml.

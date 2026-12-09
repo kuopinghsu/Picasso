@@ -443,7 +443,8 @@ jobs:
           # them, leave both out: AppImageUpdate compares files, not
           # versions, and "latest" skips pre-releases, so it would replace
           # such a build with the older latest release.
-          image="dist/picasso-$label-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}.AppImage"
+          name="picasso-$label-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}"
+          image="dist/$name.AppImage"
           if [ "$GITHUB_REF_TYPE" = tag ] && [[ "$GITHUB_REF_NAME" != *-* ]]; then
             VERSION=$label UPDATE_INFORMATION=github bash scripts/package-appimage.sh
             test -s "$image.zsync"
@@ -453,7 +454,7 @@ jobs:
           fi
           test -s "$image"
           ls -l dist
-          echo "artifact=picasso-$label-linux-${{ matrix.arch }}-appimage" >> "$GITHUB_OUTPUT"
+          echo "artifact=$name-appimage" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -492,7 +493,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: picasso-*-linux-${{ matrix.arch }}-appimage
+          pattern: picasso-*-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}-appimage
           merge-multiple: true
 
       - name: Unpack

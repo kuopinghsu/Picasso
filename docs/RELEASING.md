@@ -105,7 +105,9 @@ Daily runs build no packages; their only artifact is the User Guide PDF when the
 guide changed.
 Manual runs targeting branches build the full set of artifacts without publishing
 a release. Ordinary commits and pull requests do not start CI. Non-tag artifact
-names include the short source commit after the version.
+names include the short source commit after the version. AppImage artifacts are
+named like the AppImages they hold, with `x86_64` or `aarch64` and no `linux`
+label, such as `picasso-<version>-x86_64-appimage`.
 
 ## What CI checks and publishes
 

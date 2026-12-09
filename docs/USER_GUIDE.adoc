@@ -54,7 +54,7 @@ chmod +x picasso-<version>-x86_64.AppImage
 ----
 +
 For Ubuntu 22.04 or newer, `sudo apt install ./picasso-<version>-linux-x64.deb` installs Picasso with its menu entry.
-Use the Arm64 filename on an Arm system.
+On an Arm system, use the `aarch64` AppImage or the `linux-arm64` packages.
 If FUSE is unavailable, start the AppImage with `--appimage-extract-and-run`.
 https://github.com/AppImageCommunity/AppImageUpdate[AppImageUpdate] and similar tools can update the AppImage to the latest release, downloading only the parts that changed.
 The `.tar.gz` contains the executable, desktop entry and icon for manual installation; it is built on Ubuntu 22.04.

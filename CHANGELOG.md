@@ -5,6 +5,11 @@ section of this file as the release notes.
 
 ## [0.9.7] - Unreleased
 
+### Fixed
+
+- An open drop-down or submenu keeps the theme’s text color and outline. It had kept egui’s own gray ones.
+- A library folder deleted from the root of a connected drive, such as `C:\Photos` or `/photos`, leaves the library. It had been kept as if that drive were unplugged.
+
 ### Changed
 
 - `serde_json` is 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.

@@ -2342,6 +2342,10 @@ mod tests {
         ));
         assert!(!crate::db::folder_gone(Path::new("/Volumes/Card")));
         assert!(!crate::db::folder_gone(&lib.dir));
+        // A folder deleted from a drive that is connected, even from its root.
+        assert!(crate::db::folder_gone(Path::new(
+            "/picasso-no-such-root-folder"
+        )));
     }
 
     #[test]

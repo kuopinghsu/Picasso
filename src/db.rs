@@ -2143,11 +2143,14 @@ pub fn folder_gone(root: &Path) -> bool {
     let Some(parent) = root.parent().filter(|parent| parent.is_dir()) else {
         return false;
     };
+    // The parent directory is there, so its drive is connected. A missing
+    // folder on it was deleted or moved, including one directly on `/` or
+    // `C:\`. Only a folder whose parent is where drives are mounted, such as
+    // `/Volumes/Card`, is still out of reach rather than gone.
     let mounts = ["/Volumes", "/media", "/mnt", "/run/media"].map(Path::new);
-    let mount_point = parent.parent().is_none()
-        || mounts.iter().any(|dir| {
-            parent == *dir || (parent.parent() == Some(*dir) && !dir.ends_with("Volumes"))
-        });
+    let mount_point = mounts
+        .iter()
+        .any(|dir| parent == *dir || (parent.parent() == Some(*dir) && !dir.ends_with("Volumes")));
     !mount_point
 }
 

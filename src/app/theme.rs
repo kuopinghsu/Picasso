@@ -564,7 +564,8 @@ fn visuals(dark: bool) -> egui::Visuals {
     visuals.hyperlink_color = p.accent;
     visuals.slider_trailing_fill = true;
 
-    // Fill and outline of buttons and fields: resting, hovered, pressed.
+    // Fill and outline of buttons and fields: resting, hovered, pressed, and
+    // a menu or drop-down that is open.
     let widgets = &mut visuals.widgets;
     widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.hairline);
     widgets.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
@@ -580,7 +581,12 @@ fn visuals(dark: bool) -> egui::Visuals {
     widgets.active.bg_fill = p.control_active;
     widgets.active.bg_stroke = Stroke::new(1.0, p.control_active_line);
     widgets.active.fg_stroke = Stroke::new(1.0, p.text);
+    // An open menu or drop-down uses the hovered colors. egui's own open
+    // state would otherwise keep its gray text and outline on that button.
     widgets.open.weak_bg_fill = p.control_hover;
+    widgets.open.bg_fill = p.control_hover;
+    widgets.open.bg_stroke = Stroke::new(1.0, p.control_hover_line);
+    widgets.open.fg_stroke = Stroke::new(1.0, p.text);
     round_widgets(&mut visuals);
     visuals
 }
@@ -1315,5 +1321,20 @@ mod tests {
         }
         assert!(contrast(WHITE, ACCENT) >= 4.5, "button text");
         assert!(contrast(WHITE, DANGER) >= 4.0, "danger button text");
+    }
+
+    #[test]
+    fn an_open_menu_uses_the_theme_not_egui_defaults() {
+        let mut light = LIGHT;
+        light.text = Color32::from_rgb(1, 2, 3);
+        light.control_hover = Color32::from_rgb(4, 5, 6);
+        light.control_hover_line = Color32::from_rgb(7, 8, 9);
+        ACTIVE.set([light, DARK]);
+        let open = visuals(false).widgets.open;
+        ACTIVE.set([LIGHT, DARK]);
+        assert_eq!(open.fg_stroke, Stroke::new(1.0, light.text));
+        assert_eq!(open.weak_bg_fill, light.control_hover);
+        assert_eq!(open.bg_fill, light.control_hover);
+        assert_eq!(open.bg_stroke, Stroke::new(1.0, light.control_hover_line));
     }
 }

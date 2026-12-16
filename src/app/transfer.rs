@@ -51,6 +51,10 @@ enum Done {
 pub(super) struct TransferRun {
     copy: bool,
     count: usize,
+    /// Where the files came from and went, to look at again if the run
+    /// ends without saying what it did.
+    sources: Vec<PathBuf>,
+    dest: PathBuf,
     rx: Receiver<Vec<Done>>,
 }
 
@@ -175,6 +179,8 @@ impl PicassoApp {
         let (tx, rx) = crossbeam_channel::bounded(1);
         let count = plan.files.len();
         let copy = plan.copy;
+        let sources: Vec<PathBuf> = plan.files.iter().map(|(_, path)| path.clone()).collect();
+        let dest = plan.dest.clone();
         let spawned = std::thread::Builder::new()
             .name("picasso-transfer".into())
             .spawn(move || {
@@ -192,7 +198,13 @@ impl PicassoApp {
             },
             &[&count],
         );
-        self.transfer = Some(TransferRun { copy, count, rx });
+        self.transfer = Some(TransferRun {
+            copy,
+            count,
+            sources,
+            dest,
+            rx,
+        });
     }
 
     /// Brings the library up to date once a move or copy has finished.
@@ -206,7 +218,29 @@ impl PicassoApp {
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
                 return;
             }
-            Err(crossbeam_channel::TryRecvError::Disconnected) => Vec::new(),
+            Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                // The run ended without a word: a scan finds what it did,
+                // and the user is told it didn't finish.
+                let (count, dest) = (run.count, run.dest.clone());
+                let folders: std::collections::HashSet<i64> = run
+                    .sources
+                    .iter()
+                    .filter_map(|source| self.folder_for(source))
+                    .chain(self.folder_for(&dest))
+                    .collect();
+                self.transfer = None;
+                for folder in folders {
+                    let _ = self.cmd_tx.send(Command::Check(folder));
+                }
+                self.activity = trf(
+                    "Couldn't move or copy {} of {} files. {}",
+                    &[&count, &count, &""],
+                )
+                .trim_end()
+                .to_string();
+                self.reload();
+                return;
+            }
         };
         let (copy, count) = (run.copy, run.count);
         self.transfer = None;
@@ -220,11 +254,11 @@ impl PicassoApp {
                 Done::Moved(id, to) => {
                     done += 1;
                     // A photo of the library it replaced gives way to it.
-                    if let Some(other) = self.db.photo_id_at(&to.to_string_lossy()) {
-                        if other != id {
-                            left.push(other);
-                        }
-                    }
+                    left.extend(
+                        self.library_photos_at(&to)
+                            .into_iter()
+                            .filter(|other| *other != id),
+                    );
                     // A folder excluded from scanning is out of the library too.
                     let left_out = self.excluded.iter().any(|(dir, _)| to.starts_with(dir));
                     match self.folder_for(&to).filter(|_| !left_out) {
@@ -246,9 +280,7 @@ impl PicassoApp {
                 Done::Replaced(to) => {
                     done += 1;
                     // The library's photo there is now another file.
-                    if let Some(id) = self.db.photo_id_at(&to.to_string_lossy()) {
-                        left.push(id);
-                    }
+                    left.extend(self.library_photos_at(&to));
                     check.extend(self.folder_for(&to));
                 }
                 Done::Skipped => {}
@@ -276,6 +308,21 @@ impl PicassoApp {
             trf("Moved {} files", &[&done])
         };
         self.reload();
+    }
+}
+
+impl PicassoApp {
+    /// The library's photos whose file is `path`: on macOS and Windows, one
+    /// whose name differs only in case is the same file.
+    fn library_photos_at(&self, path: &Path) -> Vec<i64> {
+        let text = path.to_string_lossy();
+        if cfg!(any(target_os = "macos", windows)) {
+            self.folder_for(path)
+                .map(|folder| self.db.photo_ids_at_any_case(folder, &text))
+                .unwrap_or_default()
+        } else {
+            self.db.photo_id_at(&text).into_iter().collect()
+        }
     }
 }
 
@@ -376,13 +423,25 @@ fn transfer(plan: &Plan, clash: Clash) -> Vec<Done> {
 }
 
 /// Renames `from` to `to`, or copies it and removes the original when they
-/// are on different drives.
+/// are on different drives. The copy is written under a name of its own
+/// first, so a failed copy never leaves half a file at `to` nor harms one
+/// there, and a file whose original can't be removed isn't left twice.
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     match std::fs::rename(from, to) {
         Ok(()) => Ok(()),
         Err(err) if err.kind() == std::io::ErrorKind::CrossesDevices => {
-            std::fs::copy(from, to)?;
-            std::fs::remove_file(from)
+            let partial = to.with_extension(format!("partial-{}", std::process::id()));
+            let undo = |err| {
+                let _ = std::fs::remove_file(&partial);
+                Err(err)
+            };
+            if let Err(err) = std::fs::copy(from, &partial) {
+                return undo(err);
+            }
+            if let Err(err) = std::fs::remove_file(from) {
+                return undo(err);
+            }
+            std::fs::rename(&partial, to)
         }
         Err(err) => Err(err),
     }

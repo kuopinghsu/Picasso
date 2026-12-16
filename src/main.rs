@@ -93,7 +93,9 @@ fn main() -> eframe::Result {
             eframe::Renderer::Glow
         }
     };
-    run(&args, renderer)
+    let result = run(&args, renderer);
+    open_files::stop_listening();
+    result
 }
 
 /// A release build on Windows has no console of its own; the command line

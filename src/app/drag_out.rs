@@ -61,10 +61,11 @@ impl PicassoApp {
                 |_result, _position| {},
                 options,
             );
-            if let Err(err) = started {
-                self.activity = err.to_string();
+            match started {
+                Ok(()) => self.release_after_drag = true,
+                // No drag took the pointer, so its release comes as usual.
+                Err(err) => self.activity = err.to_string(),
             }
-            self.release_after_drag = true;
         }
     }
 

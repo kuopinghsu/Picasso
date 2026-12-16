@@ -113,10 +113,10 @@ pub struct BatchResult {
     pub ids: Vec<i64>,
 }
 
-/// Whether `path` is one of `dirs` or under one, by whole path components.
 /// The library setting listing the pinned folders' paths, as JSON.
 pub const PINNED_DIRS: &str = "pinned_dirs";
 
+/// Whether `path` is one of `dirs` or under one, by whole path components.
 pub fn under_any(path: &Path, dirs: &[PathBuf]) -> bool {
     dirs.iter().any(|dir| path.starts_with(dir))
 }
@@ -1098,6 +1098,18 @@ impl Database {
             .optional()
             .ok()
             .flatten()
+    }
+
+    /// The photos of folder `folder_id` whose file is at `path`, its
+    /// letters' case aside, as a file system that doesn't tell them apart
+    /// sees it.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+    pub fn photo_ids_at_any_case(&self, folder_id: i64, path: &str) -> Vec<i64> {
+        self.map_rows(
+            "SELECT id FROM photos WHERE folder_id = ?1 AND path = ?2 COLLATE NOCASE",
+            params![folder_id, path],
+            |row| row.get(0),
+        )
     }
 
     pub fn photo(&self, id: i64) -> Option<Photo> {

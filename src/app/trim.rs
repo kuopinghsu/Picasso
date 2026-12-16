@@ -18,8 +18,8 @@ pub(super) struct TrimDialog {
     duration: f64,
     start: f64,
     end: f64,
-    /// The copy being written, with where it goes.
-    running: Option<(PathBuf, Receiver<Result<(), String>>)>,
+    /// The copy being written; it says where it went once it is done.
+    running: Option<Receiver<Result<PathBuf, String>>>,
     error: String,
 }
 
@@ -69,22 +69,22 @@ impl PicassoApp {
         let mut close = false;
         let mut save = false;
         let finished = match &dialog.running {
-            Some((out, rx)) => match rx.try_recv() {
-                Ok(result) => Some((out.clone(), result)),
+            Some(rx) => match rx.try_recv() {
+                Ok(result) => Some(result),
                 Err(crossbeam_channel::TryRecvError::Empty) => {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                     None
                 }
                 // The thread ended without saying how it went.
-                Err(crossbeam_channel::TryRecvError::Disconnected) => Some((
-                    out.clone(),
-                    Err(tr("FFmpeg couldn't copy this part of the video").to_string()),
-                )),
+                Err(crossbeam_channel::TryRecvError::Disconnected) => Some(Err(tr(
+                    "FFmpeg couldn't copy this part of the video",
+                )
+                .to_string())),
             },
             None => None,
         };
         match finished {
-            Some((out, Ok(()))) => {
+            Some(Ok(out)) => {
                 let name = out
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
@@ -97,7 +97,7 @@ impl PicassoApp {
                 self.activity = trf("Saved {}", &[&name]);
                 return;
             }
-            Some((_, Err(err))) => {
+            Some(Err(err)) => {
                 dialog.error = err;
                 dialog.running = None;
             }
@@ -180,19 +180,18 @@ impl PicassoApp {
         if save {
             let out = crate::video::trimmed_name(&dialog.path);
             let (tx, rx) = crossbeam_channel::bounded(1);
-            let (path, start, end, target) =
-                (dialog.path.clone(), dialog.start, dialog.end, out.clone());
+            let (path, start, end) = (dialog.path.clone(), dialog.start, dialog.end);
             let wake = ctx.clone();
             let spawned = std::thread::Builder::new()
                 .name("picasso-trim".into())
                 .spawn(move || {
-                    let _ = tx.send(crate::video::trim_copy(&path, &target, start, end));
+                    let _ = tx.send(crate::video::trim_copy(&path, &out, start, end));
                     wake.request_repaint();
                 });
             match spawned {
                 Ok(_) => {
                     dialog.error.clear();
-                    dialog.running = Some((out, rx));
+                    dialog.running = Some(rx);
                 }
                 Err(err) => dialog.error = err.to_string(),
             }

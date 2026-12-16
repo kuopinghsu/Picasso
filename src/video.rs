@@ -693,13 +693,19 @@ pub fn trimmed_name(path: &Path) -> PathBuf {
 /// Copies the part of the video at `path` from `start` to `end` seconds to
 /// `out`, keeping its streams and their quality as they are. Without
 /// re-encoding, the copy starts at the key frame at or before `start`.
-pub fn trim_copy(path: &Path, out: &Path, start: f64, end: f64) -> Result<(), String> {
+/// A file that took the name `out` meanwhile, such as another trim of the
+/// same video, is never replaced: the copy then takes the next free name.
+/// Returns where the copy went.
+pub fn trim_copy(path: &Path, out: &Path, start: f64, end: f64) -> Result<PathBuf, String> {
+    /// Tells apart the files of trims running at once in this process.
+    static RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let tools = tools().ok_or(tr("Install FFmpeg to read and play videos"))?;
     if end.partial_cmp(&start) != Some(std::cmp::Ordering::Greater) {
         return Err(tr("The end must come after the start").into());
     }
     let format = copy_format(out).unwrap_or("matroska");
-    let partial = out.with_extension(format!("partial-{}", std::process::id()));
+    let run = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let partial = out.with_extension(format!("partial-{}-{run}", std::process::id()));
     let status = command(&tools.ffmpeg)
         .args([
             "-nostdin",
@@ -731,9 +737,7 @@ pub fn trim_copy(path: &Path, out: &Path, start: f64, end: f64) -> Result<(), St
         .status()
         .map_err(|err| trf("Can't start FFmpeg: {}", &[&err]));
     let result = match status {
-        Ok(status) if status.success() => {
-            std::fs::rename(&partial, out).map_err(|err| err.to_string())
-        }
+        Ok(status) if status.success() => settle(&partial, out, path),
         Ok(_) => Err(tr("FFmpeg couldn't copy this part of the video").to_string()),
         Err(err) => Err(err),
     };
@@ -741,6 +745,31 @@ pub fn trim_copy(path: &Path, out: &Path, start: f64, end: f64) -> Result<(), St
         let _ = std::fs::remove_file(&partial);
     }
     result
+}
+
+/// Gives the finished `partial` the name `out`, or the next free trimmed
+/// name of `source` when `out` is taken, without replacing any file.
+fn settle(partial: &Path, out: &Path, source: &Path) -> Result<PathBuf, String> {
+    let mut target = out.to_path_buf();
+    for _ in 0..100 {
+        // A hard link fails rather than replace a file that is there.
+        match std::fs::hard_link(partial, &target) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(partial);
+                return Ok(target);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            // A file system without hard links: a rename, once the name is free.
+            Err(_) if !target.exists() => {
+                return std::fs::rename(partial, &target)
+                    .map(|()| target)
+                    .map_err(|err| err.to_string());
+            }
+            Err(_) => {}
+        }
+        target = trimmed_name(source);
+    }
+    Err(tr("FFmpeg couldn't copy this part of the video").to_string())
 }
 
 /// Writes a 320×240 test picture with a tone, `seconds` long, at `path`;
@@ -1551,7 +1580,7 @@ mod tests {
             return;
         }
         let out = trimmed_name(&clip);
-        trim_copy(&clip, &out, 2.0, 4.0).unwrap();
+        assert_eq!(trim_copy(&clip, &out, 2.0, 4.0).unwrap(), out);
         let trimmed = info(&out).unwrap();
         assert!(
             (1.5..=4.5).contains(&trimmed.duration),
@@ -1560,6 +1589,11 @@ mod tests {
         );
         assert!(trimmed.has_audio);
         assert_eq!(trimmed_name(&clip), dir.join("clip (trimmed 2).mp4"));
+        // A name taken while the copy was written is left alone.
+        assert_eq!(
+            trim_copy(&clip, &out, 2.0, 4.0).unwrap(),
+            dir.join("clip (trimmed 2).mp4")
+        );
         assert!(trim_copy(&clip, &dir.join("bad.mp4"), 3.0, 3.0).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

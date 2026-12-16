@@ -25,6 +25,8 @@ const ANSWER_WAIT: Duration = Duration::from_secs(2);
 static INBOX: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// Wakes the window when paths arrive.
 static WAKE: OnceLock<eframe::egui::Context> = OnceLock::new();
+/// The instance file this Picasso wrote, with the port it names.
+static LISTENING: OnceLock<(PathBuf, u16)> = OnceLock::new();
 
 /// Lets arriving paths wake the window of `ctx`.
 pub fn wake_with(ctx: &eframe::egui::Context) {
@@ -67,6 +69,7 @@ pub fn forward(data_dir: &Path, paths: &[PathBuf]) -> bool {
     let _ = stream.set_read_timeout(Some(ANSWER_WAIT));
     let _ = stream.set_write_timeout(Some(ANSWER_WAIT));
     let mut message = format!("{secret}\n");
+    let mut sent = 0;
     for path in paths {
         // Relative paths mean nothing to the other process.
         let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
@@ -75,6 +78,11 @@ pub fn forward(data_dir: &Path, paths: &[PathBuf]) -> bool {
         };
         message.push_str(text);
         message.push('\n');
+        sent += 1;
+    }
+    // Paths that can't be sent are opened by this launch instead.
+    if sent == 0 {
+        return false;
     }
     message.push('\n');
     if stream.write_all(message.as_bytes()).is_err() {
@@ -97,6 +105,7 @@ pub fn listen(data_dir: &Path) {
     if write_instance(data_dir, port, &secret).is_err() {
         return;
     }
+    let _ = LISTENING.set((data_dir.to_path_buf(), port));
     let _ = std::thread::Builder::new()
         .name("picasso-open-files".into())
         .spawn(move || {
@@ -108,12 +117,24 @@ pub fn listen(data_dir: &Path) {
         });
 }
 
+/// Takes away the instance file as Picasso quits, unless a later Picasso
+/// has written its own since, so no later launch sends its secret and
+/// paths to whatever takes the port next.
+pub fn stop_listening() {
+    let Some((data_dir, port)) = LISTENING.get() else {
+        return;
+    };
+    if read_instance(data_dir).is_some_and(|(named, _)| named == *port) {
+        let _ = std::fs::remove_file(data_dir.join(INSTANCE_FILE));
+    }
+}
+
 /// The paths a later launch sent on `stream`, once its secret matches.
 fn receive(stream: TcpStream, secret: &str) -> Option<Vec<PathBuf>> {
     let _ = stream.set_read_timeout(Some(ANSWER_WAIT));
     let mut reply = stream.try_clone().ok()?;
     let mut lines = BufReader::new(stream).lines();
-    if lines.next()?.ok()? != secret {
+    if !same_secret(&lines.next()?.ok()?, secret) {
         return None;
     }
     let mut paths = Vec::new();
@@ -126,6 +147,18 @@ fn receive(stream: TcpStream, secret: &str) -> Option<Vec<PathBuf>> {
     }
     let _ = reply.write_all(format!("{ACCEPTED}\n").as_bytes());
     Some(paths)
+}
+
+/// Whether `given` is `secret`, taking as long whichever byte differs, so
+/// the time taken tells nothing of how much of it was right.
+fn same_secret(given: &str, secret: &str) -> bool {
+    let (given, secret) = (given.as_bytes(), secret.as_bytes());
+    given.len() == secret.len()
+        && given
+            .iter()
+            .zip(secret)
+            .fold(0u8, |diff, (a, b)| diff | (a ^ b))
+            == 0
 }
 
 fn read_instance(data_dir: &Path) -> Option<(u16, String)> {

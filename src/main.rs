@@ -15,6 +15,7 @@ mod corpus;
 mod db;
 mod edit;
 mod elevation;
+mod file_assoc;
 mod files;
 mod geo;
 mod geocode;
@@ -26,6 +27,7 @@ mod inline;
 mod keychain;
 mod liberty;
 mod mvt;
+mod open_files;
 mod photo_info;
 mod picasa_ini;
 mod publish;
@@ -75,6 +77,13 @@ fn main() -> eframe::Result {
         );
         return Ok(());
     }
+    // Photos opened while Picasso is running go to its window.
+    let data_dir = db::app_dirs().0;
+    if !args.is_empty() && open_files::forward(&data_dir, &args) {
+        return Ok(());
+    }
+    open_files::listen(&data_dir);
+    open_files::handle_finder_opens();
     prefer_wsl_gl();
     let renderer = match std::env::var("PICASSO_RENDERER").ok().as_deref() {
         Some("wgpu") => eframe::Renderer::Wgpu,

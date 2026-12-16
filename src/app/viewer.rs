@@ -354,6 +354,12 @@ impl PicassoApp {
             if ui.button(tr("Show in folder")).clicked() {
                 crate::shell::reveal(&photo.path);
             }
+            if ui.button(tr("Move to folder…")).clicked() {
+                self.start_transfer(vec![photo.id], false);
+            }
+            if ui.button(tr("Copy to folder…")).clicked() {
+                self.start_transfer(vec![photo.id], true);
+            }
             if ui.button(tr("Show on map")).clicked() {
                 self.show_on_map(photo.id);
             }
@@ -389,6 +395,17 @@ impl PicassoApp {
             }
             if ui.button(tr("Adjust date…")).clicked() {
                 self.open_adjust_date(vec![photo.id]);
+            }
+            if photo.is_video()
+                && ui
+                    .add_enabled(
+                        crate::video::available(),
+                        egui::Button::new(tr("Trim video…")),
+                    )
+                    .on_disabled_hover_text(tr("Install FFmpeg to read and play videos"))
+                    .clicked()
+            {
+                self.open_trim(photo.id);
             }
             ui.separator();
             if ui.button(tr("Move to trash")).clicked() {

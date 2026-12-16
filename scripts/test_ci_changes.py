@@ -35,8 +35,10 @@ class SelectionTests(unittest.TestCase):
     def test_docs_do_not_start_native_builds(self):
         self.assertEqual(self.selected('README.md', 'README_zh-TW.md', 'docs/TESTING.md'), set())
         self.assertEqual(self.selected('docker/test/Dockerfile'), set())
+        self.assertEqual(self.selected('samples/Spain/toledo.jpg', 'samples/Spain/spain.gpx'), set())
         self.assertEqual(self.selected('docs/USER_GUIDE_zh-TW.adoc'), {'guide'})
-        self.assertEqual(self.selected('images/editor.png'), {'guide'})
+        self.assertEqual(self.selected('docs/images/en/editor.png'), {'guide'})
+        self.assertEqual(self.selected('docs/images/zh-TW/editor.png'), {'guide'})
         self.assertEqual(self.selected('docs/guide-zh-TW-theme.yml'), {'guide'})
 
     def test_rust_changes_only_need_linux_checks(self):

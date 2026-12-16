@@ -669,6 +669,21 @@ impl PicassoApp {
         if changed && !ordered.is_empty() && ordered != self.config.file_types() {
             self.apply_file_types(ordered);
         }
+        #[cfg(windows)]
+        {
+            ui.add_space(12.0);
+            heading(ui, tr("Open with"));
+            note(
+                ui,
+                tr("Lists Picasso in Open with for these photos and videos, for your account only. Do it again after moving Picasso."),
+            );
+            if ui.button(tr("Add Picasso to Open with")).clicked() {
+                self.activity = match crate::file_assoc::register() {
+                    Ok(()) => tr("Picasso is in Open with for photos and videos").to_string(),
+                    Err(err) => trf("Couldn't add Picasso to Open with: {}", &[&err]),
+                };
+            }
+        }
     }
 
     fn map_page(&mut self, ui: &mut egui::Ui) {

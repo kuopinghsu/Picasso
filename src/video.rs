@@ -640,6 +640,109 @@ pub fn web_video(
     Ok(())
 }
 
+/// The FFmpeg format that writes a file with `path`'s extension, keeping
+/// its streams as they are; `None` for one Picasso doesn't trim into.
+fn copy_format(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_lowercase();
+    Some(match ext.as_str() {
+        "mp4" | "m4v" => "mp4",
+        "mov" | "qt" => "mov",
+        "mkv" => "matroska",
+        "webm" => "webm",
+        "avi" => "avi",
+        "3gp" => "3gp",
+        "3g2" => "3g2",
+        "mts" | "m2ts" => "mpegts",
+        "mpg" | "mpeg" | "vob" => "vob",
+        "ogv" => "ogg",
+        "flv" => "flv",
+        "wmv" | "asf" => "asf",
+        _ => return None,
+    })
+}
+
+/// Where a trimmed copy of `path` goes: beside it, named after it, in the
+/// same format when FFmpeg can write that, otherwise in Matroska, which
+/// holds any streams. Never a file that exists.
+pub fn trimmed_name(path: &Path) -> PathBuf {
+    let stem = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "video".into());
+    let ext = if copy_format(path).is_some() {
+        path.extension()
+            .map(|ext| ext.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    } else {
+        "mkv".into()
+    };
+    let dir = path.parent().unwrap_or(Path::new(""));
+    (1..)
+        .map(|n| {
+            let suffix = if n == 1 {
+                String::new()
+            } else {
+                format!(" {n}")
+            };
+            dir.join(format!("{stem} (trimmed{suffix}).{ext}"))
+        })
+        .find(|candidate| !candidate.exists())
+        .expect("a free name")
+}
+
+/// Copies the part of the video at `path` from `start` to `end` seconds to
+/// `out`, keeping its streams and their quality as they are. Without
+/// re-encoding, the copy starts at the key frame at or before `start`.
+pub fn trim_copy(path: &Path, out: &Path, start: f64, end: f64) -> Result<(), String> {
+    let tools = tools().ok_or(tr("Install FFmpeg to read and play videos"))?;
+    if end.partial_cmp(&start) != Some(std::cmp::Ordering::Greater) {
+        return Err(tr("The end must come after the start").into());
+    }
+    let format = copy_format(out).unwrap_or("matroska");
+    let partial = out.with_extension(format!("partial-{}", std::process::id()));
+    let status = command(&tools.ffmpeg)
+        .args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-ss",
+            &format!("{start:.3}"),
+            "-i",
+        ])
+        .arg(path)
+        .args([
+            "-t",
+            &format!("{:.3}", end - start),
+            "-map",
+            "0:v?",
+            "-map",
+            "0:a?",
+            "-c",
+            "copy",
+            "-map_metadata",
+            "0",
+            "-avoid_negative_ts",
+            "make_zero",
+            "-f",
+            format,
+        ])
+        .arg(&partial)
+        .status()
+        .map_err(|err| trf("Can't start FFmpeg: {}", &[&err]));
+    let result = match status {
+        Ok(status) if status.success() => {
+            std::fs::rename(&partial, out).map_err(|err| err.to_string())
+        }
+        Ok(_) => Err(tr("FFmpeg couldn't copy this part of the video").to_string()),
+        Err(err) => Err(err),
+    };
+    if result.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    result
+}
+
 /// Writes a 320×240 test picture with a tone, `seconds` long, at `path`;
 /// false without FFmpeg.
 #[cfg(test)]
@@ -1430,5 +1533,34 @@ mod tests {
         assert_eq!(info.gps, Some((25.033, 121.5654)));
         assert_eq!(info.taken_at, Some(1_714_558_830));
         assert_eq!(info.audio, "aac, 48 kHz, stereo");
+    }
+
+    #[test]
+    fn a_trimmed_copy_keeps_the_part_asked_for_beside_the_video() {
+        let dir = std::env::temp_dir().join(format!("picasso-trim-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let clip = dir.join("clip.mp4");
+        assert_eq!(trimmed_name(&clip), dir.join("clip (trimmed).mp4"));
+        assert_eq!(
+            trimmed_name(&dir.join("tape.dv")),
+            dir.join("tape (trimmed).mkv")
+        );
+        if !test_clip(&clip, 6) {
+            eprintln!("skipped: FFmpeg isn't installed");
+            return;
+        }
+        let out = trimmed_name(&clip);
+        trim_copy(&clip, &out, 2.0, 4.0).unwrap();
+        let trimmed = info(&out).unwrap();
+        assert!(
+            (1.5..=4.5).contains(&trimmed.duration),
+            "about 2 s from the key frame before: {}",
+            trimmed.duration
+        );
+        assert!(trimmed.has_audio);
+        assert_eq!(trimmed_name(&clip), dir.join("clip (trimmed 2).mp4"));
+        assert!(trim_copy(&clip, &dir.join("bad.mp4"), 3.0, 3.0).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

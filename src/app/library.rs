@@ -22,6 +22,8 @@ const TIGHT_GAP: f32 = 6.0;
 const LABEL_H: f32 = 22.0;
 const HEADER_H: f32 = 40.0;
 const PAD: f32 = 2.0;
+/// How long the thumbnail size rests after Ctrl and the wheel before it is saved.
+const THUMB_SAVE_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
 /// Seconds the scroll bar bubble takes to fade after the drag ends.
 const SCROLL_HINT_FADE: f32 = 0.8;
 /// Width of the year and month strip beside the grid.
@@ -258,6 +260,7 @@ impl PicassoApp {
             let bar = egui::style::ScrollStyle::floating();
             bar.bar_width + bar.bar_outer_margin
         };
+        self.zoom_thumbs(ui, grid_rect);
         self.ensure_layout(grid_rect.width() - bar_room, tracks.len());
         let layout = Rc::clone(&self.layout.as_ref().unwrap().layout);
         self.grid_cols = layout.cols;
@@ -401,6 +404,36 @@ impl PicassoApp {
                 output.state.clamped_offset().y,
                 output.inner_rect.height(),
             );
+        }
+    }
+
+    /// Ctrl or Command with the mouse wheel, or a trackpad pinch, over the
+    /// grid makes the thumbnails larger or smaller, as the slider does. The
+    /// size is saved once the gesture rests.
+    fn zoom_thumbs(&mut self, ui: &egui::Ui, grid_rect: Rect) {
+        let zoom = ui.input(|input| {
+            let over = input
+                .pointer
+                .hover_pos()
+                .is_some_and(|pos| grid_rect.contains(pos));
+            if over {
+                input.zoom_delta()
+            } else {
+                1.0
+            }
+        });
+        if (zoom - 1.0).abs() > f32::EPSILON {
+            self.thumb_size = (self.thumb_size * zoom).clamp(super::MIN_THUMB, super::MAX_THUMB);
+            self.thumb_size_due = Some(std::time::Instant::now() + THUMB_SAVE_DELAY);
+        }
+        if let Some(due) = self.thumb_size_due {
+            let left = due.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                self.thumb_size_due = None;
+                self.config.set("thumb_size", self.thumb_size.round());
+            } else {
+                ui.ctx().request_repaint_after(left);
+            }
         }
     }
 
@@ -997,6 +1030,20 @@ impl PicassoApp {
             });
         });
         self.trip_header(ui);
+        if let Some(id) = self.temporary_folder_in_view() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    egui::RichText::new(tr(
+                        "This folder was opened from outside your library and leaves it when Picasso quits.",
+                    ))
+                    .size(theme::px(13.0))
+                    .color(theme::muted()),
+                );
+                if ui.button(tr("Keep in library")).clicked() {
+                    self.keep_temporary_folder(id);
+                }
+            });
+        }
         let stories_tab = matches!(self.nav, Nav::Trip(id) if self.trip_stories.contains(&id));
         if !matches!(self.nav, Nav::Statistics | Nav::TravelMap | Nav::Trips) && !stories_tab {
             ui.horizontal_wrapped(|ui| {
@@ -1094,9 +1141,24 @@ impl PicassoApp {
         let selected = self.selection.contains(&photo.id);
         let thumb = rect.width();
         let image_rect = Rect::from_min_size(rect.min, Vec2::splat(thumb));
+        // Where the system can take it, a photo dragged out of the grid goes
+        // to another app as its file.
+        let sense = if super::drag_out::SUPPORTED {
+            Sense::click_and_drag()
+        } else {
+            Sense::click()
+        };
         let response = ui
-            .interact(rect, egui::Id::unique(("photo", photo.id)), Sense::click())
+            .interact(rect, egui::Id::unique(("photo", photo.id)), sense)
             .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if response.drag_started_by(egui::PointerButton::Primary) {
+            let ids = if self.selection.contains(&photo.id) {
+                self.selection_in_order()
+            } else {
+                vec![photo.id]
+            };
+            self.drag_out(ids);
+        }
         response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::Button, true, selected, &photo.filename)
         });
@@ -1393,6 +1455,13 @@ impl PicassoApp {
                 self.open_adjust_date(ids);
                 ui.close();
             }
+            if photo.is_video()
+                && crate::video::available()
+                && ui.button(tr("Trim video…")).clicked()
+            {
+                self.open_trim(id);
+                ui.close();
+            }
             if ui.button(tr("Open with default app")).clicked() {
                 self.open_externally(id);
                 ui.close();
@@ -1400,6 +1469,17 @@ impl PicassoApp {
             if ui.button(tr("Show in folder")).clicked() {
                 crate::shell::reveal(&path);
                 ui.close();
+            }
+            for (copy, label) in [(false, "Move to folder…"), (true, "Copy to folder…")] {
+                if ui.button(tr(label)).clicked() {
+                    let ids = if self.selection.contains(&id) {
+                        self.selection_in_order()
+                    } else {
+                        vec![id]
+                    };
+                    ui.close();
+                    self.start_transfer(ids, copy);
+                }
             }
             if ui.button(tr("Show on map")).clicked() {
                 self.show_on_map(id);

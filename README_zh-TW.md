@@ -10,7 +10,7 @@ Picasso 以 Picasa 為靈感，使用 Rust 開發。相片圖庫與編輯記錄�
 
 [下載](https://github.com/kuopinghsu/picasso/releases/latest) · [使用手冊](docs/USER_GUIDE_zh-TW.adoc) · [版本記錄](CHANGELOG.md)
 
-![相片圖庫](images/picasso.png)
+![相片圖庫](docs/images/zh-TW/picasso.png)
 
 ## 目錄
 
@@ -33,7 +33,11 @@ Picasso 以 Picasa 為靈感，使用 Rust 開發。相片圖庫與編輯記錄�
 
 - 依檔名、資料夾路徑、說明文字、相機、鏡頭或相簿名稱搜尋，也能組合日期與關鍵字，例如 `2019-05 beach`。
 
-- 使用 `type:raw`、`gps:yes` 與 `is:edited` 等搜尋篩選器，以 `-` 排除字詞，並再次使用最近的搜尋。
+- 使用 `type:raw`、`gps:yes`、`is:edited`、`date:last-week` 與 `size:>20mb` 等搜尋篩選器，以 `-` 排除字詞，並再次使用最近的搜尋。
+
+- 從檔案管理員開啟相片即可檢視，不必加入它的資料夾；可在畫面之間返回與前進、把資料夾釘選到頂端，並按空白鍵快速查看相片。
+
+- 把相片移動或複製到其他資料夾，並決定同名檔案如何處理；把影片剪輯成新的副本；在 macOS 與 Windows 上把相片拖曳到其他應用程式。
 
 - 依日期或中繼資料樣式重新命名相片與影片。套用前可預覽名稱，重新啟動 Picasso 後也能復原重新命名。
 
@@ -42,6 +46,14 @@ Picasso 以 Picasa 為靈感，使用 Rust 開發。相片圖庫與編輯記錄�
 - 透過內容檢查與 SHA-256 驗證尋找重複檔案，檢視結果後再將不需要的副本移至系統垃圾桶。
 
 - 查看日期、相機、鏡頭、焦距與具有位置資訊的相片比例等統計。
+
+| 以篩選條件搜尋 | 快速查看 |
+| --- | --- |
+| ![以篩選條件搜尋](docs/images/zh-TW/search.png) | ![快速查看](docs/images/zh-TW/quicklook.png) |
+
+| 依樣式重新命名檔案 | 修正拍攝日期 |
+| --- | --- |
+| ![依樣式重新命名檔案](docs/images/zh-TW/rename.png) | ![修正拍攝日期](docs/images/zh-TW/adjustdate.png) |
 
 ### 檢視、編輯與匯出
 
@@ -55,9 +67,15 @@ Picasso 以 Picasa 為靈感，使用 Rust 開發。相片圖庫與編輯記錄�
 
 - 將編輯結果個別或批次匯出為 JPEG、PNG 或 TIFF 副本，並選擇輸出尺寸與 JPEG 品質。
 
-![相片編輯器](images/editor.png)
-
 可將編輯後的相片複製到剪貼簿、複製檔案路徑，或以預設應用程式開啟檔案。投影片支援隨機播放與淡入淡出。
+
+| 檢視器 | 編輯器 |
+| --- | --- |
+| ![檢視器](docs/images/zh-TW/viewer.png) | ![編輯器](docs/images/zh-TW/editor.png) |
+
+| 裁切 | 匯出 |
+| --- | --- |
+| ![裁切](docs/images/zh-TW/crop.png) | ![匯出](docs/images/zh-TW/export.png) |
 
 ### 探索地點與 GPS 軌跡
 
@@ -67,13 +85,15 @@ Picasso 以 Picasa 為靈感，使用 Rust 開發。相片圖庫與編輯記錄�
 
 - 使用 **旅行地圖** 查看相片拍攝所在的國家與支援的地區。地球儀與平面地圖採用內建 Natural Earth 邊界資料，可離線使用。
 
-![地點](images/places.png)
+![地點](docs/images/zh-TW/places.png)
 
-![GPS 軌跡編輯器](images/trackedit.png)
+| GPS 軌跡編輯器 | 依 GPS 軌跡標記地點 |
+| --- | --- |
+| ![GPS 軌跡編輯器](docs/images/zh-TW/trackedit.png) | ![依 GPS 軌跡標記地點](docs/images/zh-TW/geotag.png) |
 
-![旅行地圖](images/travelmap.png)
-
-![圖庫統計資料](images/statistics.png)
+| 旅行地圖 | 圖庫統計資料 |
+| --- | --- |
+| ![旅行地圖](docs/images/zh-TW/travelmap.png) | ![圖庫統計資料](docs/images/zh-TW/statistics.png) |
 
 ### 旅程、故事與發佈
 
@@ -87,9 +107,19 @@ Picasso 以 Picasa 為靈感，使用 Rust 開發。相片圖庫與編輯記錄�
 
 - 將故事發佈到你自架的 WordPress 網站。故事會先儲存為草稿，只有在你確認讀者將看到的內容後才會公開。相片以 2048 或 1280 像素送出，絕不附帶位置。
 
+| 建議旅程 | 旅程與其日程 |
+| --- | --- |
+| ![建議旅程](docs/images/zh-TW/suggesttrips.png) | ![旅程與其日程](docs/images/zh-TW/trip.png) |
+
+![撰寫故事](docs/images/zh-TW/story.png)
+
 ### 語言與外觀
 
 介面支援英文、繁體中文、簡體中文、日文、韓文、德文、西班牙文、法文、義大利文與巴西葡萄牙文。可在 **設定 → 一般** 選擇語言、淺色、深色或系統外觀，以及色彩主題：Breeze、Nord、Solarized 等十種現成主題、其他主題檔、以 **編輯主題色彩…** 自訂的色彩，或 KDE Plasma 色彩配置。請參閱[主題檔](themes/README.md)。
+
+| 設定 | 說明與快速鍵 |
+| --- | --- |
+| ![設定](docs/images/zh-TW/settings.png) | ![說明與快速鍵](docs/images/zh-TW/help.png) |
 
 ## 安裝
 
@@ -137,7 +167,7 @@ Picasso 會搜尋 `PATH`、應用程式資料夾、常見的 WinGet 與 Homebrew
 
 ### 命令列用法
 
-可將相片資料夾路徑傳給執行檔，或使用地點標記指令比對相片與軌跡。下列範例假設 `picasso` 已加入 `PATH`，否則請使用完整路徑。
+可將相片資料夾路徑或要開啟的相片傳給執行檔，或使用地點標記指令比對相片與軌跡。下列範例假設 `picasso` 已加入 `PATH`，否則請使用完整路徑。
 
 ```sh
 picasso ~/Pictures ~/Photos
@@ -287,6 +317,8 @@ CI 建置的發行版本仍以臨時（ad hoc）方式簽署，除非已設定 D
 
 - `make guide` 與 `make guide-pdf`：將兩種語言的使用手冊建置為 HTML 或 PDF，需要 Asciidoctor 或 Asciidoctor PDF，以及 Makefile 說明的字型。
 
+- `make update-snapshots`：以 `samples/Spain` 的範例相片，重新拍攝 `docs/images` 中 README 與使用手冊的英文與繁體中文畫面。`ARGS="editor places"` 只重拍這兩張。
+
 CI 預定每天台灣時間下午 5:00（UTC 09:00）執行，依上一次成功的每日執行之後的變更選擇檢查；一般提交與合併請求不會觸發 CI。Rust 變更會在 Linux x64 檢查格式並執行測試；文件、WordPress 與 PDF 手冊各有對應檢查，相依套件則每天檢查。每日執行不會建置任何套件，只有版本標籤與手動執行會建置，並進行完整的 Windows、Linux x64／Arm64 測試、macOS 通用版本建置、基準測試、套件啟動檢查與手冊建置。最終的 **CI checks** 結果會確認所選工作是否全部通過。完整檢查請參閱[工作流程](.github/workflows/ci.yml)。
 
 ## 版本發行
@@ -304,3 +336,5 @@ CI 預定每天台灣時間下午 5:00（UTC 09:00）執行，依上一次成功
 ## 授權
 
 Picasso 採用 [MIT 授權](LICENSE)。第三方相依套件各有其授權。可用 `make notices` 產生授權聲明，發佈套件內含產生的聲明檔案。
+
+`samples/` 中的範例相片，以及 `docs/images` 與使用者指南中呈現這些相片的畫面，不適用 MIT 授權：著作權 © 2025 Kuoping Hsu，保留所有權利，僅供展示 Picasso 之用。請見 [samples/LICENSE.md](samples/LICENSE.md)。

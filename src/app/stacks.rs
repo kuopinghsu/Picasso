@@ -89,6 +89,11 @@ struct Finding {
 }
 
 impl Stacking {
+    /// Whether looks are still being found in the background.
+    pub(super) fn comparing(&self) -> bool {
+        self.finding.is_some()
+    }
+
     /// The settings kept in the library, or stacks off when there are none.
     pub(super) fn load(db: &crate::db::Database, ctx: &egui::Context) -> Stacking {
         let on = |key: &str| db.setting(key).as_deref() == Some("1");

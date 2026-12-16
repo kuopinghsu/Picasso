@@ -114,6 +114,9 @@ pub struct BatchResult {
 }
 
 /// Whether `path` is one of `dirs` or under one, by whole path components.
+/// The library setting listing the pinned folders' paths, as JSON.
+pub const PINNED_DIRS: &str = "pinned_dirs";
+
 pub fn under_any(path: &Path, dirs: &[PathBuf]) -> bool {
     dirs.iter().any(|dir| path.starts_with(dir))
 }
@@ -567,8 +570,15 @@ impl Database {
         tx.commit().map_err(|err| err.to_string())
     }
 
+    /// The folders pinned above the others in the side bar, by path.
+    pub fn pinned_dirs(&self) -> Vec<String> {
+        self.setting(PINNED_DIRS)
+            .and_then(|list| serde_json::from_str(&list).ok())
+            .unwrap_or_default()
+    }
+
     /// Gives an added folder that was renamed or moved its new path, and its
-    /// photos, tracks and subfolder lists theirs, keeping every row.
+    /// photos, tracks, subfolder lists and pins theirs, keeping every row.
     pub fn move_folder(&self, id: i64, to: &Path) -> Result<(), String> {
         let from = self
             .folder_path(id)
@@ -594,6 +604,24 @@ impl Database {
         tx.execute(
             "UPDATE media_refs SET path = p.path FROM photos p WHERE media_refs.photo_id = p.id AND p.folder_id = ?1",
             [id],
+        )
+        .map_err(|err| err.to_string())?;
+        let pins: Vec<String> = self
+            .pinned_dirs()
+            .into_iter()
+            .map(|pin| match Path::new(&pin).strip_prefix(&from) {
+                Ok(rest) if rest.as_os_str().is_empty() => to.clone(),
+                Ok(rest) => path_text(&Path::new(&to).join(rest)),
+                Err(_) => pin,
+            })
+            .collect();
+        tx.execute(
+            "INSERT INTO settings(key, value) VALUES(?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            params![
+                PINNED_DIRS,
+                serde_json::to_string(&pins).map_err(|err| err.to_string())?
+            ],
         )
         .map_err(|err| err.to_string())?;
         tx.commit().map_err(|err| err.to_string())
@@ -1059,6 +1087,17 @@ impl Database {
             .map_err(|err| err.to_string())?;
         }
         tx.commit().map_err(|err| err.to_string())
+    }
+
+    /// The photo whose file is at `path`.
+    pub fn photo_id_at(&self, path: &str) -> Option<i64> {
+        self.conn
+            .query_row("SELECT id FROM photos WHERE path=?1", [path], |row| {
+                row.get(0)
+            })
+            .optional()
+            .ok()
+            .flatten()
     }
 
     pub fn photo(&self, id: i64) -> Option<Photo> {
@@ -1816,6 +1855,8 @@ enum Term {
     Focal(f32, f32),
     /// Pixel sizes from the first to the second, in megapixels.
     Pixels(f32, f32),
+    /// File sizes from the first to the second, in bytes.
+    Bytes(u64, u64),
     /// The photos the term doesn't match.
     Not(Box<Term>),
 }
@@ -1823,7 +1864,8 @@ enum Term {
 /// The words of a search. A year, month, or day such as `2019`, `2019-05`,
 /// or `2019/5/17` stands for the photos taken then, in local time.
 /// `type:`, `gps:`, `is:` (`is:notrip` for photos in no Trip), `trip:`,
-/// `day:`, `place:`, `story:`, `camera:`, `lens:`, `focal:`, and `mp:` narrow by
+/// `day:`, `place:`, `story:`, `camera:`, `lens:`, `focal:`, `mp:`, `date:`
+/// (such as `date:last-week`), and `size:` narrow by
 /// what they name (see [`search_word`]); any other word is looked for in the
 /// file and subfolder names, the caption, the camera, the lens, and the names
 /// of the photo's albums. A word starting with `-`, such as `-beach` or
@@ -1966,6 +2008,11 @@ fn term_sql(term: Term, values: &mut Vec<rusqlite::types::Value>) -> String {
                 at + 1
             )
         }
+        Term::Bytes(low, high) => {
+            let clamp = |bytes: u64| i64::try_from(bytes).unwrap_or(i64::MAX);
+            values.extend([clamp(low).into(), clamp(high).into()]);
+            format!("(p.bytes >= ?{at} AND p.bytes <= ?{})", at + 1)
+        }
         // A column that is NULL would otherwise leave the photo out both ways.
         Term::Not(term) => format!("NOT IFNULL({}, 0)", term_sql(*term, values)),
     }
@@ -2044,7 +2091,122 @@ fn search_word(word: &str) -> Option<Term> {
         "lens" if !value.is_empty() => Some(Term::Lens(value)),
         "focal" => number_range(&value, "mm").map(|(low, high)| Term::Focal(low, high)),
         "mp" => number_range(&value, "mp").map(|(low, high)| Term::Pixels(low, high)),
+        "date" => relative_dates(&value, chrono::Local::now().date_naive())
+            .or_else(|| date_range(&value))
+            .map(|(start, end)| Term::Dates(start, end)),
+        "size" => byte_range(&value).map(|(low, high)| Term::Bytes(low, high)),
         _ => None,
+    }
+}
+
+/// The days a name such as `today`, `yesterday`, `this-week`, `last-week`,
+/// `this-month`, `last-month`, `this-year`, or `last-year` stands for, seen
+/// from `today`, in local time. Weeks start on Monday.
+fn relative_dates(value: &str, today: chrono::NaiveDate) -> Option<(i64, i64)> {
+    use chrono::{Datelike, Days, Months, NaiveDate};
+
+    let value = value.replace(['-', '_'], "");
+    let week = today - Days::new(u64::from(today.weekday().num_days_from_monday()));
+    let month = today.with_day(1)?;
+    let year = NaiveDate::from_ymd_opt(today.year(), 1, 1)?;
+    let (start, end) = match value.as_str() {
+        "today" => (today, today.succ_opt()?),
+        "yesterday" => (today.pred_opt()?, today),
+        "thisweek" => (week, week + Days::new(7)),
+        "lastweek" => (week - Days::new(7), week),
+        "thismonth" => (month, month.checked_add_months(Months::new(1))?),
+        "lastmonth" => (month.checked_sub_months(Months::new(1))?, month),
+        "thisyear" => (year, year.checked_add_months(Months::new(12))?),
+        "lastyear" => (year.checked_sub_months(Months::new(12))?, year),
+        _ => return None,
+    };
+    Some((local_midnight(start)?, local_midnight(end)?))
+}
+
+/// The start of `date` in local time, as a Unix time.
+fn local_midnight(date: chrono::NaiveDate) -> Option<i64> {
+    use chrono::TimeZone;
+    chrono::Local
+        .from_local_datetime(&date.and_hms_opt(0, 0, 0)?)
+        .earliest()
+        .map(|at| at.timestamp())
+}
+
+/// A file size such as `20mb`, within half a unit either way, or a range
+/// such as `5-10mb`, `20mb-`, `-500kb`, `>20mb`, or `<1gb`. A number without
+/// a unit is in megabytes; `kb`, `mb`, and `gb` count in 1024s.
+fn byte_range(value: &str) -> Option<(u64, u64)> {
+    let unit_of = |text: &str| -> Option<(f64, f64)> {
+        let digits = text.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+        let unit = match &text[digits.len()..] {
+            "" | "m" | "mb" => 1024.0 * 1024.0,
+            "k" | "kb" => 1024.0,
+            "g" | "gb" => 1024.0 * 1024.0 * 1024.0,
+            "b" => 1.0,
+            _ => return None,
+        };
+        let number = digits
+            .parse::<f64>()
+            .ok()
+            .filter(|n| n.is_finite() && *n >= 0.0)?;
+        Some((number, unit))
+    };
+    let bytes = |number: f64, unit: f64| (number * unit).round() as u64;
+    // `>` and `<` leave the size named out, `>=` and `<=` keep it.
+    if let Some(rest) = value.strip_prefix('>') {
+        let (or_equal, rest) = rest
+            .strip_prefix('=')
+            .map_or((false, rest), |rest| (true, rest));
+        let (number, unit) = unit_of(rest)?;
+        let low = bytes(number, unit);
+        return Some((if or_equal { low } else { low.saturating_add(1) }, u64::MAX));
+    }
+    if let Some(rest) = value.strip_prefix('<') {
+        let (or_equal, rest) = rest
+            .strip_prefix('=')
+            .map_or((false, rest), |rest| (true, rest));
+        let (number, unit) = unit_of(rest)?;
+        let high = bytes(number, unit);
+        return Some((
+            0,
+            if or_equal {
+                high
+            } else {
+                high.saturating_sub(1)
+            },
+        ));
+    }
+    match value.split_once('-') {
+        Some((low, high)) if !(low.is_empty() && high.is_empty()) => {
+            // `5-10mb` gives the low end the high end's unit.
+            let high_unit = (!high.is_empty()).then(|| unit_of(high)).flatten();
+            let low = if low.is_empty() {
+                0
+            } else {
+                let (number, unit) = unit_of(low)?;
+                let unit = if low.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+                    high_unit.map_or(unit, |(_, unit)| unit)
+                } else {
+                    unit
+                };
+                bytes(number, unit)
+            };
+            let high = if high.is_empty() {
+                u64::MAX
+            } else {
+                let (number, unit) = high_unit?;
+                bytes(number, unit)
+            };
+            Some((low.min(high), low.max(high)))
+        }
+        Some(_) => None,
+        None => {
+            let (number, unit) = unit_of(value)?;
+            Some((
+                bytes((number - 0.5).max(0.0), unit),
+                bytes(number + 0.5, unit),
+            ))
+        }
     }
 }
 
@@ -2073,7 +2235,7 @@ fn number_range(value: &str, unit: &str) -> Option<(f32, f32)> {
 }
 
 fn date_range(word: &str) -> Option<(i64, i64)> {
-    use chrono::{Months, NaiveDate, TimeZone};
+    use chrono::{Months, NaiveDate};
 
     let parts: Vec<&str> = word.split(['-', '/', '.']).collect();
     if parts.len() > 3
@@ -2099,13 +2261,7 @@ fn date_range(word: &str) -> Option<(i64, i64)> {
         2 => start.checked_add_months(Months::new(1))?,
         _ => start.succ_opt()?,
     };
-    let local = |date: NaiveDate| {
-        chrono::Local
-            .from_local_datetime(&date.and_hms_opt(0, 0, 0)?)
-            .earliest()
-            .map(|at| at.timestamp())
-    };
-    Some((local(start)?, local(end)?))
+    Some((local_midnight(start)?, local_midnight(end)?))
 }
 
 fn like_pattern(query: &str) -> String {
@@ -2155,6 +2311,9 @@ pub fn folder_gone(root: &Path) -> bool {
 }
 
 pub fn app_dirs() -> (PathBuf, PathBuf) {
+    if let Some(home) = picasso_home() {
+        return (home.join("data"), home.join("cache"));
+    }
     if let Some(dirs) = directories::ProjectDirs::from("app", "Picasso", "picasso") {
         (
             dirs.data_dir().to_path_buf(),
@@ -2169,8 +2328,21 @@ pub fn app_dirs() -> (PathBuf, PathBuf) {
     }
 }
 
+/// `PICASSO_HOME`, when set: one folder holding the library in `data`, the
+/// thumbnails and map tiles in `cache`, and the settings in `config`, in
+/// place of the system's folders. `make update-snapshots` runs Picasso on a
+/// copy of a library this way, leaving the real one alone.
+fn picasso_home() -> Option<PathBuf> {
+    std::env::var_os("PICASSO_HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+}
+
 /// Folder for `settings.json`, the system's place for Picasso's settings.
 pub fn config_dir() -> PathBuf {
+    if let Some(home) = picasso_home() {
+        return home.join("config");
+    }
     match directories::ProjectDirs::from("app", "Picasso", "picasso") {
         Some(dirs) => dirs.config_dir().to_path_buf(),
         None => PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
@@ -2552,6 +2724,28 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let id = db.add_folder(&folder).unwrap();
         (db, id, folder.canonicalize().unwrap())
+    }
+
+    #[test]
+    fn a_moved_folder_keeps_its_pins_and_those_inside_it() {
+        let (db, folder_id, folder) = library("pins-move");
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let pins = [
+            text(&folder),
+            text(&folder.join("2024")),
+            "/elsewhere".to_string(),
+        ];
+        db.set_setting(PINNED_DIRS, &serde_json::to_string(&pins).unwrap());
+        let moved = folder.with_file_name("photos");
+        db.move_folder(folder_id, &moved).unwrap();
+        assert_eq!(
+            db.pinned_dirs(),
+            [
+                text(&moved),
+                text(&moved.join("2024")),
+                "/elsewhere".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -3552,6 +3746,73 @@ mod tests {
                 Term::Dates(date_range("2019").unwrap().0, date_range("2019").unwrap().1)
             ]
         );
+    }
+
+    #[test]
+    fn relative_dates_count_from_today_with_weeks_from_monday() {
+        // A Wednesday.
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap();
+        let days = |word: &str| {
+            relative_dates(word, today).map(|(start, end)| {
+                let day = |at: i64| {
+                    chrono::DateTime::from_timestamp(at, 0)
+                        .unwrap()
+                        .with_timezone(&chrono::Local)
+                        .date_naive()
+                        .to_string()
+                };
+                (day(start), day(end))
+            })
+        };
+        let pair = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
+        assert_eq!(days("today"), pair("2026-12-16", "2026-12-17"));
+        assert_eq!(days("yesterday"), pair("2026-12-15", "2026-12-16"));
+        assert_eq!(days("this-week"), pair("2026-12-14", "2026-12-21"));
+        assert_eq!(days("last_week"), pair("2026-12-07", "2026-12-14"));
+        assert_eq!(days("thismonth"), pair("2026-12-01", "2027-01-01"));
+        assert_eq!(days("last-month"), pair("2026-11-01", "2026-12-01"));
+        assert_eq!(days("this-year"), pair("2026-01-01", "2027-01-01"));
+        assert_eq!(days("last-year"), pair("2025-01-01", "2026-01-01"));
+        assert_eq!(days("someday"), None);
+        assert!(matches!(
+            search_terms("date:2019-05")[..],
+            [Term::Dates(..)]
+        ));
+        assert_eq!(search_terms("date:soon"), [Term::Text("date:soon".into())]);
+    }
+
+    #[test]
+    fn sizes_in_searches_take_units_ranges_and_comparisons() {
+        const MB: u64 = 1024 * 1024;
+        assert_eq!(byte_range("20mb"), Some((MB * 39 / 2, MB * 41 / 2)));
+        assert_eq!(byte_range("20"), byte_range("20mb"));
+        assert_eq!(byte_range("5-10mb"), Some((5 * MB, 10 * MB)));
+        assert_eq!(byte_range("500kb-2mb"), Some((500 * 1024, 2 * MB)));
+        assert_eq!(byte_range("1gb-"), Some((1024 * MB, u64::MAX)));
+        assert_eq!(byte_range("-500kb"), Some((0, 500 * 1024)));
+        assert_eq!(byte_range(">20mb"), Some((20 * MB + 1, u64::MAX)));
+        assert_eq!(byte_range(">=20mb"), Some((20 * MB, u64::MAX)));
+        assert_eq!(byte_range("<20mb"), Some((0, 20 * MB - 1)));
+        assert_eq!(byte_range("<=1g"), Some((0, 1024 * MB)));
+        assert_eq!(byte_range("big"), None);
+        assert_eq!(byte_range("-"), None);
+        assert_eq!(byte_range("5tb"), None);
+
+        let (db, folder_id, folder) = library("search-size");
+        let mut large = record(folder_id, &folder, "large.jpg", 1);
+        large.photo.bytes = 30 * MB;
+        let mut small = record(folder_id, &folder, "small.jpg", 1);
+        small.photo.bytes = 200 * 1024;
+        let ids = db.write_batch(&[large, small]).unwrap().ids;
+        let found = |query: &str| -> Vec<i64> {
+            db.search(query, Sort::Name, false)
+                .iter()
+                .map(|photo| photo.id)
+                .collect()
+        };
+        assert_eq!(found("size:>20mb"), [ids[0]]);
+        assert_eq!(found("size:-1mb"), [ids[1]]);
+        assert_eq!(found("-size:>20mb"), [ids[1]]);
     }
 
     pub(super) fn folder_path(folder: &Path, name: &str) -> String {

@@ -4,7 +4,7 @@ ifndef::backend-pdf[= Picasso User Guide]
 :toclevels: 2
 :sectanchors:
 :experimental:
-:imagesdir: ../images
+:imagesdir: images/en
 :lang: en
 
 ifndef::backend-pdf[]
@@ -12,11 +12,11 @@ English | xref:USER_GUIDE_zh-TW.adoc[繁體中文]
 endif::[]
 
 Picasso is a free, open-source photo library, viewer and editor for Windows, macOS and Linux.
-It organizes photos in your existing folders and lets you edit them without changing the original files.
-No cloud account is required. Photos and videos stay on your computer unless you choose to publish them.
+It organizes the photos in your existing folders and edits them without changing the original files.
+No cloud account is required: photos and videos stay on your computer unless you choose to publish them.
 
-This guide covers installation, everyday tasks, editing, maps, trips and stories, and library recovery.
-For a first session, follow <<install>> and <<first-start>>, then try <<editing>> and <<exporting>>.
+This guide covers installation, everyday tasks, editing, maps, Trips and Stories, and looking after the library.
+If you are new to Picasso, read <<install>> and <<first-start>>, then try <<editing>> and <<exporting>>.
 To build Picasso from source, see the https://github.com/kuopinghsu/picasso/blob/main/README.md[README].
 
 NOTE: Shortcuts are written with kbd:[Ctrl].
@@ -32,19 +32,19 @@ Use `x64` packages on Intel and AMD processors, and `arm64` ones on 64-bit Arm p
 AppImage filenames use `x86_64` for Intel and AMD processors and `aarch64` for 64-bit Arm processors.
 
 Windows::
-Supports Windows 10 and 11 on x64 and Arm64.
-Download the `.exe` and run it. No installer is required.
+Windows 10 and 11 on x64 and Arm64.
+Download the `.exe` and run it; no installer is required.
 The `.zip` contains the same program with the READMEs and the license.
 
 macOS::
-Supports macOS 11 or later on Apple silicon and Intel Macs; use the universal package.
+macOS 11 or later on Apple silicon and Intel Macs; use the universal package.
 Open the `.dmg` and drag Picasso to *Applications*.
-Unless the release notes say the app is notarized, the first launch is blocked.
+Unless the release notes say the app is notarized, macOS blocks the first launch.
 Click *Open Anyway* in *System Settings → Privacy & Security*, then confirm.
-On macOS 14 and older, Control-clicking Picasso and choosing *Open* also works.
+On macOS 14 and older, you can also Control-click Picasso and choose *Open*.
 
 Linux::
-The `.AppImage` is available for x64 and Arm64 and runs without installation on Ubuntu 20.04, RHEL 8, Debian 10 and newer.
+The `.AppImage`, for x64 and Arm64, runs without installation on Ubuntu 20.04, RHEL 8, Debian 10 and newer.
 Replace the version and processor name in this example with those of your download:
 +
 [source,bash]
@@ -53,159 +53,114 @@ chmod +x picasso-<version>-x86_64.AppImage
 ./picasso-<version>-x86_64.AppImage
 ----
 +
-For Ubuntu 22.04 or newer, `sudo apt install ./picasso-<version>-linux-x64.deb` installs Picasso with its menu entry.
+On Ubuntu 22.04 or newer, `sudo apt install ./picasso-<version>-linux-x64.deb` installs Picasso with its menu entry.
 On an Arm system, use the `aarch64` AppImage or the `linux-arm64` packages.
 If FUSE is unavailable, start the AppImage with `--appimage-extract-and-run`.
-https://github.com/AppImageCommunity/AppImageUpdate[AppImageUpdate] and similar tools can update the AppImage to the latest release, downloading only the parts that changed.
-The `.tar.gz` contains the executable, desktop entry and icon for manual installation; it is built on Ubuntu 22.04.
-File dialogs use the XDG desktop portal, normally provided by the desktop environment.
+https://github.com/AppImageCommunity/AppImageUpdate[AppImageUpdate] and similar tools update the AppImage to the latest release, downloading only the parts that changed.
+The `.tar.gz`, built on Ubuntu 22.04, contains the executable, desktop entry and icon for manual installation.
+File dialogs use the XDG desktop portal, which the desktop environment normally provides.
 
-Release downloads include PDF guides in English and Traditional Chinese.
-To verify a download, compare its SHA-256 checksum with the entry in `SHA256SUMS.txt`.
+Each release includes this guide as a PDF in English and Traditional Chinese.
+To verify a download, compare its SHA-256 checksum with its entry in `SHA256SUMS.txt`.
 
 [#ffmpeg]
 === Optional video support
 
 Picasso plays videos with https://ffmpeg.org[FFmpeg].
-Without it, photos work and videos are skipped; they are added once FFmpeg is installed.
+Without it, photos work as usual and videos are skipped; they are added once FFmpeg is installed.
 
 * Windows: `winget install Gyan.FFmpeg`
 * macOS: `brew install ffmpeg`
 * Linux: `sudo apt install ffmpeg`, or your distribution's package
 
 Both `ffmpeg` and `ffprobe` must be available.
-Picasso searches `PATH`, common WinGet and Homebrew locations, and the application folder.
+Picasso looks for them on the `PATH`, in the usual WinGet and Homebrew locations, and in the application folder.
 For a portable setup, place both executables beside Picasso or the AppImage, or in an `ffmpeg` subfolder.
-You can also set `PICASSO_FFMPEG` to their folder or the FFmpeg executable.
+You can also set `PICASSO_FFMPEG` to their folder or to the FFmpeg executable.
 
 [#first-start]
 == Getting started
 
-On first launch, Picasso adds your Pictures folder if it exists and scans it in the background.
-The status bar shows scan progress. Photos appear by date as they are found.
+=== Adding your photos
+
+On first launch, Picasso adds your Pictures folder, if there is one, and scans it in the background.
+The status bar shows the progress, and photos appear by date as they are found.
 You can use Picasso while it scans.
 
 To add another folder, click *+ Import* at the top right, or drag the folder onto the window.
-Picasso adds every subfolder too.
+Picasso includes every subfolder.
 
-Importing a folder indexes its files in place; it does not copy or move them.
-Stars, captions, albums, assigned locations, date corrections and edits are stored in the library.
-GPS track matching also creates sidecar files beside the photos.
-Explicit file operations, such as *Rename files…* and *Move to trash*, affect files on disk.
+Adding a folder indexes its files where they are; nothing is copied or moved.
+Stars, captions, albums, places you assign, date corrections and edits are stored in the library, not in the files.
+Only a few commands change files on disk, such as *Rename files…*, *Move to folder…* and *Move to trash*; see <<files>>.
 
-. Select a photo and press kbd:[Enter] to view it.
-. Press kbd:[E] to edit it, or kbd:[S] to add a star.
-. Choose *Export…* to save an edited copy for use outside Picasso.
-. Press kbd:[F1] for help with the current tools.
+=== Opening a photo from your file manager
+
+To look at a photo or video without adding its folder, open it with Picasso from your file manager or the command line.
+It opens in the viewer, and the arrow keys go through the other photos of its folder.
+
+* A photo in a folder already in the library opens there.
+* A folder outside the library is added only until Picasso quits. Its stars and edits are kept for when it is added again. Click *Keep in library*, above its photos, to keep the folder.
+* When Picasso is already running, the photo opens in its window.
+
+Picasso is listed for photos and videos in *Open With* on macOS and in the file manager on Linux.
+On Windows, choose *Add Picasso to Open with* in *Settings → File types* once.
 
 === Supported files
 
-Picasso supports JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF and camera RAW files.
-For some cameras not supported by the RAW decoder, it uses the embedded JPEG preview.
-Video formats include MP4, MOV, AVI, MKV and WebM; videos require FFmpeg and cannot be edited.
-Choose which categories to show in *Settings → File types*; scans still index every type.
+Picasso shows JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF and camera RAW files.
+For a camera the RAW decoder does not support, it shows the JPEG preview embedded in the file.
+Video formats include MP4, MOV, AVI, MKV and WebM; videos need FFmpeg and can be trimmed but not edited.
+*Settings → File types* chooses which kinds the library shows; scans still index every kind.
+
+=== Your first session
+
+. Select a photo and press kbd:[Enter] to view it.
+. Press kbd:[E] to edit it, or kbd:[S] to star it.
+. Choose *Export…* to save an edited copy for use outside Picasso.
+. Press kbd:[F1] for the shortcuts of every tool.
 
 == The library window
 
-The window has four parts:
+=== Parts of the window
 
 The sidebar::
 *Library* shows every photo.
-Below it are *Starred Photos*, *Places*, *Statistics*, *Travel Map*, and *Duplicates*, then your albums and the folder tree.
+Below it are *Starred Photos*, *Places*, *Statistics*, *Travel Map* and *Duplicates*, then your Trips, your albums, the folders you pinned, and the folder tree.
 Each folder shows how many photos it holds.
 
-The top bar and the toolbar::
-The top bar holds the search field.
-Above the grid are the title and photo count, the sort order, *Edited only*, *All* / *Photos* / *Videos*, and buttons that act on the selected photos.
+The top bar::
+The back and forward arrows, the search field, and at the right *+ Import*, *Refresh*, *Slideshow*, *?* for *Help & Shortcuts*, and the gear for *Settings*.
+Click the logo at the top left for *About Picasso*, with the version, build date and source commit.
+
+The toolbar::
+Above the grid: the title and photo count, the sort order, *Edited only*, *All* / *Photos* / *Videos*, the stack settings, and buttons that act on the selected photos.
 
 The grid::
 Thumbnails grouped by the day they were taken.
 When the photos are sorted by date, a strip beside the grid lists the years, with the months of the year in view; click one to jump there.
-Dragging the scroll bar shows the date in view; sorted another way, it shows what that order goes by, such as the size or the file type.
+Dragging the scroll bar shows the date in view or, in another sort order, the value it sorts by, such as the size or the file type.
 
 The status bar::
-Scanning progress, the *Photo Tray* with the selected photos, and a link to files that couldn't be read, when there are any.
+Scanning progress, the *Photo Tray* with the selected photos, a link to files that couldn't be read when there are any, the side panel button and the thumbnail size slider.
 
-At the top right are *+ Import*, *Refresh*, *Slideshow*, *?* for *Help & Shortcuts*, and the gear for *Settings*.
-Click the logo at the top left to open *About Picasso*, which shows the version, build date and source commit.
+=== Going back and forward
 
-Press kbd:[I], or click the side panel button at the right of the bottom bar, to show or hide the Info and Map panel beside the grid.
-It shows the selected photo's camera details and where it was taken, on the *Info* and *Map* tabs at its top.
+The arrows beside the search field return to the views you came from, such as a folder, an album or a Trip, and forward again.
+kbd:[Alt+←] and kbd:[Alt+→], and the back and forward buttons of a mouse, do the same.
+In the viewer, going back returns to the grid.
+
+=== The side panel and thumbnail size
+
+Press kbd:[I], or click the side panel button at the right of the status bar, to show or hide the side panel.
+Its *Info* and *Map* tabs show the selected photo's camera details and where it was taken.
 In Places, the same button shows or hides the list of map items.
-The slider beside the button sets the thumbnail size. It is hidden in Places, Statistics and Travel Map because these views have no thumbnail grid. Statistics and Travel Map also have no side panel button.
 
-== Finding photos
+The slider beside the button sets the thumbnail size.
+Holding kbd:[Ctrl] and turning the mouse wheel over the grid, or pinching on a trackpad, does the same.
+Places, Statistics and Travel Map have no thumbnail grid, so the slider is hidden there; Statistics and Travel Map have no side panel either.
 
-=== Sorting
-
-The sort menu in the toolbar offers:
-
-* *Sort by Date*, newest first, or *Sort by Date, oldest*
-* *Sort by Name*
-* *Sort by Size*, largest first
-
-The orders used less often are in its *More sorts* submenu:
-
-* *Sort by Size, smallest*
-* *Sort by Date modified*, newest first, or *Sort by Date modified, oldest*: when the file was last changed
-* *Sort by File type*: by the extension of the file name, then by name
-
-Sorted any way but by date, the photos are one list with their file names under them.
-
-Use the separate *Edited only* checkbox to show photos with edits.
-It works with any sort order. Clear the checkbox to show all photos in the current view.
-When a search has no results, use *Clear search*; an empty edited view offers *Show all photos*.
-
-=== Stacks
-
-Photos taken one after another, such as a burst, can show as one tile, a stack, so a few moments don't fill the grid.
-Turn on either kind, or both, in the same row as *Edited only*:
-
-* *Stack photos taken within*, with how many seconds apart, from 1 to 60 (3 at first); photos that look very different, such as a sign and then the view, stay apart
-* *Stack look-alikes*: photos taken one after another on the same day that look alike
-
-A stack shows its first photo with a number, how many photos it holds.
-Click the number, or choose it in the photo's right-click menu, to open the stack in place, and again to close it.
-A closed stack keeps its other photos out of the grid, so what you do to its tile applies to that photo alone; open the stack to work with the others.
-The photo count above the grid counts every photo.
-Viewing a photo, the arrows step over the other photos of closed stacks.
-A stack holding a selected photo stays open while Picasso stacks the grid again; closing it yourself takes its other photos out of the selection.
-
-Stacks show only when the photos are sorted by date, and not in Places, Statistics or the Travel Map.
-To compare how photos look, Picasso first looks at each photo's thumbnail, which it does in the background and shows next to the setting; after that it remembers how each photo looks.
-Picasso keeps these settings for the next start.
-Nothing in the library changes.
-
-=== Searching
-
-Type in *Search photos* at the top of the window to find photos that match every word you type.
-Picasso looks in the file name, the folder path, the caption, the camera, the lens, and album names.
-
-A date finds the photos taken then:
-`2019` finds that year, `2019-05` that month, and `2019-05-17` that day.
-You can also write `2019/05` or `2019.05`.
-Dates and words combine, so `2019-05 beach` finds the May 2019 photos that match "beach".
-
-Use these search filters to narrow the results:
-
-* `type:video`, `type:photo`, or `type:raw`, or one format such as `type:jpg` or `type:nef`
-* `gps:yes` or `gps:no`, for photos with or without a place on the map
-* `is:edited` or `is:starred`
-* `is:notrip` or `is:intrip`, for photos outside or inside a Trip, and `is:review` for Trip photos whose time needs review
-* `trip:`, `day:`, `place:`, or `story:` with part of a Trip's title or destination, a Day's title, a Place's name or local name, or a Story's title, such as `place:alfama`
-* `camera:` or `lens:` with part of the name, such as `lens:50mm`
-* `focal:35`, or a range such as `focal:24-70` or `focal:200-`, in millimeters
-* `mp:12`, or a range such as `mp:20-` or `mp:-8`, in megapixels
-* a word starting with `-` leaves out the photos it would find, so `beach -type:video` finds the beach photos but not the videos
-
-kbd:[Ctrl+F] jumps to the search box from anywhere but the editor, closing the viewer if it is open.
-
-When you click in the search box, it lists your ten most recent searches, and once you type, only those that contain what you have typed.
-Click one to search for it again, or pick one with kbd:[↑] and kbd:[↓] and press kbd:[Enter].
-A search is saved when you press kbd:[Enter] or click away from the box.
-The list is kept in `settings.json`, so it is there the next time you start Picasso; *Clear recent searches* at the bottom of the list empties it.
-
-=== Selecting
+=== Selecting photos
 
 * Click a photo to select it.
 * kbd:[Ctrl]-click adds a photo to the selection or takes it out.
@@ -214,64 +169,159 @@ The list is kept in `settings.json`, so it is there the next time you start Pica
 * The arrow keys move the selection.
 * The ★ button in the toolbar selects the starred photos in view.
 
-The selected photos appear in the *Photo Tray* in the status bar.
-*Clear* empties it.
+The selected photos appear in the *Photo Tray* in the status bar; *Clear* empties it.
+Most commands are in three places: the toolbar above the grid, the *Photo Tray*, and the menu you get by right-clicking a thumbnail.
+They apply to every selected photo.
+
+== Finding photos
+
+=== Searching
+
+Type in *Search photos* at the top of the window to find the photos that match every word you type.
+Picasso looks in the file name, the folder path, the caption, the camera, the lens and album names.
+kbd:[Ctrl+F] jumps to the search field from anywhere but the editor, closing the viewer if it is open.
+
+image::search.png[Library searched for gps:yes, showing the photos with a place]
+
+A date finds the photos taken then:
+`2019` finds that year, `2019-05` that month, and `2019-05-17` that day.
+You can also write `2019/05` or `2019.05`.
+Dates and words combine, so `2019-05 beach` finds the May 2019 photos that match "beach".
+
+When you click in the search field, it lists your ten most recent searches, and once you type, only those that contain what you have typed.
+Click one to search for it again, or pick one with kbd:[↑] and kbd:[↓] and press kbd:[Enter].
+A search is saved when you press kbd:[Enter] or click away from the field.
+The list is kept in `settings.json`, so it is still there the next time you start Picasso; *Clear recent searches* at its bottom empties it.
+
+=== Search filters
+
+Filters narrow a search, alone or with words and dates.
+A word starting with `-` leaves out the photos it would find, so `beach -type:video` finds the beach photos but not the videos.
+
+[cols="2,3"]
+|===
+| Filter | Finds
+
+| `type:video`, `type:photo`, `type:raw`, or a format such as `type:jpg` or `type:nef` | Photos or videos of that kind
+| `gps:yes` or `gps:no` | Photos with or without a place on the map
+| `is:edited` or `is:starred` | Edited or starred photos
+| `is:intrip`, `is:notrip` or `is:review` | Photos in a Trip, in none, or whose Trip time needs review
+| `trip:`, `day:`, `place:` or `story:` with part of a name, such as `place:alfama` | Photos of a Trip, by its title or destination, a Day's title, a Place's name or local name, or a Story's title
+| `camera:` or `lens:` with part of the name, such as `lens:50mm` | Photos taken with that camera or lens
+| `focal:35`, or a range such as `focal:24-70` or `focal:200-` | Photos by focal length, in millimeters
+| `mp:12`, or a range such as `mp:20-` or `mp:-8` | Photos by size, in megapixels
+| `date:today`, `date:yesterday`, `date:this-week`, `date:last-week`, `date:this-month`, `date:last-month`, `date:this-year` or `date:last-year` | Photos taken then; weeks start on Monday
+| `size:` with a file size, such as `size:>20mb`, `size:5-10mb` or `size:-500kb` | Files of that size, in `kb`, `mb` or `gb`; a number alone is in megabytes
+|===
+
+=== Sorting and filtering
+
+The sort menu in the toolbar offers *Sort by Date*, newest first, or *Sort by Date, oldest*; *Sort by Name*; and *Sort by Size*, largest first.
+The orders used less often are in its *More sorts* submenu:
+
+* *Sort by Size, smallest*
+* *Sort by Date modified*, newest first, or *Sort by Date modified, oldest*: when the file was last changed
+* *Sort by File type*: by the extension of the file name, then by name
+
+Sorted any way but by date, the photos form one list with their file names under them.
+
+*Edited only* shows the photos with edits, in any sort order, and *All* / *Photos* / *Videos* shows one kind.
+When a search finds nothing, click *Clear search*; an empty edited view offers *Show all photos*.
+
+=== Stacks
+
+Photos taken one after another, such as a burst, can show as one tile, a stack, so a few moments don't fill the grid.
+Turn on either kind, or both, in the same row as *Edited only*:
+
+* *Stack photos taken within* a number of seconds, from 1 to 60 (3 at first); photos that look very different, such as a sign and then the view, stay apart
+* *Stack look-alikes*: photos taken one after another on the same day that look alike
+
+A stack shows its first photo with the number of photos it holds.
+Click the number, or choose it in the photo's right-click menu, to open the stack in place, and again to close it.
+A closed stack keeps its other photos out of the grid, so a command on its tile applies to that photo alone; open the stack to work with the others.
+The photo count above the grid counts every photo, and in the viewer the arrows step over the other photos of closed stacks.
+A stack holding a selected photo stays open while Picasso stacks the grid again; closing it yourself takes its other photos out of the selection.
+
+Stacks show only when the photos are sorted by date, and not in Places, Statistics or Travel Map.
+To compare how photos look, Picasso first reads each thumbnail in the background, showing the progress next to the setting, and remembers the result.
+The settings are kept for the next start, and nothing in the library changes.
 
 == Viewing photos and videos
 
 Double-click a photo, or select it and press kbd:[Enter], to open the viewer.
 
+image::viewer.png[The viewer with the details panel]
+
 * kbd:[←] and kbd:[→] go to the previous and next photo; kbd:[Home] and kbd:[End] go to the first and last.
 * Zoom with the mouse wheel, kbd:[Ctrl] and the wheel, a trackpad pinch, or kbd:[+] and kbd:[−].
 Drag to pan.
-* kbd:[0] fits the photo to the window, and kbd:[1] shows it at actual size, with one image pixel per display pixel.
+* kbd:[0] fits the photo to the window, and kbd:[1] shows it at actual size, one image pixel per display pixel.
 * The filmstrip along the bottom shows the photos around this one; click one to go there.
-* kbd:[I] shows the details panel with the camera settings, a histogram, the *Caption*, *Show in folder*, and *Show on map*.
-* kbd:[F11] switches to full screen, and kbd:[Esc] goes back to the library.
+* kbd:[I] shows the details panel with the camera settings, a histogram, the *Caption*, *Show in folder* and *Show on map*.
+* kbd:[F11] switches to full screen, and kbd:[Esc] returns to the library.
 
-Use the theme button in the viewer toolbar to switch between light and dark themes.
+The theme button in the viewer toolbar switches between the light and dark themes.
+
+=== Quick look
+
+Press kbd:[Space] in the grid to see the selected photo large without leaving the grid.
+The arrow keys move to the next photo, kbd:[Enter] opens it in the viewer, and kbd:[Space] or kbd:[Esc] closes the quick look.
+
+image::quicklook.png[Quick look over the grid]
 
 === Slideshows
 
 Click *Slideshow*, or press kbd:[Space] in the viewer, to start a slideshow from the selected photo.
 kbd:[Space] pauses and resumes, and kbd:[Esc] ends the slideshow.
-*Settings → General* sets how long each photo shows.
-Each photo fades into the next.
-*Shuffle* in the toolbar, or kbd:[Shift+S], plays the photos in a random order, showing each photo once before repeating.
+Each photo fades into the next; *Settings → General* sets how long each one shows.
+*Shuffle* in the toolbar, or kbd:[Shift+S], plays the photos in a random order, showing each once before repeating.
 
-=== Copying and opening photos elsewhere
+=== Playing videos
+
+Videos show in the grid with a play badge and their length.
+In the viewer, kbd:[Space] plays and pauses, and kbd:[M] mutes.
+Videos cannot be edited, but they can be trimmed.
+
+=== Trimming a video
+
+*Trim video…*, on a video's right-click menu and the viewer's *···* menu, saves part of a video as a new file beside it.
+
+. Set *Start* and *End*, or take either from where the video is playing with *Use playback position*.
+. Click *Save copy*.
+
+The copy is named after the video, such as `clip (trimmed).mp4`, and the original stays as it is.
+The video and sound are copied without re-encoding, so their quality is unchanged; the copy begins at the key frame at or before *Start*, which can be a moment early.
+Trimming needs FFmpeg.
+
+=== Sharing photos with other apps
 
 * kbd:[Ctrl+C], or *Copy picture*, puts the photo on the clipboard with its edits, at up to 4096 px, to paste into another app.
 * *Copy path* copies the full path of each selected photo, one per line.
 * *Open with default app* opens the file in the app your system uses for it.
 
-They are on a thumbnail's right-click menu and the viewer's *···* menu.
+These are on a thumbnail's right-click menu and the viewer's *···* menu.
 
-=== Videos
-
-Videos show in the grid with a play badge and their length.
-In the viewer, kbd:[Space] plays and pauses, and kbd:[M] mutes.
-Videos cannot be edited.
+On macOS and Windows, drag thumbnails from the grid to another app, such as a file manager, an email or a chat, to give it the files.
+Dragging a selected photo takes every selected photo with it.
 
 == Organizing photos
 
-Most actions are in three places: the toolbar above the grid, the *Photo Tray*, and the menu you get by right-clicking a thumbnail.
-Selection actions apply to all selected photos. Caption editing applies to the open photo.
+Organizing never changes your files: stars, captions, albums, rotations and dates are kept in the library.
 
 === Stars
 
-Press kbd:[S], or click the star in the toolbar, to add or remove stars from the selected photos.
-The thumbnail right-click menu also applies Star or Unstar to the selected photos and shows their count.
+Press kbd:[S], or click the star in the toolbar, to star the selected photos or take their stars away.
+The thumbnail's right-click menu does the same and shows how many photos it applies to.
 *Starred Photos* in the sidebar lists them all.
 
 === Captions
 
 Open a photo, press kbd:[I] for the details panel, and type in the *Caption* field.
-Search finds photos by their captions.
+Searches find photos by their captions.
 
 === Albums
 
-Albums group photos from any folders without moving the files.
+Albums gather photos from any folders without moving the files.
 
 * To make an album, select photos and choose *New album…* from *Add to Album* in the toolbar.
 * To add photos to an album, select them and pick the album from *Add to Album*.
@@ -287,27 +337,69 @@ The rotation is kept in the library; the file is not rewritten.
 
 === Fixing the date taken
 
-To correct a camera clock error or set the date of scanned photos, select the photos, right-click one and choose *Adjust date…*.
+To correct a camera clock that was wrong, or to date scanned photos, select the photos, right-click one and choose *Adjust date…*.
 
-* *Shift* moves every selected photo by a number of days, hours, and minutes.
-* *Set to* sets the earliest photo to a date and time, and moves the others with it.
+image::adjustdate.png[Adjust date, shifting the selected photos]
+
+* *Shift* moves every selected photo by a number of days, hours and minutes.
+* *Set to* sets the earliest photo to a date and time and moves the others with it.
 * *Use the date in the file* undoes your changes.
 
-The corrected date is stored in the library and remains after rescanning. The files are unchanged.
+The corrected date is stored in the library and stays after a rescan; the files are unchanged.
 
-=== Moving photos to the trash
+[#duplicates]
+=== Finding duplicates
 
-Press kbd:[Delete], or click *Delete* in the *Photo Tray*, to move the selected photos to the system trash.
-Picasso asks first unless you turned that off in *Settings → General*.
+*Duplicates* in the sidebar finds files whose content is identical, byte for byte, even under other names or in other folders.
+It finds exact copies, not photos that only look alike; for those, see <<similar-photos>>.
+The search runs in the background and goes on after you close the Duplicates dialog, for as long as Picasso is open.
+The sidebar shows how many groups it found.
 
-On Windows and Linux, the status bar offers *Undo* for two minutes, which puts the files back where they were.
-On macOS, restore files from the Trash in Finder.
-Either way, a photo that comes back within 90 days gets its stars, caption, albums, and edits back.
+In each group one file is *Kept*: a starred or edited one when there is one.
+Move the other copies to the trash one by one, with *Trash extra copies* for a group, or with *Move all extra copies to trash*.
+Click *Search again* to repeat the search.
 
+[#files]
+== Managing files and folders
+
+The commands in this section change files and folders on disk.
+Picasso keeps each photo's stars, captions, albums and edits when it moves or renames its file.
+
+=== Folders in the sidebar
+
+Right-click a folder in the sidebar for:
+
+* *Show in Finder* on a Mac, *Show in Explorer* on Windows, or *Show in folder* on Linux, which opens the folder
+* *Geotag from GPS track…*, see <<geotagging>>
+* *Rename files…*, see <<renaming>>
+* *Exclude from scanning*, on a subfolder you don't want in the library
+* *Pin to top*, which lists the folder under *Pinned* above the folder tree; *Unpin* takes it away
+* *Rescan this folder* and *Remove from Picasso…*, on a folder you added
+
+Removing a folder from Picasso leaves its files on disk.
+
+=== Moving and copying files
+
+*Move to folder…* and *Copy to folder…*, on a thumbnail's right-click menu and the viewer's *···* menu, put the selected photos' files in a folder you choose.
+When files with the same names are already there, Picasso lists them and asks whether to:
+
+* keep both, adding a number such as ` (2)` to the new name
+* replace the files in the folder
+* skip those files
+
+Two selected photos with the same name are both kept, whichever you choose.
+A photo moved to a folder in the library keeps its stars, caption, albums, edits and place.
+Moved out of the library, or into an excluded folder, it leaves the library, and those come back if the folder is added within 90 days.
+A copy in a folder of the library is added as a new photo.
+
+[#renaming]
 === Renaming files
 
-Right-click a folder in the folder tree and choose *Rename files…*. Enter a pattern to rename its photos and videos. This is equivalent to the exiftool command `+exiftool "-filename<${DateTimeOriginal}%-03c.%le" -d %Y.%m.%d-%Hh%Mm%Ss .+`.
+Right-click a folder in the folder tree and choose *Rename files…* to rename its photos and videos by a pattern.
+This works like the exiftool command `+exiftool "-filename<${DateTimeOriginal}%-03c.%le" -d %Y.%m.%d-%Hh%Mm%Ss .+`.
 Only the files directly in that folder are renamed, not those in its subfolders.
+
+image::rename.png[Rename files, with each file's new name]
 
 Type the pattern in *New name*, or click the keywords under it to add them:
 
@@ -317,58 +409,67 @@ Type the pattern in *New name*, or click the keywords under it to add them:
 * `%-03c` is a copy number added only when the name is taken, so photos taken in the same second get `-001`, `-002`, and so on
 * `%le` is the extension in lowercase, and `%e` the extension as it is
 
-In the date format, `%Y` is the year, `%m` the month, `%d` the day, `%H` the hour, `%M` the minute, and `%S` the second, so `%Y.%m.%d-%Hh%Mm%Ss` gives `2023.05.17-14h30m05s`.
-The pattern uses the capture date shown in Picasso, including any date correction you made. Video timestamps are converted to local time, as with exiftool's `-api QuickTimeUTC=1`.
-If the file has no capture date, Picasso uses its last modification date. Use *Adjust date…* first to set a different date.
+In the date format, `%Y` is the year, `%m` the month, `%d` the day, `%H` the hour, `%M` the minute and `%S` the second, so `%Y.%m.%d-%Hh%Mm%Ss` gives `2023.05.17-14h30m05s`.
+The date is the capture date Picasso shows, including any correction you made; video times are converted to local time, as with exiftool's `-api QuickTimeUTC=1`.
+A file with no capture date uses its last modification date; use *Adjust date…* first to set another.
 
-*Time offset* adjusts the dates used in filenames when the camera clock was incorrect. It works like exiftool's `-globalTimeShift`: `+1:30` is an hour and a half later, `-0:00:10` ten seconds earlier, and `+2 0:00` two days later.
-It changes only the names and isn't kept for next time; to fix the dates Picasso shows as well, use *Adjust date…* instead.
+*Time offset* moves the dates used in the names when the camera clock was wrong.
+It works like exiftool's `-globalTimeShift`: `+1:30` is an hour and a half later, `-0:00:10` ten seconds earlier, and `+2 0:00` two days later.
+It changes only the names and isn't kept for next time; to fix the dates Picasso shows as well, use *Adjust date…*.
 
-The list shows every file's new name before anything changes.
-While Picasso reads the folder, the list says *Reading the folder…*, and *Rename* and *Undo* wait until it is done.
-A name that can't be used, such as one without the file's extension or with a `:`, is shown in red, and that file keeps its name.
-A file already named by the pattern keeps its name, so renaming twice changes nothing.
-*Rename* applies the changes as a group. If any rename fails, the operation is rolled back. Photos keep their stars, captions, albums, edits and places.
-The `.xmp`, `.aae`, and `.thm` files that go with a photo are renamed with it, so `DSC0001.xmp` and `DSC0001.JPG.xmp` follow `DSC0001.JPG`.
+The list shows every file's new name before anything changes:
 
-Each renaming is listed in a `.picasso-renames.json` file in the folder, with every old and new name.
-*Undo* restores the names from before the most recent rename, even after restarting Picasso. Click it again to undo the previous rename.
-If another file now uses an earlier name, such as a new `DSC0001.JPG` from the camera, Undo skips that file. It keeps its current name and remains in the list for a later attempt.
+* While Picasso reads the folder, the list says *Reading the folder…*, and *Rename* and *Undo* wait until it is done.
+* A name that can't be used, such as one without the file's extension or with a `:`, is shown in red, and that file keeps its name.
+* A file already named by the pattern keeps its name, so renaming twice changes nothing.
 
-=== Folders in the tree
+*Rename* renames the files as a group: if any rename fails, every file keeps its name.
+Photos keep their stars, captions, albums, edits and places.
+The `.xmp`, `.aae` and `.thm` files that go with a photo are renamed with it, so `DSC0001.xmp` and `DSC0001.JPG.xmp` follow `DSC0001.JPG`.
 
-Right-click a folder in the sidebar for:
+Each renaming is recorded in a `.picasso-renames.json` file in the folder, with every old and new name.
+*Undo* restores the names from before the most recent rename, even after Picasso restarts; click it again to undo the one before.
+If another file now has an earlier name, such as a new `DSC0001.JPG` from the camera, Undo skips that file: it keeps its current name and stays in the list for a later attempt.
 
-* *Show in Finder* on a Mac, *Show in Explorer* on Windows, or *Show in folder* on Linux, which opens the folder
-* *Geotag from GPS track…*
-* *Rename files…*
-* *Exclude from scanning*, on a subfolder you don't want in the library
-* *Rescan this folder* and *Remove from Picasso…*, on a folder you added
+=== Moving photos to the trash
 
-[#duplicates]
-=== Finding duplicates
+Press kbd:[Delete], or click *Delete* in the *Photo Tray*, to move the selected photos to the system trash.
+Picasso asks first, unless you turned that off in *Settings → General*.
 
-*Duplicates* in the sidebar finds files whose content is identical, byte for byte, even under other names or in other folders.
-The search runs in the background and continues when you close the Duplicates dialog, while Picasso remains open.
-The sidebar shows the number of groups found.
-It finds exact copies, not photos that only look similar.
+On Windows and Linux, the status bar offers *Undo* for two minutes, which puts the files back where they were.
+On macOS, restore files from the Trash in Finder.
+Either way, a photo that comes back within 90 days gets its stars, caption, albums and edits back.
 
-In each group one file is *Kept*: a starred or edited one when there is one.
-Move the other copies to the trash one by one, with *Trash extra copies* for a group, or with *Move all extra copies to trash*.
-Click *Search again* to repeat the search.
+=== Moving and renaming folders
+
+When it starts, Picasso checks your folders for photos added, removed or renamed while it was closed, passing over subfolders that haven't changed since the last scan, and it watches them while it runs.
+kbd:[F5] rescans every file now, which also finds a photo another app changed without changing its folder.
+
+* Moving photos between folders Picasso already watches needs nothing; the next scan finds them.
+* A folder you added that is renamed in place is followed, with its pins.
+* To move a whole folder somewhere new, move it, remove the old place in *Settings → Folders*, and add the new one with *+ Import*.
+Picasso restores the photos' stars, captions, albums and edits when their file size, modification time and capture date still match.
+* A folder on a drive that isn't plugged in keeps its photos and tracks until the drive is back.
+Opening or exporting one of them meanwhile asks whether its drive is connected; a file deleted or moved outside Picasso is reported as not found.
+
+When a photo leaves the library, Picasso keeps its stars, caption, albums and edits for 90 days, to restore them if the file comes back.
+
+=== Unreadable files
+
+When a scan finds files it can't read, such as a damaged photo, a link appears in the status bar.
+It opens the list, with *Show in folder* and *Move to trash* for each file.
 
 [#editing]
 == Editing photos
 
 Open a photo and press kbd:[E], or click *Edit*, to open the editor in place of the details panel.
-Editing never changes the file.
-Each change is saved as a step in the library. Picasso renders the photo from the original file and the saved edits.
+Editing never changes the file: each change is saved as a step in the library, and Picasso renders the photo from the original file and those steps.
 An edited photo has a small sliders badge on its thumbnail; click it to edit the photo again.
 
 image::editor.png[The editor]
 
-At the top of the editor are four tools, *Adjust*, *Crop*, *Transform*, and *Masks*.
-Below them are undo and redo, a ··· menu with *Undo all*, *Redo all*, *Reset all*, *Copy*, and *Paste*, a live histogram, and the *Before*, *Side by side*, and *Split* buttons with the clipping button.
+At the top of the editor are four tools: *Adjust*, *Crop*, *Transform* and *Masks*.
+Below them are undo and redo, a ··· menu with *Undo all*, *Redo all*, *Reset all*, *Copy* and *Paste*, a live histogram, and the *Before*, *Side by side* and *Split* buttons with the clipping button.
 
 === Adjust
 
@@ -383,20 +484,20 @@ Below them are undo and redo, a ··· menu with *Undo all*, *Redo all*, *Reset 
 | Transform | Turn, tilt, rotate by 90°, and flip without leaving *Adjust*
 | Light | Exposure, contrast, highlights, shadows, whites, and blacks
 | Tone curve | A curve with four zones, and point curves for RGB, red, green, and blue
-| HDR | Adjusts shadow and highlight detail in a single photo
+| HDR | Brings out shadow and highlight detail in a single photo
 | Color | White balance, with an eyedropper to sample a neutral area; vibrance and saturation
 | Color mixer | Hue, saturation, and luminance for eight colors
 | Color grading | Color wheels for shadows, midtones, highlights, and the whole photo
 | Effects | Texture, clarity, dehaze, vignette, and grain
 | Detail | Sharpening and noise reduction
 | Black & White | Monochrome with an eight-color gray mix
-| History | Saved editing steps
+| History | Every editing step, from the first
 |===
 
 Double-click a slider's name to set it back to zero.
 For a quick start, *Auto tone* in *Light* balances exposure and contrast, and *Auto* in *Color* sets the white balance.
 
-HDR adjusts a single photo; it does not merge several exposures.
+HDR works on a single photo; it does not merge several exposures.
 AI masks, healing, panorama stitching and lens profiles are not available.
 
 === Crop
@@ -406,6 +507,8 @@ Drag the edges or corners of the frame, or drag inside it to move it.
 Pick an aspect ratio, or *Free*; ⇄ swaps portrait and landscape.
 The *Straighten* slider turns the photo and keeps the crop inside it.
 Press kbd:[Enter], kbd:[Esc], or *Done* when you finish.
+
+image::crop.png[The editor's crop tool]
 
 === Transform
 
@@ -422,10 +525,10 @@ The thin frame shows the part that will be kept.
 
 *Masks* adjusts part of a photo.
 Click *+ Linear gradient* for a graduated mask, such as for a sky, or *+ Radial gradient* for a round one.
-Drag the mask's handles on the photo, then set its *Feather*, *Invert*, and its own exposure, contrast, color, clarity, and dehaze.
+Drag the mask's handles on the photo, then set its *Feather*, *Invert*, and its own exposure, contrast, color, clarity and dehaze.
 A checkbox shows the mask's area in red.
 
-=== Undo, history, and comparing
+=== Undo, history and comparing
 
 * kbd:[Ctrl+Z] undoes a step, and kbd:[Ctrl+Y] or kbd:[Ctrl+Shift+Z] redoes it.
 * *History*, at the end of *Adjust*, lists every step; click one to go back to it.
@@ -437,29 +540,36 @@ A checkbox shows the mask's area in red.
 
 *Copy* (kbd:[Ctrl+Shift+C]) copies the photo's settings, and *Paste* (kbd:[Ctrl+Shift+V]) applies them to another photo.
 In the library, *Paste settings* on the right-click menu applies them to every selected photo.
-The crop and the *Transform* settings are not copied, because they belong to one photo.
+The crop and the *Transform* settings belong to one photo, so they are not copied.
 
 [#exporting]
 == Exporting photos
 
-Edits stay inside Picasso until you export.
+Edits stay inside Picasso until you export: other apps see the original file.
+Exporting writes a new file with the edits applied.
 
-* In the editor, *Export…* saves the photo you are editing as a new file, `name-edited.jpg` by default.
-* For many photos, select them and click *Export…* in the *Photo Tray*, or right-click one.
-Choose a *Folder*, a *Format* (JPEG, PNG, or TIFF), a *Size* (*Full size* or a long edge of 4096, 2048, 1600, or 1080 px), and the JPEG *Quality*.
+image::export.png[Export photos]
 
-Batch export keeps the original filename with the new extension and adds a number if the name already exists.
-It skips videos. The status bar shows progress with *Stop*, then *Open folder* when complete.
-Stopping leaves files that have already been exported in the destination folder, and the status bar says how many photos weren't exported.
+=== Exporting the photo you are editing
 
-Editor export opens a save dialog where you choose the filename.
-It prevents saving over the original photo; choose a new filename if you also want to keep an earlier export.
+In the editor, *Export…* saves the photo as a new file, `name-edited.jpg` by default.
+A save dialog asks for the name; it does not let you save over the original photo, so choose a new name to keep an earlier export too.
+
+=== Exporting several photos
+
+Select the photos and click *Export…* in the *Photo Tray*, or right-click one.
+Choose a *Folder*, a *Format* (JPEG, PNG or TIFF), a *Size* (*Full size* or a long edge of 4096, 2048, 1600 or 1080 px), and the JPEG *Quality*.
+
+Each file keeps the photo's name with the new extension, and gets a number if the name is taken.
+Videos are skipped.
+The status bar shows the progress with *Stop*, then *Open folder* when it is done.
+Stopping keeps the files already written, and the status bar says how many photos weren't exported.
 
 == Maps and places
 
-Places and the Map panel download tiles from the selected map provider.
-Cached tiles can be reused offline, but areas or zoom levels not in the cache require a connection.
-Travel Map is separate and works offline with built-in boundaries.
+Places and the Map panel download map tiles from the provider chosen in *Settings → Map*.
+Tiles already seen are cached and can be shown offline; other areas and zoom levels need a connection.
+Travel Map uses built-in boundaries and works offline.
 
 === Places
 
@@ -468,15 +578,15 @@ image::places.png[Places]
 *Places* in the sidebar shows every photo with a location on a map.
 Drag to move the map, and zoom with the wheel or a pinch.
 Nearby photos are grouped into a pin that shows their count.
-Move the pointer over a pin for a card with its photos: click one to open it, or use *Select these photos* or *Zoom in*.
-Clicking a pin of several photos zooms in on them, or selects them when they were taken at one spot, and double-clicking a single photo's pin opens it.
-*Open in OpenStreetMap* opens the same view in your web browser.
 
-A search filters the map to matching photos and adjusts the view to show them. *Starred only* in the toolbar filters it to starred photos.
-The search stays active when you switch between Library and Places, so you can view the results on the map and return to the grid.
-*Show on map* clears the search and turns off *Starred only* to ensure the selected photo is visible.
+* Point at a pin for a card with its photos: click one to open it, or use *Select these photos* or *Zoom in*.
+* Clicking a pin of several photos zooms in on them, or selects them when they were taken at one spot.
+* Double-clicking a single photo's pin opens it.
+* *Open in OpenStreetMap* opens the same view in your web browser.
 
-From a photo, *Show on map* opens Places at that photo.
+A search shows only the matching photos and fits the map to them; *Starred only* in the toolbar shows only starred photos.
+The search stays when you switch between Library and Places, so you can see where the results were taken and go back to the grid.
+From a photo, *Show on map* opens Places at that photo, clearing the search and *Starred only* so the photo is visible.
 
 === Placing photos by hand
 
@@ -489,105 +599,7 @@ For photos without GPS:
 *Clear geotag* removes the pin you placed.
 A location from the camera's GPS is never changed.
 
-== GPS tracks
-
-Picasso reads the `.gpx` and `.kml` files in your folders, and Polarsteps location exports in `.json` files (such as `locations.json`), and draws them as colored paths under the photo pins.
-Hover over a track for its name, start time, distance, and duration, and double-click it to zoom to it.
-Click a track to select photos taken within 300 m of its path. If the track has timestamps, photos must also have been taken within 14 hours of the corresponding track time. This allows for a camera clock set to a different time zone.
-*Select the photos taken along it* on the right-click menu of a track in the side panel does the same.
-*Tracks* in the Places toolbar turns the paths off.
-
-A folder's tracks are also listed at the top of the library grid, under *GPS tracks*, each with the shape of its path, its format, and its distance.
-
-The library scanner supports GPX tracks and routes, KML lines and timed tracks, and Polarsteps JSON.
-It does not index KMZ archives or area outlines.
-The geotagging tool described below separately accepts GPX, KML and KMZ files.
-
-=== Opening and inspecting a track
-
-image::trackedit.png[The track editor]
-
-Click a track in the library grid, or right-click it there or in Places and choose *Edit track*, to open the track editor.
-When opening an unprocessed track, Picasso applies automatic cleanup using the track settings.
-Cleanup removes implausibly fast points, simplifies the path and combines points recorded during a stay.
-It can also fill long gaps with a curve. Segments classified as flights are preserved.
-
-The map fills the window.
-The tools float at its top left, buttons for the *Whole track*, *Start*, *End*, and *Highest point* at the top, and the zoom at the top right.
-The panel on the right shows the *Statistics*, the *Elevation* profile, the selected *Point*, and the *Cleanup* settings.
-A track without heights, such as one from Polarsteps, gets a note in place of the profile; a track with 0 m at every point is also treated as having no elevation data.
-Click *Look up heights* to download https://github.com/tilezen/joerd/blob/master/docs/attribution.md[Terrain Tiles on AWS] and calculate elevations locally.
-The provider receives tile requests for the track area, rather than the track file or individual points.
-This reveals the requested terrain area to the provider.
-If some points still have no elevation, the button remains available so you can try again. Press kbd:[Ctrl+Z] to undo the elevation lookup.
-Hover over the elevation profile to highlight the corresponding location on the map.
-Click or drag along the profile to select a point. Hovering over a map point also highlights it on the profile.
-
-=== Editing track points
-
-* Drag a point to move it, and click the line to add one.
-* Right-click a point and choose *Remove point*, or select points and click *Remove* in the bar at the bottom of the map.
-* Press kbd:[R] and drag a box around points to select several, or kbd:[Ctrl]-click them; kbd:[V] goes back to moving points.
-* kbd:[←] and kbd:[→] step from point to point.
-* kbd:[Ctrl+Z] undoes and kbd:[Ctrl+Y] redoes.
-* kbd:[1] to kbd:[4] show the whole track, its start, its end, and its highest point.
-* *Show original* draws the track as read, before the cleanup.
-
-=== Cleanup settings
-
-Track segments longer than the *Flight distance* or faster than the *Flight speed* are drawn as a dashed flight, and places where you stayed longer than the *Stay* time get a circle.
-Change the settings and click *Clean up again* to clean the track up once more; *Defaults* restores GPXViewer's values.
-Settings you change become the defaults for the next track.
-
-=== Saving and recovering track edits
-
-*Save as GPX…* and *Save as KML…* save a copy beside the track, named `-optimized` by default.
-For GPX and KML files, press kbd:[Ctrl+S] or choose *Save over original…* in the save menu. The editor shows the file path and asks you to confirm before overwriting it. For other track formats, kbd:[Ctrl+S] opens the Save As dialog for a GPX copy.
-The copy keeps the cleanup settings and how long each stay lasted, so it opens as saved, without a new cleanup; tracks saved by GPXViewer open as saved too.
-Undoing a cleanup also restores the previous cleanup settings.
-kbd:[Esc] or *Back* closes the editor, and asks first when there are edits you haven't saved.
-Edits you haven't saved are kept a few seconds after each change, so if Picasso quits or stops unexpectedly, it offers to restore them the next time it starts.
-
-[#geotagging]
-
-=== Placing photos from a GPS track
-
-If you carried a GPS logger or a phone app while shooting, Picasso can place your photos by matching their times to the track:
-
-. Right-click the folder in the folder tree and choose *Geotag from GPS track…*.
-In a Trip, click *Geotag photos…* beside its *Tracks* instead: the Trip's photos and tracks are already chosen.
-. Under *Places from*, keep *GPS tracks* and tick the tracks to use.
-The tracks beside the folder are listed; *Add tracks…* adds more `.gpx`, `.kml`, or `.kmz` files, such as one per day.
-Or choose *Photos that have GPS* to use location records from other photos, such as phone photos. Picasso estimates locations for the remaining photos from their capture times.
-. Check the *Folder*, and set the *Camera time zone*: the offset of the camera's clock from UTC, such as `+01:00`.
-Cameras usually keep local time without a time zone.
-. Click *Check* to see how many photos would get a place, and each photo's match under *Each photo*, without saving anything.
-If another time zone would match substantially more photos, Picasso suggests it. Click *Use* to apply it, then check again.
-Photos that record their own time zone are not offered another unless you type a different one, and then the one they record comes first.
-. Click *Geotag*.
-
-Photos that already have GPS from the camera, or a pin you placed, keep their location.
-Picasso writes the places to its library and to a `.picasso-geotags.json` file in the folder, never into the photos.
-
-The track must contain timestamps, and the photo times must overlap the track recording.
-If the camera recorded no time zone and you leave the offset blank, Picasso uses this computer’s time zone.
-For photos taken elsewhere, enter the offset used by the camera at the time of the trip.
-With *Photos that have GPS*, Picasso uses those among the photos and any others in the library taken within a day of them, each at the time zone it records.
-
-The same works from a terminal, and `--dry-run` shows what would happen without saving anything.
-Give several tracks before the folder, or `--from-photos` instead of a track:
-
-[source,bash]
-----
-picasso geotag day1.gpx day2.gpx ~/Pictures/Trip --offset +01:00 --dry-run
-----
-
-Remove `--dry-run` only after reviewing the matches.
-Use `picasso geotag --help` for the command options.
-
-Here `picasso` stands for the Picasso program: the `.exe` you downloaded on Windows, `/Applications/Picasso.app/Contents/MacOS/picasso` on a Mac, the `.AppImage` file, or `picasso` once the `.deb` is installed.
-
-== Travel Map
+=== Travel Map
 
 image::travelmap.png[Travel Map]
 
@@ -599,8 +611,108 @@ A deeper color means more photos.
 * Search for a country to find it on the map.
 * Click a colored place for a card; *Show photos* shows them in Places.
 
-Travel Map is based on photo locations. It does not provide manual visited-country markers.
-It works offline.
+Travel Map follows your photos' locations; you can't mark countries as visited by hand.
+
+== GPS tracks
+
+Picasso reads the `.gpx` and `.kml` files in your folders, and Polarsteps location exports in `.json` files (such as `locations.json`), and draws them as colored paths under the photo pins in Places.
+
+* Point at a track for its name, start time, distance and duration; double-click it to zoom to it.
+* Click a track to select the photos taken within 300 m of its path. If the track has times, the photos must also have been taken within 14 hours of the track's time there, which allows for a camera clock set to another time zone.
+* *Select the photos taken along it*, on a track's right-click menu in the side panel, does the same.
+* *Tracks* in the Places toolbar hides the paths.
+
+A folder's tracks are also listed at the top of its grid, under *GPS tracks*, each with the shape of its path, its format and its distance.
+
+The library reads GPX tracks and routes, KML lines and timed tracks, and Polarsteps JSON.
+It does not index KMZ archives or area outlines; the geotagging tool described below also accepts KMZ files.
+
+=== Opening and inspecting a track
+
+image::trackedit.png[The track editor]
+
+Click a track in the library grid, or right-click it there or in Places and choose *Edit track*, to open the track editor.
+When opening a track for the first time, Picasso cleans it up with the track settings: it removes implausibly fast points, simplifies the path and combines the points recorded during a stay.
+It can also fill long gaps with a curve. Segments taken for flights are kept.
+
+The map fills the window.
+The tools float at its top left, buttons for the *Whole track*, *Start*, *End* and *Highest point* sit at the top, and the zoom is at the top right.
+The panel on the right shows the *Statistics*, the *Elevation* profile, the selected *Point*, and the *Cleanup* settings.
+
+A track without heights, such as one from Polarsteps, has a note in place of the profile; a track at 0 m everywhere counts as having no heights.
+Click *Look up heights* to download https://github.com/tilezen/joerd/blob/master/docs/attribution.md[Terrain Tiles on AWS] and work out the heights on your computer.
+The provider receives requests for the tiles around the track, not the track or its points, which still reveals that area to it.
+If some points still have no height, the button stays so you can try again; kbd:[Ctrl+Z] undoes the lookup.
+
+Point at the elevation profile to mark that place on the map, and click or drag along it to select a point; pointing at a point on the map marks it on the profile too.
+
+=== Editing track points
+
+* Drag a point to move it, and click the line to add one.
+* Right-click a point and choose *Remove point*, or select points and click *Remove* in the bar at the bottom of the map.
+* Press kbd:[R] and drag a box around points to select several, or kbd:[Ctrl]-click them; kbd:[V] goes back to moving points.
+* kbd:[←] and kbd:[→] step from point to point.
+* kbd:[Ctrl+Z] undoes and kbd:[Ctrl+Y] redoes.
+* kbd:[1] to kbd:[4] show the whole track, its start, its end and its highest point.
+* *Show original* draws the track as read, before the cleanup.
+
+=== Cleanup settings
+
+Track segments longer than the *Flight distance* or faster than the *Flight speed* are drawn as a dashed flight, and places where you stayed longer than the *Stay* time get a circle.
+Change the settings and click *Clean up again* to clean the track up once more; *Defaults* restores GPXViewer's values.
+The settings you change become the defaults for the next track.
+
+=== Saving and recovering track edits
+
+*Save as GPX…* and *Save as KML…* save a copy beside the track, named `-optimized` by default.
+For GPX and KML files, kbd:[Ctrl+S] or *Save over original…* in the save menu replaces the original after showing its path and asking you to confirm.
+For other track formats, kbd:[Ctrl+S] saves a GPX copy.
+
+The copy keeps the cleanup settings and how long each stay lasted, so it opens as saved, without a new cleanup; tracks saved by GPXViewer open as saved too.
+Undoing a cleanup also restores the cleanup settings it used.
+
+kbd:[Esc] or *Back* closes the editor, and asks first when there are edits you haven't saved.
+Unsaved edits are kept a few seconds after each change, so if Picasso quits or stops unexpectedly, it offers to restore them the next time it starts.
+
+[#geotagging]
+=== Placing photos from a GPS track
+
+If you carried a GPS logger or a phone app while shooting, Picasso can place your photos by matching their times to the track:
+
+. Right-click the folder in the folder tree and choose *Geotag from GPS track…*.
+In a Trip, click *Geotag photos…* beside its *Tracks* instead: the Trip's photos and tracks are already chosen.
+. Under *Places from*, keep *GPS tracks* and tick the tracks to use.
+The tracks beside the folder are listed; *Add tracks…* adds more `.gpx`, `.kml` or `.kmz` files, such as one per day.
+Or choose *Photos that have GPS* to take the places of other photos, such as phone photos, and estimate the rest from their capture times.
+. Check the *Folder*, and set the *Camera time zone*: the offset of the camera's clock from UTC, such as `+01:00`.
+Cameras usually keep local time without a time zone.
+. Click *Check* to see how many photos would get a place, and each photo's match under *Each photo*, without saving anything.
+If another time zone would match many more photos, Picasso suggests it; click *Use* to apply it, then check again.
+Photos that record their own time zone are not offered another unless you type a different one, and then the one they record comes first.
+. Click *Geotag*.
+
+image::geotag.png[Geotag from GPS track, with the tracks beside the folder]
+
+Photos that already have a place from the camera's GPS, or a pin you placed, keep it.
+Picasso writes the places to its library and to a `.picasso-geotags.json` file in the folder, never into the photos.
+
+The track must have times, and they must cover the photos' times.
+If the camera recorded no time zone and you leave the offset blank, Picasso uses this computer's time zone; for photos taken elsewhere, enter the offset the camera used on the trip.
+With *Photos that have GPS*, Picasso uses those among the photos, and any others in the library taken within a day of them, each at the time zone it records.
+
+=== Geotagging from the command line
+
+The same works from a terminal, where `--dry-run` shows what would happen without saving anything.
+Give several tracks before the folder, or `--from-photos` instead of a track:
+
+[source,bash]
+----
+picasso geotag day1.gpx day2.gpx ~/Pictures/Trip --offset +01:00 --dry-run
+----
+
+Remove `--dry-run` once the matches look right; `picasso geotag --help` lists the options.
+
+Here `picasso` stands for the Picasso program: the `.exe` you downloaded on Windows, `/Applications/Picasso.app/Contents/MacOS/picasso` on a Mac, the `.AppImage` file, or `picasso` once the `.deb` is installed.
 
 [#trips]
 == Trips and Stories
@@ -608,46 +720,50 @@ It works offline.
 A Trip gathers the photos of one journey, sorts them into Days and Places, and keeps the tracks, documents and links that go with it.
 A Story turns a Trip into a page to read: text and photos you can preview, export as a web page or Markdown, or publish to your own WordPress site.
 
+image::trip.png[A Trip with its Days]
+
 Trips never change your photos.
-Stars, captions, dates, edits, locations, Albums and files stay as they are, and a photo can be in several Trips.
-Most Trip and Story tools work offline. Publishing, looking up place names and downloading map tiles or elevation data require an internet connection.
+Stars, captions, dates, edits, locations, albums and files stay as they are, and a photo can be in several Trips.
+Most Trip and Story tools work offline; publishing, looking up place names and downloading map tiles or heights need a connection.
 
 === Making a Trip
 
 * Select photos in the library and choose *Add to Trip* to put them in a new or existing Trip.
-* *New trip…* on the *Trips* page makes an empty Trip with a title, destination, dates and timezone. In the calendar beside a date, click the month's name to choose another month, and click the year to choose another year.
-* *Suggest trips…* groups the whole library by when photos were taken, starting a new group after a gap of days with no photos. Select a group and click *Create trip…*. Under *Camera clocks*, shift a camera whose clock was wrong by whole hours; this changes only the grouping, never the photos.
+* *New trip…* on the *Trips* page makes an empty Trip with a title, destination, dates and time zone. In the calendar beside a date, click the month's name to choose another month, and the year to choose another year.
+* *Suggest trips…* groups the whole library by when photos were taken, starting a new group after days with no photos. Select a group and click *Create trip…*. Under *Camera clocks*, shift a camera whose clock was wrong by whole hours; this changes only the grouping, never the photos.
+
+image::suggesttrips.png[Suggest trips]
 
 Before photos are added, Picasso shows what will happen: how many photos and videos, their dates, how many are already in this or another Trip, how many have no date, and how many may be copies.
 Nothing is written until you confirm.
 
 *All trips* shows each Trip as a card with its cover, dates and counts.
-Open one to see its photos; the *Photos* and *Stories* tabs switch between its photos and its Stories, and *Edit trip…* changes its title, dates, timezone and cover.
+Open one to see its photos; the *Photos* and *Stories* tabs switch between its photos and its Stories, and *Edit trip…* changes its title, dates, time zone and cover.
 
 === Days and reviewing times
 
-*Suggest days* puts each photo in a Day of the Trip, using the time the camera recorded and the Trip's timezone, and makes a Day for each date that has none.
-It reads only the photos' own times and never changes them.
+*Suggest days* puts each photo in a Day of the Trip, using the time the camera recorded and the Trip's time zone, and makes a Day for each date that has none.
+It only reads the photos' times and never changes them.
 Photos whose time is uncertain, such as those without a recorded time zone or taken around a daylight saving change, go to *Needs review* with the reason.
 
-* Choose a Day to see its photos, or *Not in a day* and *Needs review* to review the remaining photos.
+* Choose a Day to see its photos, or *Not in a day* and *Needs review* to sort out the rest.
 * Select photos and use *Move to Day*, or press kbd:[Alt+1] to kbd:[Alt+9] for a Day and kbd:[Alt+0] for none.
 * *Arrange*, or kbd:[Alt+↑] and kbd:[Alt+↓], changes the order within a Day. kbd:[Ctrl+Z] undoes a move.
 
 Suggesting days again changes only suggestions; Days you assigned, named or reordered stay as you left them.
 
-=== Places
+=== Places in a Trip
 
 *Suggest places* groups the Trip's photos that have a location into Places: photos taken near each other and close in time are one visit, and coming back to the same spot joins the same Place.
 Photos without a location can be placed by a GPS track linked to the Trip; this only groups them and never writes a location to the photo.
 
 Click a Place to see its photos.
 *Edit place* gives it a name, a name in the local language and notes.
-*Look up name* fills the names from OpenStreetMap; it works only after *Look up place names online* is turned on in *Settings → Map*, and sends only the position rounded to about 100 m.
+*Look up name* fills in the names from OpenStreetMap once *Look up place names online* is turned on in *Settings → Map*; it sends only the position, rounded to about 100 m.
 
 === Tracks and resources
 
-*Tracks* links GPS tracks already in the library to the whole Trip or one Day; the track file stays where it is.
+*Tracks* links GPS tracks already in the library to the whole Trip or to one Day; the track file stays where it is.
 
 *Resources* keeps documents, track files, web links and notes with the Trip: tickets, bookings, maps or anything else for reference.
 *Add resource…* records where a file is without copying it; a moved file is marked missing, and *Locate…* finds it again.
@@ -658,8 +774,8 @@ Tick *May be published* on a link before a Story's *Link* block may use it; file
 
 The *Show* row narrows the Trip's photos to the starred ones, those without a location or caption, those no longer in the library, or those used in a Story, together with a Day or Place.
 
-The search box searches the whole library in every view.
-These words find Trip photos anywhere:
+The search field searches the whole library in every view.
+These filters find Trip photos anywhere:
 
 * `trip:` with part of a Trip's title or destination, such as `trip:coast`
 * `day:`, `place:` or `story:` with part of a Day's title, a Place's name or a Story's title
@@ -671,7 +787,7 @@ These words find Trip photos anywhere:
 *Similar photos…*, at the end of the *Show* row, finds photos in the Trip taken close together that look alike, such as a burst or several tries at the same shot.
 It is different from <<duplicates>>, which finds exact copies of files.
 
-On first use, Picasso analyzes each photo and shows progress with a *Cancel* button. Later searches analyze only new photos.
+The first time, Picasso analyzes each photo, showing the progress with a *Cancel* button; later it analyzes only new photos.
 Then adjust the groups:
 
 * *Taken within* is the longest time between one photo of a group and the next, 10 seconds unless changed.
@@ -683,22 +799,21 @@ Videos and photos without a date are left out.
 
 === Writing a Story
 
-*New story* offers three starting points: a *Blank story*, the selected photos, or *From the trip's days* with a heading and photos for each Day.
-Choose *For some dates…* to set a date range. Enter the first and last dates, or select them in the calendar.
-Then choose *Start with their photos* or start with a blank Story.
+*New story* offers several starting points: a *Blank story*, the selected photos, or *From the trip's days*, with a heading and the photos of each Day.
+*For some dates…* asks for the first and last dates, typed or picked in the calendar, then whether to *Start with their photos* or with a blank Story.
 A blank Story with the Trip's dates covers the whole Trip.
 
-To change the range later, use *Dates* under the byline. Leave both dates empty to cover the whole Trip.
-A photo uses its Day's date if it belongs to a Day; otherwise, it uses its capture date. Date ranges also work before you create Days.
+image::story.png[A Story begun from the Trip's Days]
 
-The Story replaces the Trip's photo view and saves automatically as you type.
-The top bar shows *Saving…*, then *Saved*.
-If saving fails, for example because the disk is full, the bar shows an error. Changes since the last successful save remain unsaved.
-Click *Try again* to save them.
-Picasso also saves the Story before quitting. If saving fails, choose *Try again*, *Keep editing* or *Quit anyway*.
+*Dates*, under the byline, changes the range later; leave both dates empty to cover the whole Trip.
+A photo in a Day counts at its Day's date, and any other at its capture date, so date ranges work before you make Days.
+
+The Story replaces the Trip's photos and saves as you type; the top bar shows *Saving…*, then *Saved*.
+If saving fails, for example because the disk is full, the bar shows the error and the changes since the last save stay unsaved; click *Try again* to save them.
+Picasso also saves the Story before quitting; if that fails, choose *Try again*, *Keep editing* or *Quit anyway*.
 
 An empty Story offers *Start writing*, *Add photos* and *Add a route map*.
-*Add photos* creates a gallery and opens the Trip's photos for you to choose from.
+*Add photos* makes a gallery and opens the Trip's photos to choose from.
 
 ==== Text and blocks
 
@@ -707,18 +822,15 @@ Typing `/` in an empty paragraph lists the blocks, such as `/heading` or `/grid 
 
 Markdown works at the start of an empty paragraph: `#` and a space make a heading, `##` and a space a subheading, `-` or `*` a list, `1.` a numbered list, `>` a quote, and `---` a separator with a new paragraph after it.
 
-Move the pointer over a block to show its drag handle, block type, *↑*, *↓* and *⋯* menu.
-The active block also shows text formatting buttons: bold, italic, strikethrough, code, link and text color.
-Choose one of six text colors for the selected text. Colors become lighter on dark pages for readability.
-Use kbd:[Ctrl+Shift+↑] or kbd:[Ctrl+Shift+↓] to move the selected block, and kbd:[Ctrl+D] to duplicate it.
+Point at a block to show its drag handle, block type, *↑*, *↓* and *⋯* menu.
+The active block also shows formatting buttons: bold, italic, strikethrough, code, link and text color, with six colors that turn lighter on dark pages so they stay readable.
+kbd:[Ctrl+Shift+↑] and kbd:[Ctrl+Shift+↓] move the selected block, and kbd:[Ctrl+D] duplicates it.
 Click elsewhere or press kbd:[Esc] to deselect the block.
-If a menu or photo picker is open, kbd:[Esc] closes it first.
-Closing the `/` menu keeps the text you typed. During cover framing, kbd:[Esc] acts as *Cancel*.
+If a menu or photo picker is open, kbd:[Esc] closes it first; closing the `/` menu keeps the text you typed, and while framing a cover kbd:[Esc] acts as *Cancel*.
 
-Point between blocks and click *+* to add one there, or use the handle to drag a block.
+Point between blocks and click *+* to add one there, or drag a block by its handle.
 
-Blocks include *Heading*, *Subheading*, *Paragraph*, *List*, *Quote*, *Separator*, *Credits*, *Practical info*, *Link*, *Table*, *Video*, *YouTube video* and *Route map*, which draws a linked GPS track on the map.
-
+Blocks include *Heading*, *Subheading*, *Paragraph*, *List*, *Quote*, *Separator*, *Credits*, *Practical info*, *Link*, *Table*, *Video*, *YouTube video* and *Route map*, which draws a linked GPS track on a map.
 *Introduction* and *Conclusion* are optional text before and after the blocks.
 
 Select text and press kbd:[Ctrl+B], kbd:[Ctrl+I] or kbd:[Ctrl+K] for bold, italic or a link.
@@ -730,66 +842,61 @@ A Story is a *Draft* until you click *Draft*, beside the button that returns to 
 Select photos in the grid and choose *Add to Story* to add them as single photos, a *Gallery* or a *Photo grid*.
 Each photo has its own caption and alt text in that Story.
 
-Move the pointer over a photo in the Story to show its tools on its top-right corner: *Use as cover*, and in a gallery or grid *✕* to take the photo out.
-The photo that is the cover is labelled *Cover*.
-
+Point at a photo in the Story to show its tools at its top right: *Use as cover*, and in a gallery or grid *✕* to take the photo out.
+The cover photo is labelled *Cover*.
 Until the Story has a cover, *Add cover…* above the title shows the Story's photos; click one to make it the cover.
 
-Move the pointer over the cover to show its tools in the bottom-right corner.
-Choose *Frame cover…* to set the aspect ratio and the visible part of the photo. Choose a fixed ratio, or *Free* to drag the edges and corners freely.
-These changes apply only to this Story. *Remove cover* removes the cover while keeping the photo in the Story.
+Point at the cover to show its tools at its bottom right.
+*Frame cover…* sets the aspect ratio and the part of the photo shown: choose a fixed ratio, or *Free* to drag the edges and corners.
+This applies only to this Story. *Remove cover* removes the cover and keeps the photo in the Story.
 
-Click *Add photos…* on a gallery or photo grid to open the Trip's photo strip.
-If the Story has its own date range, the strip starts with *This story's dates*, in capture order.
-You can also choose *All days* or a single Day.
+*Add photos…* on a gallery or photo grid opens the Trip's photo strip.
+If the Story has its own dates, the strip starts with *This story's dates*, in capture order; you can also choose *All days* or a single Day.
 *Starred only* and *Not in the story yet* narrow it, and a dot marks photos already used.
 
 ==== Tables
 
 A *Table* holds text in rows and columns, up to 8 columns and 30 rows.
-Move the pointer over *Table* in the *+* menu and click a square of the grid beside it to choose how many columns and rows, or type `/table 4x5`.
-The first row is a header by default. Turn off *Header row* above the table to use it as a normal row.
+Point at *Table* in the *+* menu and click a square of the grid beside it to choose the number of columns and rows, or type `/table 4x5`.
+The first row is a header; turn off *Header row* above the table to make it a normal row.
 
-* kbd:[Enter] moves to the cell below and adds a row if needed.
+* kbd:[Enter] moves to the cell below, adding a row if needed.
 * kbd:[↑] and kbd:[↓] move between rows and into the blocks above or below the table.
 * kbd:[Shift+Enter] starts a new line within the cell.
 
 The format buttons work in cells as in paragraphs.
-Right-click a cell, or use *Rows and columns* above the table, to insert or remove rows and columns.
-You can also use *+ Add a row* and *+ Add a column* below the table.
-Click the table size above it to resize the table using the grid.
-The grid marks the cells that have text, and resizing never removes them.
-The template, or your WordPress theme, gives it its look.
+Right-click a cell, or use *Rows and columns* above the table, to insert or remove rows and columns; *+ Add a row* and *+ Add a column* are below the table.
+Click the table size above it to resize the table on the grid, which marks the cells that have text; resizing never removes them.
+The template, or your WordPress theme, gives the table its look.
 
-By default, exported tables adjust column widths to fit the text. The editor displays equal column widths until you set them manually.
-To set a width, drag the divider between two columns.
-With the table selected, you can also press kbd:[Tab] to focus a divider, then use kbd:[←] and kbd:[→] to move it.
-Double-click the line, or choose *Fit columns to their text* in a cell's menu, to let them fit their text again.
+Exported tables fit their columns to the text unless you set the widths; the editor shows equal widths until then.
+Drag the divider between two columns to set a width, or, with the table selected, press kbd:[Tab] to focus a divider and move it with kbd:[←] and kbd:[→].
+Double-click the divider, or choose *Fit columns to their text* in a cell's menu, to let the columns fit their text again.
 Exported pages keep the widths, and so do WordPress sites with the VoyageLight theme or the Picasso Places plugin, until the post is edited in WordPress's block editor.
 
 ==== YouTube videos
 
-A *YouTube video* shows a video from YouTube.
-Paste a YouTube or youtu.be video URL. A timestamp in the URL, such as `t=90`, sets the playback start time.
-The editor and exported pages show a link card instead of an embedded player. The page can be viewed offline, and Picasso does not download anything from YouTube. Click the card to watch the video on YouTube with an internet connection.
-WordPress posts embed YouTube's player; with the VoyageLight theme or the Picasso Places plugin it starts at the time in the address.
-If a block has an invalid YouTube URL, it shows only its caption. Picasso warns you before export or publishing.
+A *YouTube video* shows a video from YouTube: paste its YouTube or youtu.be address.
+A time in the address, such as `t=90`, sets where it starts.
+The editor and exported pages show a link card instead of a player, so the page works offline and Picasso downloads nothing from YouTube; click the card to watch the video on YouTube.
+WordPress posts embed YouTube's player; with the VoyageLight theme or the Picasso Places plugin, it starts at the time in the address.
+A block whose address isn't a YouTube video shows only its caption, and Picasso warns you before export or publishing.
 
 ==== Video clips
 
 A *Video* plays one of the Trip's videos, or the part of it you choose.
 When you add the block, choose one of the Trip's videos; *Replace video…* in the block's tools chooses another and keeps the caption.
-The Story shows the part's first frame and its length; click it to play it in place, with sound, and click again to pause.
-Drag the two handles on the timeline below the video to set the start and end of the clip.
-For keyboard control, press kbd:[Tab] to focus a handle. Use kbd:[←] or kbd:[→] to move it by 0.1 seconds, or hold kbd:[Shift] to move it by 1 second.
-While you drag a handle, the video shows the frame where it is and the time shows above it.
-To find a frame first, drag along the timeline, or play the video and pause at that frame.
-Then click the start or end button beside the times to use the current frame as the clip boundary.
-Exported pages and WordPress posts include only the selected clip.
-FFmpeg converts it to H.264 video at up to 1080p for playback in common browsers. The clip contains no location metadata and starts at its first frame.
+The Story shows the clip's first frame and its length; click it to play it in place, with sound, and click again to pause.
+
+Drag the two handles on the timeline below the video to set the clip's start and end.
+While you drag a handle, the video shows the frame there and the time above it.
+From the keyboard, press kbd:[Tab] to focus a handle, then kbd:[←] or kbd:[→] to move it by 0.1 seconds, or with kbd:[Shift] by 1 second.
+To find a frame first, drag along the timeline, or play the video and pause there; then click the start or end button beside the times to use that frame.
+
+Exported pages and WordPress posts include only the clip, which FFmpeg converts to H.264 video of up to 1080p for common browsers, starting at its first frame and without a location.
 Markdown exports link the first frame to the video.
-Picasso keeps the parts it made, so exporting or publishing again doesn't make them again.
-If a WordPress site refuses a video as larger than it accepts, the save stops and Picasso says how large it was; choose a shorter part, or raise the site's upload limit.
+Picasso keeps the clips it made, so exporting or publishing again doesn't make them again.
+If a WordPress site refuses a video as too large, the save stops and Picasso says how large it was; choose a shorter clip, or raise the site's upload limit.
 
 === Templates, preview and export
 
@@ -798,13 +905,15 @@ The template changes how the page looks, never its content: *Photography Journal
 
 *Preview* opens the page in your web browser.
 *Publish* holds *Export…* and *Publish to WordPress…*.
+
 *Export…* writes the Story as a web page or Markdown, with its photos, into a new folder; choose the photo size and JPEG quality.
 Exported photos are rendered with your edits and carry no camera details or location.
-Before export, Picasso lists anything that needs attention, such as missing photos, missing alt text or low-resolution photos, with a link to each.
-After an export, the bar above the Story says *Exported*; click it to open the folder.
+Before exporting, Picasso lists anything that needs attention, such as missing photos, missing alt text or low-resolution photos, with a link to each.
+Afterwards, the bar above the Story says *Exported*; click it to open the folder.
 Once the Story or one of its photos changes, it says *Changed since the export* instead; click it to export again.
 Picasso remembers the last export until it quits.
 
+[#wordpress]
 === Publishing to WordPress
 
 Connect a self-hosted WordPress site in *Settings → Publishing* with its address, your user name and an *Application Password* made in WordPress.
@@ -813,28 +922,24 @@ The password is kept in the system's credential store, never in the library or i
 *Publish to WordPress…*, under a Story's *Publish*, saves the Story as a draft on the site.
 Choose the *Photo size* (*Standard web* or *Low resolution*), whether to *Keep camera details*, *Categories and tags*, and *By Day* to make an index post and one post per Day.
 The *Summary* lists what will change on the site before anything is sent.
-The post becomes public only with *Publish it once saved*, or *At a set time*, after a confirmation of what readers will see.
-Uploaded photo files contain no location metadata.
-To remove a published post, use WordPress.
+The post becomes public only with *Publish it once saved*, or *At a set time*, after you confirm what readers will see.
+Uploaded photo files contain no location.
+To take a published post down, use WordPress.
 
 Under *Places*, *Show places on the post's map* shows the Trip's Places where the Story's photos were taken.
+It is off by default: turn it on, choose the Places to include, and select *Exact* or *About 1 km*.
 A site with the VoyageLight theme or the Picasso Places plugin, both in Picasso's `wordpress` folder, shows them on its own map; with any other theme, they go at the end of the post as a map picture with numbered pins and a list linked to OpenStreetMap, and the dialog says so.
-This option is off by default.
-Enable it, choose the Places to include, and select *Exact* or *About 1 km*.
 Each Day post shows its Day's Places, and the confirmation names them before the post goes public.
-Disable the option to remove the places from the post the next time you save.
+Turn the option off to remove the places from the post the next time you save.
 *Link to the trip's Journey* makes a Journey page for the Trip, as a draft the first time, and links the post to it; with places shown, the Journey lists where each Day went.
-Journeys need the VoyageLight theme or the Picasso Places plugin; on another site the option is turned off and the dialog says why.
+Journeys need the VoyageLight theme or the Picasso Places plugin; on another site the option is off and the dialog says why.
 
 Saving again updates the same draft.
-If the updated post no longer uses some previously uploaded photos or videos, Picasso lists the files still on the site.
-Select files and choose *Delete from site* to remove them permanently from the site's media library.
-Files used by another post or page are kept. Choose *Keep* to leave all files on the site.
-If the post has been edited in WordPress since the last save, Picasso asks before replacing it.
-An interrupted publishing job resumes without uploading the same photos twice.
-*History* lists the last attempts.
-A job interrupted when Picasso or the computer stopped shows as *Stopped before it finished*, with the photos that reached the site; publish again to finish it.
-A Story is published to a site one job at a time: closing the Story leaves its job running, and publishing it to that site again waits until the job has finished.
+
+* If the updated post no longer uses some photos or videos uploaded before, Picasso lists the files still on the site. Select files and choose *Delete from site* to remove them from the site's media library for good; files another post or page uses are kept. *Keep* leaves them all.
+* If the post was edited in WordPress since the last save, Picasso asks before replacing it.
+* An interrupted job resumes without uploading the same photos twice. *History* lists the last attempts; a job interrupted when Picasso or the computer stopped shows as *Stopped before it finished*, with the photos that reached the site, and publishing again finishes it.
+* A Story is published to a site one job at a time: closing the Story leaves its job running, and publishing it to that site again waits until the job has finished.
 
 === Moving, archiving and deleting Trips
 
@@ -850,171 +955,204 @@ Library backups include Trips and Stories.
 
 image::statistics.png[Statistics]
 
-*Statistics* in the sidebar shows your library in numbers: photos per year and month, the days you took photos, your cameras, lenses, and focal lengths, and how many photos have a location.
-Select a year to view its statistics, or *All years* to view the whole library.
+*Statistics* in the sidebar shows your library in numbers: photos per year and month, the days you took photos, your cameras, lenses and focal lengths, and how many photos have a location.
+Select a year to see its numbers, or *All years* for the whole library.
 Most items have *Show these photos*, and places have *Show on map*.
 
 == Settings
 
 Click the gear at the top right, or press kbd:[Ctrl+,], to open *Settings*.
-Settings apply right away.
+Changes apply right away.
+
+image::settings.png[Settings]
 
 General::
-Language, color theme, thumbnail size, slideshow interval, and whether to ask before moving photos to the trash.
-*Fonts* sets the font and size of the interface and of the Story editor's text, each with a line of sample text.
-Both follow the desktop until changed: the interface uses the system font at its size, and the Story editor the interface's font, a little larger.
-Search the font family list for an installed font, type a size in points, or drag the *Scale* slider to 0.8×, 1×, 1.1×, 1.3× or 1.5× of the default size; select the circular-arrow button to restore both defaults.
-The default interface size is 13 pt on macOS, 10.5 pt on Windows (larger or smaller in proportion when the Windows message font was changed), and the desktop's own size on Linux, or 10 pt when it names none.
-*Edit theme colors…* opens the theme editor, where any color of the light and dark themes can be changed with a picker or a hex code, seen at once on every page.
-When a KDE Plasma `kdeglobals` file is present, *Use the KDE Plasma color scheme* follows that scheme and keeps following it when it changes.
-Color schemes installed for Plasma are copied into the themes folder and listed with the other theme files. A light and a dark variant of one scheme become one theme file. A scheme that is already a ready-made theme, such as Breeze, is left out of that folder.
-*Themes* loads one of ten ready-made themes, such as Breeze, Oxygen, Nord, Solarized or GitHub, or a theme file of the themes folder, which *Themes folder* opens.
-*Light theme* and *Dark theme* switch the two appearances of the loaded theme.
-Under *More themes* it also lists the other theme files that come with every download, among them Darkroom, whose neutral greys leave photos their own colors, and two color-blind friendly themes.
-They are in the `themes` folder of the package: beside `picasso.exe` on Windows and in the `.tar.gz`, in `Picasso.app/Contents/Resources` on macOS, and in `/usr/share/picasso` for the `.deb` and the AppImage.
-*Export…* saves both themes to one JSON theme file and *Import…* reads one back; OxideMerge theme files can be imported too.
-*Done* keeps the colors, and *Cancel* puts back those the editor opened with.
-Automatic *Updates* checks are enabled by default and contact GitHub at most once a day.
-Turn them off here, or use *Check now* for a manual check.
-When a newer version is found, a download link appears at the top right; Picasso does not install it automatically.
+*Appearance*: the language and the color theme, with *Edit theme colors…*.
+*Fonts*: the font and size of the interface and of the Story editor.
+*Browsing*: the thumbnail size, the slideshow interval, and whether to ask before moving photos to the trash.
+*Updates*: whether to check for new versions.
 
 Folders::
-The folders Picasso watches, each with buttons to open it, rescan it, or remove it from Picasso.
-Removing a folder leaves its files on disk.
-*Excluded folders* lists subfolders Picasso skips; *Exclude a folder…* adds one and *Include again* brings it back.
-A folder excluded while it is being scanned stops being read at once, and the scan goes on with the rest.
+The folders Picasso watches, each with buttons to open it, rescan it, or remove it from Picasso; removing a folder leaves its files on disk.
+*Excluded folders* lists the subfolders Picasso skips; *Exclude a folder…* adds one and *Include again* brings it back.
+A folder excluded during a scan stops being read at once, and the scan goes on with the rest.
 
 File types::
-Which files the library shows: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF, camera RAW, and videos.
-Files of a type you turn off are hidden in the library; stars, captions and edits stay, and scans still index every type.
+Which files the library shows: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC/HEIF, camera RAW and videos.
+Files of a kind you turn off are hidden; their stars, captions and edits stay, and scans still index every kind.
+On Windows, *Add Picasso to Open with* lists Picasso in File Explorer's *Open with* menu for photos and videos, for your account only; do it again after moving Picasso.
 
 Map::
-Choose the provider used in Places and the Map panel.
-*OpenFreeMap Liberty* is the default. It and *OpenStreetMap* require no API key.
+The map used in Places and the Map panel.
+*OpenFreeMap Liberty*, the default, and *OpenStreetMap* need no key.
 *CARTO* has three styles and needs a free key: *Get a free key* opens CARTO's sign-up page, and you paste the key into the field.
 *Esri World Imagery* shows satellite photos.
+*Look up place names online* lets a Trip's *Look up name* ask OpenStreetMap for a Place's name.
 
 GPS tracks::
 The *Track cleanup* settings the track editor uses when it opens a track, with *Defaults* to restore GPXViewer's values.
 
+Publishing::
+The WordPress sites you publish Stories to; see <<wordpress>>.
+
 Storage::
-Where the library, the cache, and the settings are kept, how much space each takes, *Clear cache*, and the backups.
+Where the library, the cache and the settings are kept and how much space each takes, *Clear cache*, and the backups.
+
+=== Fonts
+
+*Fonts* sets the font and size of the interface and of the Story editor's text, each with a line of sample text.
+Both follow the desktop until changed: the interface uses the system font at its size, and the Story editor the interface's font, a little larger.
+Search the font list for an installed font, type a size in points, or drag the *Scale* slider to 0.8×, 1×, 1.1×, 1.3× or 1.5× of the default size; the circular-arrow button restores both defaults.
+The default interface size is 13 pt on macOS, 10.5 pt on Windows (in proportion when the Windows message font was changed), and the desktop's own size on Linux, or 10 pt when it names none.
+
+=== Themes and colors
+
+*Edit theme colors…* opens the theme editor, where any color of the light and dark themes can be changed with a picker or a hex code, seen at once on every page.
+
+* *Themes* loads one of ten ready-made themes, such as Breeze, Oxygen, Nord, Solarized or GitHub, or a theme file from the themes folder, which *Themes folder* opens.
+* *Light theme* and *Dark theme* switch between the two appearances of the loaded theme.
+* *More themes* lists the other theme files that come with every download, among them Darkroom, whose neutral grays leave photos their own colors, and two themes for color-blind users.
+* *Export…* saves both themes to one JSON theme file and *Import…* reads one back; OxideMerge theme files can be imported too.
+* *Done* keeps the colors, and *Cancel* puts back those the editor opened with.
+
+The bundled theme files are in the `themes` folder of the package: beside `picasso.exe` on Windows and in the `.tar.gz`, in `Picasso.app/Contents/Resources` on macOS, and in `/usr/share/picasso` for the `.deb` and the AppImage.
+
+When a KDE Plasma `kdeglobals` file is present, *Use the KDE Plasma color scheme* follows that scheme, and keeps following it when it changes.
+The color schemes installed for Plasma are copied into the themes folder and listed with the other theme files; the light and dark variants of one scheme become one theme file, and schemes that are already ready-made themes, such as Breeze, are left out.
+
+=== Updates
+
+Picasso checks for a new version at most once a day by asking GitHub.
+Turn the checks off in *Settings → General*, or click *Check now* to check at once.
+When a newer version is found, a download link appears at the top right; Picasso never installs it on its own.
 
 == Library storage and backups
 
 === What the library stores
 
-The library, `picasso.db`, holds the folders you added, every photo's stars, caption, rotation, place, fixed date, albums, and edits, your presets, and your GPS tracks.
+The library, `picasso.db`, holds the folders you added, every photo's stars, caption, rotation, place, corrected date, albums and edits, your presets, and your GPS tracks.
 It also holds your Trips with their Days, Places and resources, your Stories, and the WordPress sites you connected with a record of what was published, but not their passwords.
-It does not contain the photo or video files. Back up your media files separately.
+It does not contain the photo and video files: back up your media separately.
 
 The cache holds thumbnails, map tiles and duplicate-search hashes.
-Clearing it does not remove source files or library edits. Picasso rebuilds thumbnails and downloads map tiles as needed.
-Your choices in Settings and your recent searches are kept in `settings.json`, apart from the library.
+Clearing it removes no photos or edits; Picasso makes thumbnails and downloads map tiles again as needed.
+Your settings and recent searches are kept apart from the library, in `settings.json`.
 *Settings → Storage* shows where each one is.
 
-Two sidecar files may be stored beside your photos: `.picasso-geotags.json` contains locations assigned with *Geotag from GPS track…*, and `.picasso-renames.json` records names that *Undo* can restore after *Rename files…*.
-Back up these files with your media if you want to preserve them.
+Two kinds of files may be stored beside your photos: `.picasso-geotags.json`, with the places set by *Geotag from GPS track…*, and `.picasso-renames.json`, with the names *Undo* restores after *Rename files…*.
+Back them up with your media to keep them.
 
 === Default storage locations
 
-*Settings → Storage* shows the actual paths on your computer. The default locations are:
+*Settings → Storage* shows the actual paths on your computer. By default they are:
 
 * Windows: library `%APPDATA%\Picasso\picasso\data`; cache `%LOCALAPPDATA%\Picasso\picasso\cache`; settings `%APPDATA%\Picasso\picasso\config\settings.json`.
 * macOS: library `~/Library/Application Support/app.Picasso.picasso`; cache `~/Library/Caches/app.Picasso.picasso`; settings `~/Library/Application Support/app.Picasso.picasso/settings.json`.
 * Linux: library `~/.local/share/picasso`; cache `~/.cache/picasso`; settings `~/.config/picasso/settings.json`.
 
-You can copy the settings file to preserve preferences. A saved CARTO key is encrypted for the current computer and must be entered again on another computer.
+Copy the settings file to keep your preferences. A saved CARTO key is encrypted for this computer and must be entered again on another.
 
 === Backups
 
-At startup, Picasso creates a backup if none exists or the newest backup is at least one week old.
-Backups are stored in a `backups` folder beside the library; the five newest are kept.
-A library backup includes edits and their history, but excludes media files, `settings.json` and the cache.
-Copy the settings file separately if you want to preserve your preferences.
+At startup, Picasso backs up the library when there is no backup or the newest is at least a week old.
+Backups are stored in a `backups` folder beside the library, and the five newest are kept.
+A backup includes edits and their history, but not media files, `settings.json` or the cache.
 In *Settings → Storage*, *Back up now* makes one, and *Restore…* puts one back: Picasso backs up the current library first, then restarts with the one you chose.
 
 [#recovery]
 === When the library cannot be opened
 
-If the library cannot be opened, Picasso shows a recovery window instead of the library.
-Read the error before choosing an action:
+If the library cannot be opened, Picasso shows a recovery window instead.
+Read the error before choosing:
 
-* *Try again*, for when the library was only busy, such as while a backup or sync tool had it open.
+* *Try again*, when the library was only busy, such as while a backup or sync tool had it open.
 * *Restore the backup of …* puts the newest readable backup in its place.
 Changes since that backup are lost.
 * *Start a new library* starts over with your Pictures folder.
 * *Open library folder* shows the files, and *Quit* leaves everything as it is.
 
-Restoring and starting over are offered only when the library file is damaged.
-A busy or inaccessible library is not replaced.
-The damaged file is preserved beside the new one, renamed `picasso-damaged-` with the date.
-Preserving that file does not guarantee that all its data can be recovered.
-Restoring a backup returns the library to the state recorded in that backup.
-
-=== Moving and renaming folders
-
-When it starts, Picasso checks your folders for photos added, removed or renamed while it was closed, passing over subfolders that haven't changed since the last scan, and it watches them while it runs. kbd:[F5] rescans every file now, which also finds a photo another app changed without changing its folder.
-
-* Moving photos between folders Picasso already watches needs nothing; the next scan finds them.
-* To move a whole folder somewhere new, move it, remove the old place in *Settings → Folders*, and add the new one with *+ Import*.
-Picasso can restore their stars, captions, albums and edits when file size, modification time and capture date still match the earlier records.
-* A folder on a drive that isn't plugged in keeps its photos and tracks until the drive is back. Opening one of them meanwhile, or exporting it, asks whether its drive is connected; a file deleted or moved outside Picasso says it wasn't found.
-
-When a photo is removed from the library, Picasso retains its stars, caption, albums and edits for 90 days so they can be restored if the file returns.
+Restoring and starting over are offered only when the library file is damaged; a busy or inaccessible library is never replaced.
+The damaged file is kept beside the new one, renamed `picasso-damaged-` with the date, though keeping it doesn't guarantee its data can be recovered.
 
 == Privacy and offline use
 
-Photo browsing, editing, search and library statistics run locally.
-Places and the Map panel contact map providers for tiles.
-Elevation lookup requests terrain tiles, and update checks contact GitHub.
-Map and terrain requests reveal the requested areas to their providers.
-To work offline, use local photo features and Travel Map; cached map views may also be available.
-Disable automatic update checks in *Settings → General* if you do not want those requests.
+Browsing, editing, searching and statistics run on your computer.
+Picasso connects to the internet only for:
+
+* map tiles in Places and the Map panel, from the provider chosen in *Settings → Map*
+* terrain tiles when you look up a track's heights
+* place names, when *Look up place names online* is on and you click *Look up name*
+* update checks with GitHub, unless turned off in *Settings → General*
+* publishing to the WordPress sites you connected
+
+Map and terrain requests reveal the areas asked for to their providers.
+Offline, everything else works, including Travel Map and map areas already in the cache.
 
 == Keyboard shortcuts
 
 Press kbd:[F1] or kbd:[?] to see every shortcut and mouse gesture in Picasso.
+Shortcuts are off while you type in a text field.
+The track editor, Trips and the Story editor have shortcuts of their own, described in their sections.
+
+image::help.png[Help & Shortcuts]
+
+=== Everywhere
 
 [cols="1,2"]
 |===
 | Key | Action
 
+| kbd:[F1] / kbd:[?] | Help & Shortcuts
+| kbd:[Ctrl+,] | Settings
+| kbd:[Ctrl+F] | Search
+| kbd:[Alt+←] / kbd:[Alt+→] | Go back or forward
+| kbd:[Esc] | Close a dialog, the editor or the slideshow, or go back
 | kbd:[Tab] / kbd:[Shift+Tab] | Move to the next or previous control
 | kbd:[Enter] / kbd:[Space] | Activate the focused control
-| kbd:[Enter] | Open the selected photo
-| kbd:[Esc] | Close the editor, go back, or leave the slideshow
+| kbd:[F5] | Rescan
+| kbd:[F11] | Full screen
+|===
+
+=== Library and viewer
+
+[cols="1,2"]
+|===
+| Key | Action
+
 | Arrow keys | Move the selection, or go to the previous or next photo
 | kbd:[Home] / kbd:[End] | First or last photo in the viewer
+| kbd:[Enter] | Open the selected photo
+| kbd:[Space] | Quick look in the grid; play or pause a video or the slideshow in the viewer
 | kbd:[Ctrl+A] | Select every photo in the grid
-| kbd:[Space] | Play or pause a video or the slideshow
-| kbd:[M] | Mute or unmute a video
+| kbd:[↑] kbd:[↓], kbd:[Enter] | Pick a recent search in the search field
 | kbd:[S] | Star
-| kbd:[Shift+S] | Shuffle the slideshow
-| kbd:[Ctrl+C] | Copy the photo with its edits
-| kbd:[Ctrl+F] | Search
-| kbd:[↑] kbd:[↓], kbd:[Enter] | Pick a recent search in the search box
 | kbd:[R] / kbd:[Shift+R] | Rotate clockwise or counterclockwise
 | kbd:[I] | Details panel
 | kbd:[E] | Edit the photo
+| kbd:[Ctrl+C] | Copy the photo with its edits
+| kbd:[Delete] | Move to the trash
+| kbd:[+] / kbd:[−] | Zoom
+| kbd:[0] / kbd:[1] | Fit or actual size
+| kbd:[M] | Mute or unmute a video
+| kbd:[Shift+S] | Shuffle the slideshow
+|===
+
+After using kbd:[Tab] to focus a photo, the arrow keys move to another photo and kbd:[Enter] opens it.
+
+=== Editor
+
+[cols="1,2"]
+|===
+| Key | Action
+
 | kbd:[Ctrl+Z] / kbd:[Ctrl+Y] | Undo or redo an edit step
-| kbd:[\ ] | Show the original while editing
+| kbd:[\ ] | Show the original
 | kbd:[Y] / kbd:[Shift+Y] | Side-by-side or split before and after
 | kbd:[J] | Show clipped highlights and shadows
 | kbd:[C] | Crop
 | kbd:[T] | Transform
 | kbd:[Ctrl+Shift+C] / kbd:[Ctrl+Shift+V] | Copy or paste edit settings
-| kbd:[+] / kbd:[−] | Zoom
-| kbd:[0] / kbd:[1] | Fit or actual size
-| kbd:[Delete] | Move to the trash
-| kbd:[F1] / kbd:[?] | Help & Shortcuts
-| kbd:[Ctrl+,] | Settings
-| kbd:[F5] | Rescan
-| kbd:[F11] | Full screen
 |===
-
-After using kbd:[Tab] to focus a photo, use the arrow keys to move to another photo and kbd:[Enter] to open it.
-Most shortcuts work throughout Picasso. They are disabled while you type in a text field. Some shortcuts apply only to a specific tool or view.
 
 == Troubleshooting
 
@@ -1027,7 +1165,7 @@ Maps need an internet connection.
 If you picked *CARTO*, check that its key is entered in *Settings → Map*, or switch to *OpenFreeMap Liberty*.
 
 A photo is missing::
-Check that its folder is in *Settings → Folders* and not under *Excluded folders*, that its type is ticked in *Settings → File types*, and that *All* or the matching *Photos* / *Videos* filter is selected above the grid.
+Check that its folder is in *Settings → Folders* and not under *Excluded folders*, that its kind is ticked in *Settings → File types*, and that *All* or the matching *Photos* / *Videos* filter is selected above the grid.
 Press kbd:[F5] to rescan, and look at the files that couldn't be read in the status bar.
 
 The Mac says Picasso can't be opened::
@@ -1036,21 +1174,16 @@ See <<install>>: use *Open Anyway* in *System Settings → Privacy & Security*.
 The AppImage does not start::
 Run it with `--appimage-extract-and-run` where FUSE is missing, as in containers.
 
-GPS matching finds no photos or assigns the wrong places::
-See <<geotagging>>. Check that the track contains timestamps and covers the photo times.
-Verify the camera time zone, then use *Check* to review the matches before saving. On the command line, use `--dry-run`.
+GPS matching finds no photos or puts them in the wrong places::
+See <<geotagging>>. Check that the track has times that cover the photos' times, and that the camera time zone is right.
+Use *Check* to review the matches before saving, or `--dry-run` on the command line.
 
-Edits are missing in another application::
-Edits are stored in the Picasso library, not in the source photo.
-Use <<exporting>> to create a file with the edits applied.
+Edits are missing in another app::
+Edits are stored in the Picasso library, not in the photo.
+Use <<exporting>> to make a file with the edits applied.
 
-Picasso reports that the library cannot be opened::
+Picasso says the library cannot be opened::
 See <<recovery>>.
-
-=== Unreadable files
-
-When a scan finds files it can't read, such as a damaged photo, a link appears in the status bar.
-It opens the list, with *Show in folder* and *Move to trash* for each file.
 
 == Getting help
 

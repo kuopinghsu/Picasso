@@ -52,11 +52,20 @@ libc = "0.2"
 # WordPress Application Passwords, kept in the system's own credential store.
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6", features = ["apple-native"] }
+# Photos opened from Finder, which come to the running app as an Apple Event.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSString", "NSURL", "NSObject"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", features = ["windows-native"] }
 # The message font of the system, which the interface follows.
-windows-sys = { version = "0.59", features = ["Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+# Open with for photos and videos, written to the user's registry.
+windows-sys = { version = "0.59", features = ["Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+# Dragging photos out of the window to other apps. Its Linux side needs GTK,
+# which Picasso doesn't use, so there the photos stay in the window.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+drag = "2.2"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust", "vendored"] }

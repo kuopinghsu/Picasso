@@ -8,7 +8,9 @@ import re
 import sys
 
 VARIABLES = [
-    ("ARGS=...", 'photo folders for run and run-stats: make run ARGS="~/Pictures"'),
+    ("ARGS=...", 'photo folders for run and run-stats: make run ARGS="~/Pictures"; pictures for update-snapshots: ARGS="editor places"'),
+    ("GALLERY=dir", "reference gallery update-snapshots opens in a new library: a folder of photos with a GPX track (default samples/Spain)"),
+    ("LIBRARY=dir", "instead of a gallery, the library update-snapshots copies: the folder with picasso.db"),
     ("T=...", "only the tests whose name contains it: make test T=backup"),
     ("CORPUS=dir", "folder of your own photos for make corpus"),
     ("PREFIX=dir", "where install puts Picasso (default ~/.local)"),

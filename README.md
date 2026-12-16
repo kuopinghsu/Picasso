@@ -10,7 +10,7 @@ Inspired by Picasa, Picasso is written in Rust. It stores your library and edits
 
 [Download](https://github.com/kuopinghsu/picasso/releases/latest) · [User guide](docs/USER_GUIDE.adoc) · [Release history](CHANGELOG.md)
 
-![Photo library](images/picasso.png)
+![Photo library](docs/images/en/picasso.png)
 
 ## Contents
 
@@ -33,7 +33,11 @@ Inspired by Picasa, Picasso is written in Rust. It stores your library and edits
 
 - Search by filename, folder path, caption, camera, lens or album. Combine a date with words, such as `2019-05 beach`.
 
-- Use search filters such as `type:raw`, `gps:yes` and `is:edited`, exclude terms with `-`, and reuse recent searches.
+- Use search filters such as `type:raw`, `gps:yes`, `is:edited`, `date:last-week` and `size:>20mb`, exclude terms with `-`, and reuse recent searches.
+
+- Open a photo from your file manager to view it without adding its folder, go back and forward between views, pin folders to the top, and take a quick look at a photo with Space.
+
+- Move or copy photos to another folder, choosing what happens to files with the same name, trim a video into a new copy, and drag photos to other apps on macOS and Windows.
 
 - Rename photos and videos from a date or metadata pattern. Preview names before applying them and undo renames, including after restarting Picasso.
 
@@ -42,6 +46,14 @@ Inspired by Picasa, Picasso is written in Rust. It stores your library and edits
 - Find identical files by comparing their contents and verifying their SHA-256 hashes. Review the results before moving unwanted copies to the system trash.
 
 - View library statistics by date, camera, lens, focal length and location coverage.
+
+| Search with filters | Quick look |
+| --- | --- |
+| ![Search with filters](docs/images/en/search.png) | ![Quick look](docs/images/en/quicklook.png) |
+
+| Rename files from a pattern | Fix the date taken |
+| --- | --- |
+| ![Rename files from a pattern](docs/images/en/rename.png) | ![Fix the date taken](docs/images/en/adjustdate.png) |
 
 ### View, edit and export
 
@@ -55,9 +67,15 @@ Inspired by Picasa, Picasso is written in Rust. It stores your library and edits
 
 - Export edited copies as JPEG, PNG or TIFF, individually or in batches. Choose the output size and JPEG quality.
 
-![Photo editor](images/editor.png)
-
 Copy an edited photo to the clipboard, copy file paths, or open a file in its default application. Slideshows support shuffle and fade transitions.
+
+| Viewer | Editor |
+| --- | --- |
+| ![Viewer](docs/images/en/viewer.png) | ![Editor](docs/images/en/editor.png) |
+
+| Crop | Export |
+| --- | --- |
+| ![Crop](docs/images/en/crop.png) | ![Export](docs/images/en/export.png) |
 
 ### Explore locations and GPS tracks
 
@@ -67,13 +85,15 @@ Copy an edited photo to the clipboard, copy file paths, or open a file in its de
 
 - Use **Travel Map** to see countries and supported regions where your photos were taken. Its globe and flat map use built-in Natural Earth boundaries and work offline.
 
-![Places](images/places.png)
+![Places](docs/images/en/places.png)
 
-![GPS track editor](images/trackedit.png)
+| GPS track editor | Geotag from a GPS track |
+| --- | --- |
+| ![GPS track editor](docs/images/en/trackedit.png) | ![Geotag from a GPS track](docs/images/en/geotag.png) |
 
-![Travel Map](images/travelmap.png)
-
-![Library statistics](images/statistics.png)
+| Travel Map | Library statistics |
+| --- | --- |
+| ![Travel Map](docs/images/en/travelmap.png) | ![Library statistics](docs/images/en/statistics.png) |
 
 ### Trips, Stories and publishing
 
@@ -87,9 +107,19 @@ Copy an edited photo to the clipboard, copy file paths, or open a file in its de
 
 - Publish a Story to your own self-hosted WordPress site. It is saved as a draft and made public only after you confirm what readers will see. Photos are sent at 2048 or 1280 pixels, without location metadata.
 
+| Suggest trips | A Trip and its Days |
+| --- | --- |
+| ![Suggest trips](docs/images/en/suggesttrips.png) | ![A Trip and its Days](docs/images/en/trip.png) |
+
+![Writing a Story](docs/images/en/story.png)
+
 ### Languages and appearance
 
 The interface supports English, Traditional Chinese, Simplified Chinese, Japanese, Korean, German, Spanish, French, Italian and Brazilian Portuguese. In **Settings → General**, choose a language, a light, dark or system appearance, and a color theme: one of ten ready-made themes such as Breeze, Nord and Solarized, another theme file, your own colors with **Edit theme colors…**, or your KDE Plasma color scheme. See [Theme files](themes/README.md).
+
+| Settings | Help & Shortcuts |
+| --- | --- |
+| ![Settings](docs/images/en/settings.png) | ![Help & Shortcuts](docs/images/en/help.png) |
 
 ## Installation
 
@@ -137,7 +167,7 @@ Picasso searches `PATH`, the application folder, common WinGet and Homebrew loca
 
 ### Command-line usage
 
-Pass photo folders to the executable, or use the geotag command to match photos to a track. These examples assume `picasso` is in your `PATH`; otherwise use its full path.
+Pass photo folders, or a photo to open, to the executable, or use the geotag command to match photos to a track. These examples assume `picasso` is in your `PATH`; otherwise use its full path.
 
 ```sh
 picasso ~/Pictures ~/Photos
@@ -285,6 +315,8 @@ The [Makefile](Makefile) provides build, test, benchmark, documentation and pack
 
 - `make guide` and `make guide-pdf`: build both user guides as HTML or PDF. Require Asciidoctor or Asciidoctor PDF and the fonts described in the Makefile.
 
+- `make update-snapshots`: take the README and user guide pictures in `docs/images` again, in English and Traditional Chinese, from the sample photos in `samples/Spain`. `ARGS="editor places"` retakes only those.
+
 CI runs daily at 17:00 Taiwan time (09:00 UTC), selecting checks from changes since the last successful daily run. Ordinary commits and pull requests do not trigger CI. Rust changes run formatting and tests on Linux x64. Documentation, WordPress and guide PDFs have separate checks; dependencies are audited every day. Daily runs never build packages: only version tags and manual runs do, and they perform the full Windows and Linux x64/Arm64 tests, macOS universal build, benchmarks, package startup checks and guide builds. The final **CI checks** result reports whether all selected jobs passed. See the [workflow](.github/workflows/ci.yml) for the complete checks.
 
 ## Releases
@@ -302,3 +334,5 @@ Bug reports, feature requests, documentation improvements and translations are w
 ## License
 
 Picasso is licensed under the [MIT License](LICENSE). Third-party dependencies have their own licenses. Generate their notices with `make notices`; release packages include the resulting notices file.
+
+The sample photos in `samples/` and the pictures of them in `docs/images` and the user guides are not covered by the MIT License: they are copyright © 2025 Kuoping Hsu, all rights reserved, and may be used only to demonstrate Picasso. See [samples/LICENSE.md](samples/LICENSE.md).

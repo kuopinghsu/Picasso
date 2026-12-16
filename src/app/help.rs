@@ -21,6 +21,7 @@ const KEYBOARD: &[Section] = &[
             (&["F1", "?"], "Open or close help"),
             (&["Ctrl+,"], "Open settings"),
             (&["Esc"], "Close a dialog or go back"),
+            (&["Alt+←", "Alt+→"], "Go back / forward"),
             (
                 &["Tab", "Shift+Tab"],
                 "Move to the next or previous control",
@@ -41,6 +42,7 @@ const KEYBOARD: &[Section] = &[
             (&["← → ↑ ↓"], "Move the selection"),
             (&["Ctrl+A"], "Select all photos"),
             (&["Enter"], "Open the selected photo"),
+            (&["Space"], "Quick look at the selected photo"),
             (&["E"], "Edit the selected photo"),
             (&["S"], "Add/Remove Star"),
             (&["R", "Ctrl+]"], "Rotate Clockwise"),
@@ -129,6 +131,9 @@ const MOUSE: &[Section] = &[
             (&["Double-click"], "Open the photo"),
             (&["Right-click"], "Photo, folder, and album menu"),
             (&["Drag & drop"], "Add a folder to the library"),
+            (&["Drag"], "Drag photos to another app (macOS and Windows)"),
+            (&["Ctrl+Wheel", "Pinch"], "Thumbnail size"),
+            (&["Back button", "Forward button"], "Go back / forward"),
         ],
     ),
     (

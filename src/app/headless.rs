@@ -1996,4 +1996,101 @@ mod tests {
         );
         assert!(window.app.display_failed.contains_key(&stuck.id));
     }
+
+    #[test]
+    fn a_photo_opened_from_the_file_manager_shows_in_the_viewer_and_its_folder_leaves_at_quit() {
+        let (scratch, mut window) = library("open-file", 2);
+        let outside = scratch.dir.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let jpeg = crate::image_io::encode_jpeg(
+            &image::RgbaImage::from_pixel(64, 48, image::Rgba([160, 120, 90, 255])),
+            80,
+        )
+        .unwrap();
+        for index in 0..3 {
+            std::fs::write(outside.join(format!("DSC_{index:03}.jpg")), &jpeg).unwrap();
+        }
+        let shown = |app: &PicassoApp| {
+            app.photos
+                .get(app.viewer_index)
+                .map(|photo| photo.filename.clone())
+        };
+
+        // A photo in the library opens where it is.
+        let inside = std::path::absolute(scratch.dir.join("pics/IMG_001.jpg")).unwrap();
+        window.app.open_paths(vec![inside]);
+        window.draw_until("the photo in the library", Duration::from_secs(30), |app| {
+            app.mode == crate::app::Mode::View
+        });
+        assert_eq!(shown(&window.app).as_deref(), Some("IMG_001.jpg"));
+        assert!(window.app.temporary_folders.is_empty());
+
+        // One outside it brings its folder in until Picasso quits.
+        window.app.open_paths(vec![outside.join("DSC_002.jpg")]);
+        window.draw_until("the photo outside", Duration::from_secs(30), |app| {
+            app.mode == crate::app::Mode::View && app.pending_open.is_none()
+        });
+        assert_eq!(shown(&window.app).as_deref(), Some("DSC_002.jpg"));
+        let id = *window
+            .app
+            .temporary_folders
+            .first()
+            .expect("a temporary folder");
+        assert_eq!(window.app.temporary_folder_in_view(), Some(id));
+        assert_eq!(crate::app::temporary_ids(&window.app.db), [id]);
+        window.app.on_exit(None);
+        assert!(window.app.db.folders().iter().all(|folder| folder.id != id));
+        assert!(crate::app::temporary_ids(&window.app.db).is_empty());
+    }
+
+    #[test]
+    fn back_and_forward_retrace_the_views_space_peeks_and_folders_pin() {
+        use egui::Key;
+        let (_scratch, mut window) = library("history", 3);
+        let folder = window.app.folders[0].clone();
+        window.app.set_nav(Nav::Starred);
+        window.draw(Vec::new());
+        window.app.set_nav(Nav::Folder(folder.id));
+        window.draw(Vec::new());
+        press(&mut window, Key::ArrowLeft, Modifiers::ALT);
+        assert_eq!(window.app.nav, Nav::Starred);
+        press(&mut window, Key::ArrowLeft, Modifiers::ALT);
+        assert_eq!(window.app.nav, Nav::Library);
+        assert!(!window.app.can_step_history(true));
+        press(&mut window, Key::ArrowRight, Modifiers::ALT);
+        assert_eq!(window.app.nav, Nav::Starred);
+        window.app.set_nav(Nav::Library);
+        assert!(
+            !window.app.can_step_history(false),
+            "a new view ends forward"
+        );
+
+        // Space looks at the selected photo over the grid; the arrows move on.
+        window.draw_until("the library", Duration::from_secs(10), |app| {
+            app.photos.len() == 3 && !app.loading && app.layout.is_some()
+        });
+        window.app.select_click(1, Modifiers::NONE);
+        press(&mut window, Key::Space, Modifiers::NONE);
+        assert!(window.app.peeking);
+        press(&mut window, Key::ArrowRight, Modifiers::NONE);
+        assert_eq!(window.app.primary_index(), Some(2));
+        assert!(window.app.peeking);
+        press(&mut window, Key::Escape, Modifiers::NONE);
+        assert!(!window.app.peeking);
+        assert_eq!(window.app.mode, crate::app::Mode::Browse);
+
+        // A pinned folder is listed above the tree until unpinned.
+        window.app.toggle_pin(&folder.path);
+        assert_eq!(
+            window.app.pinned_rows().first().map(|row| row.2.clone()),
+            Some(Nav::Folder(folder.id))
+        );
+        assert!(window
+            .app
+            .db
+            .setting(crate::app::tree::PINNED_DIRS)
+            .is_some_and(|list| list.contains("pics")));
+        window.app.toggle_pin(&folder.path);
+        assert!(window.app.pinned_rows().is_empty());
+    }
 }

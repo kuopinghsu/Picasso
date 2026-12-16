@@ -83,10 +83,12 @@ def select(paths, full=False):
             "scripts/docs-pdf.sh", "scripts/guide-fonts.sh",
         } or (path.startswith("docs/") and path.endswith((".adoc", "theme.yml"))):
             plan["guide"] = True
-        elif path.startswith("images/"):
+        elif path.startswith(("images/", "docs/images/")):
             plan["guide"] = True
         elif path.startswith("docker/test/"):
             pass  # Local Linux tests; CI runs those on its own runners.
+        elif path.startswith("samples/"):
+            pass  # The gallery make update-snapshots photographs; no build reads it.
         elif path in {"scripts/check-docs.py", "scripts/make-help.py", ".gitignore", "LICENSE"}:
             pass  # Documentation/version checks always run.
         elif path.startswith(("docs/", ".github/")) or path.endswith((".md", ".txt", ".pdf")):

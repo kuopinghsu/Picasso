@@ -671,6 +671,39 @@ jobs:
             <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
             <key>NSHighResolutionCapable</key><true/>
             <key>NSHumanReadableCopyright</key><string>MIT License</string>
+            <key>CFBundleDocumentTypes</key>
+            <array>
+              <dict>
+                <key>CFBundleTypeName</key><string>Image</string>
+                <key>CFBundleTypeRole</key><string>Viewer</string>
+                <key>LSHandlerRank</key><string>Alternate</string>
+                <key>LSItemContentTypes</key>
+                <array>
+                  <string>public.jpeg</string>
+                  <string>public.png</string>
+                  <string>com.compuserve.gif</string>
+                  <string>org.webmproject.webp</string>
+                  <string>com.microsoft.bmp</string>
+                  <string>public.tiff</string>
+                  <string>public.heic</string>
+                  <string>public.heif</string>
+                  <string>public.camera-raw-image</string>
+                </array>
+              </dict>
+              <dict>
+                <key>CFBundleTypeName</key><string>Video</string>
+                <key>CFBundleTypeRole</key><string>Viewer</string>
+                <key>LSHandlerRank</key><string>Alternate</string>
+                <key>LSItemContentTypes</key>
+                <array>
+                  <string>public.mpeg-4</string>
+                  <string>com.apple.quicktime-movie</string>
+                  <string>public.avi</string>
+                  <string>org.matroska.mkv</string>
+                  <string>org.webmproject.webm</string>
+                </array>
+              </dict>
+            </array>
             <key>NSDesktopFolderUsageDescription</key><string>Picasso shows the photos in the folders you add.</string>
             <key>NSDocumentsFolderUsageDescription</key><string>Picasso shows the photos in the folders you add.</string>
             <key>NSDownloadsFolderUsageDescription</key><string>Picasso shows the photos in the folders you add.</string>

@@ -2,6 +2,7 @@
 
 mod about;
 mod dates;
+mod drag_out;
 mod dupes;
 mod editor;
 mod editor_panel;
@@ -16,12 +17,14 @@ mod help;
 mod kde_scheme;
 mod library;
 mod loader;
+mod peek;
 mod photo_meta;
 mod places;
 mod publish_story;
 mod publishing;
 mod recovery;
 mod renamer;
+mod screenshot;
 mod settings;
 mod share;
 mod side;
@@ -34,8 +37,10 @@ mod theme;
 mod theme_editor;
 mod theme_file;
 mod track_editor;
+mod transfer;
 mod travel;
 mod tree;
+mod trim;
 mod trip_package;
 mod trips;
 mod unreadable;
@@ -63,6 +68,11 @@ use library::CachedLayout;
 use side::SidePanel;
 use theme::ThemeMode;
 
+/// The library setting listing the folders added only to show photos
+/// opened from the file manager. They leave the library when Picasso quits.
+const TEMPORARY_FOLDERS: &str = "temporary_folders";
+/// How many views Back remembers.
+const NAV_HISTORY: usize = 50;
 /// How long the status bar offers to undo a Move to trash.
 const UNDO_TRASH_FOR: Duration = Duration::from_secs(120);
 /// Range of the thumbnail size slider, in points.
@@ -87,6 +97,10 @@ struct PlacesReturn {
 const PANEL_HOLD: Duration = Duration::from_millis(600);
 const SEARCH_HINT: &str =
     "Finds every word in file and folder names, captions, cameras, lenses, and albums. Add a date such as 2019, 2019-05, or 2019-05-17, or narrow with type:video, type:raw, gps:no, is:edited, is:starred, camera:, lens:, focal:24-70, or mp:20-. A word starting with - leaves out what it finds, as in -beach.";
+/// The search words for relative dates and file sizes, a paragraph of
+/// [`SEARCH_HINT`] of its own.
+const SEARCH_DATE_HINT: &str =
+    "date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year, and date:last-year find photos by when they were taken, and size: by file size, as in size:>20mb, size:5-10mb, or size:-500kb.";
 /// The search words for Trips, a second paragraph of [`SEARCH_HINT`].
 const SEARCH_TRIP_HINT: &str =
     "For Trips, trip:, day:, place:, and story: find photos by part of a name, is:review those whose time needs review, and is:notrip those in no Trip. While searching, the Trip's own filters wait.";
@@ -163,6 +177,8 @@ enum Modal {
         confirm_all: bool,
     },
     Similar,
+    Trim(trim::TrimDialog),
+    Transfer(transfer::TransferDialog),
     Trip(trips::TripDialog),
     AddToTrip(trips::AddDialog),
     SuggestTrips(trips::SuggestDialog),
@@ -368,6 +384,8 @@ pub struct PicassoApp {
     anchor: Option<i64>,
     grid_cols: usize,
     thumb_size: f32,
+    /// When a thumbnail size set with Ctrl and the wheel is saved.
+    thumb_size_due: Option<Instant>,
     scroll_to: Option<i64>,
     /// Where Show in Places was asked from, to go back to with Back to photo.
     places_return: Option<PlacesReturn>,
@@ -570,6 +588,30 @@ pub struct PicassoApp {
     /// Track edits kept when Picasso last quit, waiting for the user to
     /// restore or discard them.
     track_recovery: Option<track_editor::Recovery>,
+    /// Folders added only to show photos opened from the file manager,
+    /// taken out of the library again when Picasso quits.
+    temporary_folders: Vec<i64>,
+    /// A photo opened from the file manager, shown in the viewer once its
+    /// folder's photos have loaded.
+    pending_open: Option<PathBuf>,
+    /// Views left for another, most recent last, to go back to; and those
+    /// gone back from, to go forward to again.
+    nav_back: Vec<Nav>,
+    nav_forward: Vec<Nav>,
+    /// Going back or forward, which [`Self::set_nav`] doesn't record.
+    nav_stepping: bool,
+    /// Photos being moved or copied to another folder.
+    transfer: Option<transfer::TransferRun>,
+    /// Photos to drag out of the window when the frame is drawn.
+    dragging_out: Option<Vec<i64>>,
+    /// The picture of the window `make update-snapshots` asked for.
+    shot: Option<screenshot::Shot>,
+    /// A drag out ended, so the next frame releases the pointer.
+    release_after_drag: bool,
+    /// The quick look at the selected photo is open over the grid.
+    peeking: bool,
+    /// Folders pinned above the others in the side bar, by path.
+    pinned_dirs: Vec<String>,
     /// Keeps the open track's unsaved edits on disk.
     track_keeper: track_editor::Keeper,
 }
@@ -577,6 +619,7 @@ pub struct PicassoApp {
 /// The library window, or the recovery window when the library can't be
 /// opened.
 pub fn start(ctx: &egui::Context, args: Vec<PathBuf>) -> Box<dyn eframe::App> {
+    crate::open_files::wake_with(ctx);
     match PicassoApp::new(ctx, args) {
         Ok(app) => Box::new(app),
         Err(err) => Box::new(recovery::Recovery::new(ctx, db::app_dirs().0, err)),
@@ -602,7 +645,9 @@ fn shown_themes(
 
 impl PicassoApp {
     fn new(ctx: &egui::Context, args: Vec<PathBuf>) -> Result<Self, String> {
-        Self::open(ctx, args, db::app_dirs(), &db::config_dir())
+        let mut app = Self::open(ctx, args, db::app_dirs(), &db::config_dir())?;
+        app.shot = screenshot::Shot::from_env();
+        Ok(app)
     }
 
     /// The app on the library in `data_dir`, with thumbnails and map tiles in
@@ -787,6 +832,7 @@ impl PicassoApp {
             anchor: None,
             grid_cols: 1,
             thumb_size: 144.0,
+            thumb_size_due: None,
             scroll_to: None,
             places_return: None,
             returning: None,
@@ -912,29 +958,36 @@ impl PicassoApp {
             tile_frame: 0,
             tile_wait: HashMap::new(),
             tile_fail: HashSet::new(),
+            temporary_folders: Vec::new(),
+            pending_open: None,
+            nav_back: Vec::new(),
+            nav_forward: Vec::new(),
+            nav_stepping: false,
+            transfer: None,
+            dragging_out: None,
+            shot: None,
+            release_after_drag: false,
+            peeking: false,
+            pinned_dirs: Vec::new(),
         };
 
         let seeded = app.db.setting("seeded").is_some();
         if !seeded {
-            if let Some(pictures) = db::pictures_dir() {
+            // Pictures for the docs show only the gallery they open.
+            let pictures = db::pictures_dir().filter(|_| !screenshot::wanted());
+            if let Some(pictures) = pictures {
                 if let Ok(id) = app.db.add_folder(&pictures) {
                     let _ = app.cmd_tx.send(Command::Scan(id));
                 }
             }
             app.db.set_setting("seeded", "1");
         }
-        for arg in args {
-            let path = if arg.is_dir() {
-                arg
-            } else {
-                arg.parent().map(Path::to_path_buf).unwrap_or(arg)
-            };
-            if path.is_dir() {
-                if let Ok(id) = app.db.add_folder(&path) {
-                    let _ = app.cmd_tx.send(Command::Scan(id));
-                }
-            }
+        // Folders left from photos opened last time, when Picasso didn't
+        // quit normally.
+        for id in temporary_ids(&app.db) {
+            let _ = app.db.remove_folder(id);
         }
+        app.db.set_setting(TEMPORARY_FOLDERS, "");
         if seeded {
             // The index thread resumes unfinished folders on its own; every
             // other folder is checked for files that changed while Picasso
@@ -990,11 +1043,138 @@ impl PicassoApp {
         }
         app.reload();
         app.sync_watches();
+        app.open_paths(args);
         Ok(app)
+    }
+
+    /// Opens what the command line or the file manager named: a folder is
+    /// added to the library, and a photo or video opens in the viewer. One
+    /// outside the library is shown from its folder, which is added only
+    /// until Picasso quits.
+    fn open_paths(&mut self, paths: Vec<PathBuf>) {
+        let mut file = None;
+        for path in paths {
+            if path.is_dir() {
+                if let Err(err) = self.add_folder(&path) {
+                    self.activity = err;
+                }
+            } else if file.is_none() && crate::types::is_media_path(&path) {
+                file = Some(path);
+            } else if crate::track::is_track_path(&path) {
+                if let Some(folder) = path.parent() {
+                    if let Err(err) = self.add_folder(folder) {
+                        self.activity = err;
+                    }
+                }
+            }
+        }
+        if let Some(file) = file {
+            if let Err(err) = self.open_file(&file) {
+                self.activity = err;
+            }
+        }
+    }
+
+    /// Shows `file` in the viewer, from its folder in the library or from a
+    /// folder added until Picasso quits.
+    fn open_file(&mut self, file: &Path) -> Result<(), String> {
+        let file = file
+            .canonicalize()
+            .map_err(|err| trf("Can't open {}: {}", &[&file.display(), &err]))?;
+        let dir = file
+            .parent()
+            .ok_or_else(|| trf("Can't open {}: {}", &[&file.display(), &"no folder"]))?
+            .to_path_buf();
+        let folders = self.db.folders();
+        let owner = folders
+            .iter()
+            .filter(|folder| file.starts_with(&folder.path))
+            .max_by_key(|folder| folder.path.len());
+        let excluded = self
+            .db
+            .excluded_dirs()
+            .iter()
+            .any(|(path, _)| file.starts_with(path));
+        if excluded {
+            // Scans pass over a folder left out, so it would show nothing.
+            return Err(trf(
+                "Can't open {}: {}",
+                &[&file.display(), &tr("its folder is excluded from scanning")],
+            ));
+        }
+        let nav = match owner {
+            Some(folder) => {
+                // A file new since the last scan is looked for now, or it
+                // would never come into view to open.
+                if self.db.photo_id_at(&file.to_string_lossy()).is_none() {
+                    let _ = self.cmd_tx.send(Command::Check(folder.id));
+                }
+                if Path::new(&folder.path) == dir {
+                    Nav::Folder(folder.id)
+                } else {
+                    Nav::Dir(dir.to_string_lossy().into_owned())
+                }
+            }
+            _ => {
+                let id = self.db.add_folder(&dir)?;
+                let _ = self.cmd_tx.send(Command::Scan(id));
+                if !folders.iter().any(|folder| folder.id == id) {
+                    self.temporary_folders.push(id);
+                    self.save_temporary_folders();
+                }
+                Nav::Folder(id)
+            }
+        };
+        // The photo shows whatever the grid was filtered to.
+        self.edited_only = false;
+        self.media_kind = MediaKind::All;
+        self.set_nav(nav);
+        self.pending_open = Some(file);
+        self.reload();
+        self.sync_watches();
+        Ok(())
+    }
+
+    /// Opens the photo asked for by [`Self::open_file`] once it is in view.
+    fn open_pending(&mut self) {
+        let Some(path) = &self.pending_open else {
+            return;
+        };
+        if let Some(index) = self
+            .photos
+            .iter()
+            .position(|photo| Path::new(&photo.path) == path)
+        {
+            self.pending_open = None;
+            self.open_at(index);
+        }
+    }
+
+    fn save_temporary_folders(&self) {
+        let ids: Vec<String> = self.temporary_folders.iter().map(i64::to_string).collect();
+        self.db.set_setting(TEMPORARY_FOLDERS, &ids.join(","));
+    }
+
+    /// The temporary folder the view is in, if it is in one.
+    fn temporary_folder_in_view(&self) -> Option<i64> {
+        let id = match &self.nav {
+            Nav::Folder(id) => Some(*id),
+            Nav::Dir(path) => self.folder_for(Path::new(path)),
+            _ => None,
+        }?;
+        self.temporary_folders.contains(&id).then_some(id)
+    }
+
+    /// Keeps a folder added for an opened photo in the library for good.
+    fn keep_temporary_folder(&mut self, id: i64) {
+        self.temporary_folders.retain(|kept| *kept != id);
+        self.save_temporary_folders();
     }
 
     /// Re-reads the folders, their tree, and the albums, then the view.
     fn reload(&mut self) {
+        // A pinned folder renamed on disk is followed by the library.
+        self.pinned_dirs = self.db.pinned_dirs();
         self.library_dirty = false;
         self.last_reload = Instant::now();
         self.request_load(true);
@@ -1059,6 +1239,7 @@ impl PicassoApp {
             let keep = self.photos.get(self.viewer_index).map(|photo| photo.id);
             self.show_photos(loaded.photos, keep);
             self.finish_return();
+            self.open_pending();
             if std::mem::take(&mut self.frame_after_load) {
                 self.frame_map();
             }
@@ -1685,6 +1866,10 @@ impl PicassoApp {
                 self.slideshow = None;
                 return;
             }
+            if self.peeking {
+                self.peeking = false;
+                return;
+            }
             if self.story_shown() && self.story_escape(ctx) {
                 return;
             }
@@ -1723,6 +1908,22 @@ impl PicassoApp {
             .filter(|(id, _)| focused == Some(*id))
             .map(|(_, photo)| photo);
         let steer = focused.is_none() || on_photo.is_some();
+        // Back and forward through the views, as in a file manager. Places
+        // takes Alt+← first while it can go back to a photo.
+        let places_back = self.nav == Nav::Places && self.places_return.is_some();
+        let alt = |key| ctx.input_mut(|input| input.consume_key(Modifiers::ALT, key));
+        let mouse = |button| ctx.input(|input| input.pointer.button_pressed(button));
+        if !self.editing && self.slideshow.is_none() {
+            if !places_back && (alt(Key::ArrowLeft) || mouse(egui::PointerButton::Extra1)) {
+                self.step_history(true);
+            } else if places_back && mouse(egui::PointerButton::Extra1) {
+                // As Back to photo and Alt+← do there.
+                self.return_from_places();
+            }
+            if alt(Key::ArrowRight) || mouse(egui::PointerButton::Extra2) {
+                self.step_history(false);
+            }
+        }
         let command = |key| ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, key));
         if !self.editing && command(Key::F) {
             if self.mode == Mode::View {
@@ -1878,6 +2079,9 @@ impl PicassoApp {
                 let ids: Vec<i64> = self.selection.iter().copied().collect();
                 self.modal = Modal::trash(ids);
             }
+            if steer && plain(Key::Space) {
+                self.toggle_peek();
+            }
         } else {
             if steer && plain(Key::ArrowLeft) {
                 self.viewer_step(-1);
@@ -1976,7 +2180,15 @@ impl PicassoApp {
             if brand.clicked() {
                 self.modal = Modal::About;
             }
-            ui.add_space(24.0);
+            ui.add_space(16.0);
+            for (back, arrow, tip) in [(true, "←", "Back (Alt+←)"), (false, "→", "Forward (Alt+→)")]
+            {
+                let step = ui.add_enabled(self.can_step_history(back), egui::Button::new(arrow));
+                if theme::named(step, tr(tip)).clicked() {
+                    self.step_history(back);
+                }
+            }
+            ui.add_space(12.0);
             // The field's margins and a gap before the actions at the end.
             let search_w =
                 (ui.available_width() - theme::trailing_width(ui.ctx(), "top-bar") - 48.0)
@@ -1993,8 +2205,12 @@ impl PicassoApp {
             // Named before the tooltip, which would otherwise name it.
             ui.ctx()
                 .accesskit_node_builder(response.id, |node| node.set_label(tr("Search photos")));
-            let response =
-                response.on_hover_text(format!("{}\n\n{}", tr(SEARCH_HINT), tr(SEARCH_TRIP_HINT)));
+            let response = response.on_hover_text(format!(
+                "{}\n\n{}\n\n{}",
+                tr(SEARCH_HINT),
+                tr(SEARCH_DATE_HINT),
+                tr(SEARCH_TRIP_HINT)
+            ));
             if std::mem::take(&mut self.focus_search) {
                 response.request_focus();
                 let all = egui::text::CCursorRange::two(
@@ -2615,6 +2831,7 @@ impl PicassoApp {
                     };
                 }
                 self.trips_sidebar(ui);
+                self.pinned_ui(ui);
                 tree_section(ui, tr("Folders"));
                 self.folder_tree_ui(ui);
             });
@@ -2814,6 +3031,13 @@ impl PicassoApp {
             self.edited_only = false;
             self.media_kind = MediaKind::All;
         }
+        if self.nav != nav && !self.nav_stepping {
+            self.nav_back.push(self.nav.clone());
+            if self.nav_back.len() > NAV_HISTORY {
+                self.nav_back.remove(0);
+            }
+            self.nav_forward.clear();
+        }
         if self.nav != nav {
             if let Nav::Trip(id) = self.nav {
                 self.trip_filters.insert(id, self.trip_filter);
@@ -2829,6 +3053,7 @@ impl PicassoApp {
         self.mode = Mode::Browse;
         self.slideshow = None;
         self.picked_track = None;
+        self.pending_open = None;
         if !keep_search {
             self.search.clear();
             self.search_due = None;
@@ -2841,6 +3066,69 @@ impl PicassoApp {
             self.travel.opened();
         }
         self.reload_view();
+    }
+
+    /// Goes back to the view before this one, or forward again, skipping
+    /// any whose folder, album, or Trip is gone. From the viewer, going back
+    /// returns to the grid.
+    fn step_history(&mut self, back: bool) {
+        if back && self.mode == Mode::View {
+            self.close_viewer();
+            return;
+        }
+        loop {
+            let next = if back {
+                self.nav_back.pop()
+            } else {
+                self.nav_forward.pop()
+            };
+            let Some(nav) = next else {
+                return;
+            };
+            if nav == self.nav || !self.nav_exists(&nav) {
+                continue;
+            }
+            let current = self.nav.clone();
+            if back {
+                self.nav_forward.push(current);
+            } else {
+                self.nav_back.push(current);
+            }
+            self.nav_stepping = true;
+            self.set_nav(nav);
+            self.nav_stepping = false;
+            return;
+        }
+    }
+
+    fn can_step_history(&self, back: bool) -> bool {
+        if back && self.mode == Mode::View {
+            return true;
+        }
+        let stack = if back {
+            &self.nav_back
+        } else {
+            &self.nav_forward
+        };
+        stack
+            .iter()
+            .any(|nav| *nav != self.nav && self.nav_exists(nav))
+    }
+
+    /// Whether `nav` can still be shown.
+    fn nav_exists(&self, nav: &Nav) -> bool {
+        match nav {
+            Nav::Folder(id) => self.folders.iter().any(|folder| folder.id == *id),
+            Nav::Dir(path) => self.folder_for(Path::new(path)).is_some(),
+            Nav::Album(id) => self.albums.iter().any(|album| album.id == *id),
+            Nav::Trip(id) => self.trips.iter().any(|trip| trip.id == *id),
+            Nav::Library
+            | Nav::Starred
+            | Nav::Trips
+            | Nav::Places
+            | Nav::Statistics
+            | Nav::TravelMap => true,
+        }
     }
 
     fn modals(&mut self, ctx: &egui::Context) {
@@ -2871,6 +3159,8 @@ impl PicassoApp {
             Modal::Rename(_) => self.renamer_modal(ctx),
             Modal::Duplicates { .. } => self.duplicates_modal(ctx),
             Modal::Similar => self.similar_modal(ctx),
+            Modal::Trim(_) => self.trim_modal(ctx),
+            Modal::Transfer(_) => self.transfer_modal(ctx),
             Modal::Trip(_) => self.trip_modal(ctx),
             Modal::AddToTrip(_) => self.add_to_trip_modal(ctx),
             Modal::SuggestTrips(_) => self.suggest_trips_modal(ctx),
@@ -3120,6 +3410,10 @@ impl PicassoApp {
     fn add_folder(&mut self, path: &Path) -> Result<(), String> {
         let id = self.db.add_folder(path)?;
         let _ = self.cmd_tx.send(Command::Scan(id));
+        // Adding a folder opened for a photo keeps it.
+        if self.temporary_folders.contains(&id) {
+            self.keep_temporary_folder(id);
+        }
         self.nav = Nav::Folder(id);
         self.mode = Mode::Browse;
         self.reload();
@@ -3134,6 +3428,9 @@ impl PicassoApp {
             return;
         }
         self.unreadable.remove(&id);
+        if self.temporary_folders.contains(&id) {
+            self.keep_temporary_folder(id);
+        }
         self.tracks.retain(|track| track.folder_id != id);
         self.excluded = self.db.excluded_dirs();
         if matches!(self.nav, Nav::Folder(_) | Nav::Dir(_)) {
@@ -3832,6 +4129,13 @@ impl eframe::App for PicassoApp {
         self.keep_track_edits();
         self.save_story();
         let _ = self.cmd_tx.send(Command::Stop);
+        if self.thumb_size_due.take().is_some() {
+            self.config.set("thumb_size", self.thumb_size.round());
+        }
+        for id in std::mem::take(&mut self.temporary_folders) {
+            let _ = self.db.remove_folder(id);
+        }
+        self.save_temporary_folders();
         if let Some(id) = self.library_top {
             self.config.set("library_top", id.to_string());
         }
@@ -3874,7 +4178,14 @@ impl eframe::App for PicassoApp {
         self.pump_tiles(ctx);
         self.pump_watch(ctx);
         self.pump_update(ctx);
+        self.pump_transfer(ctx);
+        let opened = crate::open_files::take();
+        if !opened.is_empty() {
+            self.open_paths(opened);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
         self.tick_slideshow();
+        self.pump_screenshot(ctx);
         let busy = self.scans > 0
             || self
                 .slideshow
@@ -3888,7 +4199,19 @@ impl eframe::App for PicassoApp {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.release_after_drag(ctx, raw_input);
+        self.screenshot_input(raw_input);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.ui_frame(ui);
+        self.start_drag_out(frame);
+    }
+}
+
+impl PicassoApp {
+    fn ui_frame(&mut self, ui: &mut egui::Ui) {
         if self.track_editor.is_some() {
             self.video = None;
             self.end_edit_session();
@@ -3974,10 +4297,20 @@ impl eframe::App for PicassoApp {
                 .frame(theme::frame(theme::bg()))
                 .show(ui, |ui| self.library_ui(ui));
         }
+        self.peek_ui(ui.ctx());
         self.modals(ui.ctx());
         theme::keyboard_focus_ring(ui.ctx());
         self.publish_wanted_thumbs();
     }
+}
+
+/// The folders listed in the library's [`TEMPORARY_FOLDERS`] setting.
+fn temporary_ids(db: &Database) -> Vec<i64> {
+    db.setting(TEMPORARY_FOLDERS)
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|id| id.trim().parse().ok())
+        .collect()
 }
 
 /// Total size of the photos `ids`, taken from the loaded view where they are

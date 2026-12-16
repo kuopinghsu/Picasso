@@ -11,6 +11,7 @@ use super::theme::{self};
 use super::PicassoApp;
 
 const INDENT: f32 = 14.0;
+pub(super) use crate::db::PINNED_DIRS;
 
 pub(super) struct DirNode {
     path: String,
@@ -204,6 +205,57 @@ impl PicassoApp {
         }
     }
 
+    /// Pins the folder at `path` above the others in the side bar, or
+    /// unpins it.
+    pub(super) fn toggle_pin(&mut self, path: &str) {
+        if let Some(at) = self.pinned_dirs.iter().position(|pinned| pinned == path) {
+            self.pinned_dirs.remove(at);
+        } else {
+            self.pinned_dirs.push(path.to_string());
+        }
+        let list = serde_json::to_string(&self.pinned_dirs).unwrap_or_default();
+        self.db.set_setting(PINNED_DIRS, &list);
+    }
+
+    /// The pinned folders still in the library, as (path, label, view).
+    pub(super) fn pinned_rows(&self) -> Vec<(String, String, Nav)> {
+        self.pinned_dirs
+            .iter()
+            .filter_map(|path| {
+                let nav = match self.folders.iter().find(|folder| folder.path == *path) {
+                    Some(folder) => Nav::Folder(folder.id),
+                    None => {
+                        self.folder_for(std::path::Path::new(path))?;
+                        Nav::Dir(path.clone())
+                    }
+                };
+                Some((path.clone(), folder_label(path), nav))
+            })
+            .collect()
+    }
+
+    /// The pinned folders, above the folder tree, when there are any.
+    pub(super) fn pinned_ui(&mut self, ui: &mut egui::Ui) {
+        let rows = self.pinned_rows();
+        if rows.is_empty() {
+            return;
+        }
+        super::tree_section(ui, crate::i18n::tr("Pinned"));
+        for (path, label, nav) in rows {
+            let response = self.tree_row(ui, &label, super::Glyph::Pin, self.nav == nav, None);
+            let response = response.on_hover_text(&path);
+            if response.clicked() {
+                self.set_nav(nav);
+            }
+            response.context_menu(|ui| {
+                if ui.button(crate::i18n::tr("Unpin")).clicked() {
+                    self.toggle_pin(&path);
+                    ui.close();
+                }
+            });
+        }
+    }
+
     pub(super) fn folder_tree_ui(&mut self, ui: &mut egui::Ui) {
         for row in self.visible_rows() {
             let selected = self.nav == row.nav;
@@ -251,6 +303,12 @@ impl PicassoApp {
                         }
                         ui.close();
                     }
+                }
+                let pinned = self.pinned_dirs.contains(&path);
+                let pin = if pinned { "Unpin" } else { "Pin to top" };
+                if ui.button(crate::i18n::tr(pin)).clicked() {
+                    self.toggle_pin(&path);
+                    ui.close();
                 }
                 if let Nav::Folder(id) = row.nav {
                     if ui.button(crate::i18n::tr("Rescan this folder")).clicked() {

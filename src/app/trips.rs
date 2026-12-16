@@ -1182,7 +1182,7 @@ impl PicassoApp {
 
     /// A Story about the dates `dates`, or the whole Trip, begun with a
     /// heading for each Day or date and its photos.
-    fn story_from_days(
+    pub(super) fn story_from_days(
         &mut self,
         trip_id: i64,
         dates: Option<(NaiveDate, NaiveDate)>,
@@ -2478,7 +2478,7 @@ impl PicassoApp {
         });
     }
 
-    fn open_suggest_trips(&mut self) {
+    pub(super) fn open_suggest_trips(&mut self) {
         let shots = self.db.trip_shots();
         let mut cameras: Vec<(String, usize, i32)> = Vec::new();
         for shot in shots.iter().filter(|shot| !shot.camera.is_empty()) {
@@ -2501,6 +2501,16 @@ impl PicassoApp {
         };
         dialog.regroup();
         self.modal = Modal::SuggestTrips(dialog);
+    }
+
+    /// Groups the open Suggest Trips dialog's photos again after `gap_days`
+    /// without photos, into groups of at least `min_photos`, as if typed in.
+    pub(super) fn regroup_suggested_trips(&mut self, gap_days: u32, min_photos: usize) {
+        if let Modal::SuggestTrips(dialog) = &mut self.modal {
+            dialog.gap_days = gap_days;
+            dialog.min_photos = min_photos;
+            dialog.regroup();
+        }
     }
 
     pub(super) fn suggest_trips_modal(&mut self, ctx: &egui::Context) {

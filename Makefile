@@ -47,7 +47,7 @@ endif
 .DEFAULT_GOAL := release
 
 .PHONY: help release debug run run-stats version fmt fmt-check check lint test docker-test corpus bench bench-check check-docs check-ci deny ci translations \
-	sign-identity notices release-notes guide guide-pdf user-guide-pdf theme appimage appimage-docker appimage-docker-check install uninstall world-map clean
+	sign-identity notices release-notes guide guide-pdf user-guide-pdf update-snapshots theme appimage appimage-docker appimage-docker-check install uninstall world-map clean
 
 # Each target's `##` text is what `make help` prints; `##@` starts a section.
 # Printed by Python, as on Windows make runs recipes with cmd.exe, which has
@@ -224,6 +224,18 @@ endif
 user-guide-pdf: ## Convert docs/*.adoc to docs/*.pdf in Docker (needs only Docker)
 	$(DOCKER) build --quiet -t $(GUIDE_IMAGE) docker/guide-pdf
 	$(DOCKER_RUN) -v "$(CURDIR):/work" -w /work $(GUIDE_IMAGE) bash scripts/docs-pdf.sh $(DOCS)
+
+# The pictures the READMEs and user guides show, in English in docs/images/en
+# and in Traditional Chinese in docs/images/zh-TW, taken by
+# the release build (scripts/doc-screenshots.sh). GALLERY is a reference
+# gallery, a folder of photos with a GPX track, opened in a new library of its
+# own; by default the eight photos and track in samples/Spain, whose Trip and
+# Story the pictures show. Another: make update-snapshots GALLERY=~/Pictures/demo.
+# With LIBRARY instead, a copy of that folder with picasso.db, so the library is
+# left as it is. ARGS picks pictures: ARGS="editor places". On Windows this runs
+# in Git Bash.
+update-snapshots: release ## Take the README and user guide pictures in docs/images again, English and Chinese, of samples/Spain or GALLERY; ARGS picks some
+	bash scripts/doc-screenshots.sh target/release/picasso$(if $(filter windows,$(PLATFORM)),.exe) $(ARGS)
 
 # The optional WordPress theme in wordpress/voyagelight and the Picasso Places
 # plugin in wordpress/picasso-places, as the ZIPs that Upload Theme and Upload

@@ -5,6 +5,28 @@ section of this file as the release notes.
 
 ## [0.9.7] - Unreleased
 
+### Added
+
+- Opening a photo or video with Picasso from a file manager, or passing one on the command line,
+  shows it in the viewer with the other photos of its folder. A folder outside the library is
+  added only until Picasso quits, unless *Keep in library* keeps it. When Picasso is already
+  running, the file opens in that window. Picasso is offered in *Open With* on macOS, and
+  *Settings → File types* on Windows adds it to *Open with*.
+- Search words `date:today`, `date:yesterday`, `date:this-week`, `date:last-week`,
+  `date:this-month`, `date:last-month`, `date:this-year` and `date:last-year`, and `size:` with a
+  file size, such as `size:>20mb`, `size:5-10mb` or `size:-500kb`.
+- Back and forward arrows in the header, with Alt+← and Alt+→ and a mouse's back and forward
+  buttons, return to the folders, albums, Trips and other views you came from.
+- *Move to folder…* and *Copy to folder…* put the selected photos' files in another folder and
+  ask whether to keep both, replace or skip files with the same name. A photo moved within the
+  library keeps its stars, captions, albums, edits and place.
+- *Trim video…* saves the part of a video between a start and an end as a new file beside it,
+  without re-encoding. It needs FFmpeg.
+- Thumbnails can be dragged to other apps on macOS and Windows.
+- Space in the grid shows a quick look at the selected photo.
+- Ctrl and the mouse wheel, or a pinch, over the grid change the thumbnail size.
+- *Pin to top* on a folder lists it under *Pinned* above the folder tree.
+
 ### Fixed
 
 - An open drop-down or submenu keeps the theme’s text color and outline. It had kept egui’s own gray ones.
@@ -12,6 +34,12 @@ section of this file as the release notes.
 
 ### Changed
 
+- Both user guides are reorganized by task: getting started, the library window, finding,
+  viewing, organizing, managing files, editing, exporting, maps, GPS tracks, Trips and Stories,
+  settings, and storage. They show pictures of every main tool, in English and Traditional
+  Chinese, including adjusting dates, geotagging from a track and writing a Story.
+  `make update-snapshots` takes them from `samples/Spain`, eight photos of a trip and its GPX
+  track, so they come out the same on every computer.
 - `serde_json` is 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 - Updated Serde, Serde Core and Serde Derive to 1.0.230 after 1.0.229 was yanked.
 - *Use the KDE Plasma color scheme*, in Settings → General when a KDE Plasma

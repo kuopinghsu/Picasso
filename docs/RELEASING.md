@@ -71,6 +71,11 @@ Use an unused version if its tag has already been pushed.
    `make release-notes` previews the current version's section without requiring
    a release date. Neither command includes the download instructions that CI adds.
 
+   If screens changed since the last release, run `make update-snapshots` to take
+   the README and user guide pictures again from the sample photos in
+   `samples/Spain`, look at them in both languages, and run `make user-guide-pdf`
+   to rebuild both PDF guides.
+
 4. Review and commit the version files, changelog and any intended release changes.
    Push the commit to `main`. Pushing does not start CI, so start the CI workflow
    manually on `main` from the Actions tab and wait for that run to pass.

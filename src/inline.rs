@@ -398,7 +398,17 @@ pub fn wrap(text: &mut String, start: usize, end: usize, mark: Mark) -> (usize, 
     let (open, close) = mark.marks();
     let (from, to) = (byte(text, start), byte(text, end));
     let open_chars = open.chars().count();
-    if mark != Mark::Link && text[..from].ends_with(open) && text[to..].starts_with(close) {
+    // Italic's `*` is half of bold's `**`: the text has italic only when an
+    // odd run of stars is around it, as `*a*` or `***a***`, not `**a**`.
+    let stars = |bytes: &mut dyn Iterator<Item = u8>| bytes.take_while(|&b| b == b'*').count();
+    let italic_ok = mark != Mark::Italic
+        || (stars(&mut text[..from].bytes().rev()) % 2 == 1
+            && stars(&mut text[to..].bytes()) % 2 == 1);
+    if mark != Mark::Link
+        && italic_ok
+        && text[..from].ends_with(open)
+        && text[to..].starts_with(close)
+    {
         text.replace_range(to..to + close.len(), "");
         text.replace_range(from - open.len()..from, "");
         return (start - open_chars, end - open_chars);
@@ -746,6 +756,12 @@ mod tests {
         assert_eq!(text, "one **two**");
         assert_eq!(wrap(&mut text, 6, 9, Mark::Bold), (4, 7));
         assert_eq!(text, "one two");
+        // Italic on bold text adds to it, and takes only itself away.
+        let mut bold = "a **b** c".to_string();
+        assert_eq!(wrap(&mut bold, 4, 5, Mark::Italic), (5, 6));
+        assert_eq!(bold, "a ***b*** c");
+        assert_eq!(wrap(&mut bold, 5, 6, Mark::Italic), (4, 5));
+        assert_eq!(bold, "a **b** c");
         let (from, to) = wrap(&mut text, 0, 3, Mark::Link);
         assert_eq!(text, "[one](https://) two");
         assert_eq!(

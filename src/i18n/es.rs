@@ -2025,4 +2025,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Drag photos to another app (macOS and Windows)", "Arrastrar fotos a otra app (macOS y Windows)"),
     ("date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year, and date:last-year find photos by when they were taken, and size: by file size, as in size:>20mb, size:5-10mb, or size:-500kb.", "date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year y date:last-year buscan fotos según cuándo se tomaron, y size: según el tamaño del archivo, como size:>20mb, size:5-10mb o size:-500kb."),
     ("its folder is excluded from scanning", "su carpeta está excluida del análisis"),
+    ("The move or copy of {} files stopped before it finished. Their folders are checked again to find what was done.", "El traslado o la copia de {} archivos se detuvo antes de terminar. Se vuelven a revisar sus carpetas para ver qué se hizo."),
 ];

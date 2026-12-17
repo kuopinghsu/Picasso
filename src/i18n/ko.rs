@@ -2025,4 +2025,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Drag photos to another app (macOS and Windows)", "사진을 다른 앱으로 끌기(macOS 및 Windows)"),
     ("date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year, and date:last-year find photos by when they were taken, and size: by file size, as in size:>20mb, size:5-10mb, or size:-500kb.", "date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year, date:last-year는 촬영 시기로, size:는 파일 크기로 사진을 찾습니다(예: size:>20mb, size:5-10mb, size:-500kb)."),
     ("its folder is excluded from scanning", "해당 폴더는 검사에서 제외되어 있습니다"),
+    ("The move or copy of {} files stopped before it finished. Their folders are checked again to find what was done.", "파일 {}개의 이동 또는 복사가 끝나기 전에 중단되었습니다. 폴더를 다시 확인하여 완료된 작업을 찾습니다."),
 ];

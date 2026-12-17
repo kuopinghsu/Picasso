@@ -240,12 +240,11 @@ impl PicassoApp {
                 for folder in folders {
                     let _ = self.cmd_tx.send(Command::Check(folder));
                 }
+                // Some files may have been moved or copied before it stopped.
                 self.activity = trf(
-                    "Couldn't move or copy {} of {} files. {}",
-                    &[&count, &count, &""],
-                )
-                .trim_end()
-                .to_string();
+                    "The move or copy of {} files stopped before it finished. Their folders are checked again to find what was done.",
+                    &[&count],
+                );
                 self.reload();
                 return;
             }
@@ -449,7 +448,13 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
             if let Err(err) = std::fs::remove_file(from) {
                 return undo(err);
             }
-            std::fs::rename(&partial, to)
+            std::fs::rename(&partial, to).inspect_err(|_| {
+                // The original is gone: put the copy back where it was, so
+                // the photo isn't left only under the partial name.
+                if std::fs::copy(&partial, from).is_ok() {
+                    let _ = std::fs::remove_file(&partial);
+                }
+            })
         }
         Err(err) => Err(err),
     }

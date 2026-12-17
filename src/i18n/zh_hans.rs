@@ -2025,4 +2025,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Drag photos to another app (macOS and Windows)", "将照片拖到其他应用（macOS 和 Windows）"),
     ("date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year, and date:last-year find photos by when they were taken, and size: by file size, as in size:>20mb, size:5-10mb, or size:-500kb.", "date:today、date:yesterday、date:this-week、date:last-week、date:this-month、date:last-month、date:this-year 和 date:last-year 按拍摄时间查找照片，size: 则按文件大小，例如 size:>20mb、size:5-10mb 或 size:-500kb。"),
     ("its folder is excluded from scanning", "它所在的文件夹已排除扫描"),
+    ("The move or copy of {} files stopped before it finished. Their folders are checked again to find what was done.", "移动或复制 {} 个文件的操作未完成即中止。将重新检查相关文件夹，找出已完成的部分。"),
 ];

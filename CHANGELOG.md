@@ -32,6 +32,45 @@ section of this file as the release notes.
 - Space in the grid shows a quick look at the selected photo.
 - Ctrl and the mouse wheel, or a pinch, over the grid change the thumbnail size.
 - *Pin to top* on a folder lists it under *Pinned* above the folder tree.
+- *Show* *All* / *Photos* / *Videos* above the library grid, next to *Edited
+  only*. When a kind is turned off in *Settings → File types*, that chip is
+  disabled with a hint, and the empty state can open File types.
+- Starting with this version, AppImages can be updated with AppImageUpdate and similar tools,
+  which download only the parts that changed. Each AppImage looks for a newer version in the
+  latest GitHub release, where each AppImage now has a `.zsync` file beside it; pre-releases are
+  never offered as updates, and pre-release AppImages do not update themselves. AppImages of
+  0.9.6 and earlier cannot update this way, so download this version once by hand.
+- Theme editor, from *Edit theme colors…* in Settings → General: change any of the 33 colors
+  of the light and dark themes, from the page and its controls to map pins, stars and the
+  green of Statistics, with a picker or a hex code and see them at once on every page
+  and in a small sample of the library; filter the colors by name, put back one built-in color
+  or all of them, and Cancel to undo the session. Ten ready-made themes, each with a light and a
+  dark theme, load with a click: Breeze, Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Oxygen,
+  Solarized and Tokyo Night. *Light theme* and *Dark theme* switch those two appearances. Nineteen
+  more theme files come with the source to import: Darkroom (neutral greys for judging color),
+  Paper, High Contrast, two color-blind friendly themes (Blue & Orange for red-green color
+  blindness, Teal & Rose for blue-yellow), the KDE Plasma schemes Breeze Classic, Oxygen Cold and
+  Zion, Rosé Pine, and
+  the rest of OxideMerge's themes: Catppuccin Frappé and Macchiato, Eldritch Abyss and Cthulhu,
+  Lavender, Ocean, Slate, Solarized Bordered, Tokyo Night Storm and YInkie. Themes
+  export to and import from JSON theme files, OxideMerge theme files included; theme files put
+  in the `themes` folder of the settings folder are listed with the ready-made ones. The source
+  has all the theme files in its `themes` folder, and so does every download (in
+  `/usr/share/picasso/themes` for the `.deb` and the AppImage, and in
+  `Picasso.app/Contents/Resources/themes` on macOS), and `docs/theme.schema.json` describes the
+  format for editors that complete and check JSON.
+- Fonts in Settings → General: the font family and size of the interface and of the Story
+  editor's text, each with a line of sample text. By default the interface follows the desktop's
+  font and size (San Francisco at 13 pt on macOS; the message font on Windows, at 10.5 pt by
+  default, as modern Windows apps use; and the KDE, GNOME or fontconfig font on Linux, at 10 pt
+  when the desktop names no size), and the Story editor uses the interface's font a little larger.
+  Any installed family can be picked instead; a size from 6 to 24 points for the interface, or 8
+  to 40 for the Story editor, can be typed, to a tenth of a point, or picked on a slider at 0.8×,
+  1×, 1.1×, 1.3× or 1.5× of the default size; Reset puts back the defaults. Text throughout the interface,
+  and the height of controls, follow the interface size.
+- `make docker-test` runs the tests in Ubuntu 22.04 with only Docker installed,
+  the system CI's Linux checks use, so Linux-only code can be tested on macOS
+  and Windows. `make docker-test T=backup` runs the matching tests.
 
 ### Fixed
 
@@ -76,48 +115,6 @@ section of this file as the release notes.
   filter (file types, *Edited only*, *Photos* / *Videos*, and so on) hides some
   of the loaded items. The font *Scale* slider keeps a smaller thumb with a
   larger hit target.
-
-### Added
-
-- *Show* *All* / *Photos* / *Videos* above the library grid, next to *Edited
-  only*. When a kind is turned off in *Settings → File types*, that chip is
-  disabled with a hint, and the empty state can open File types.
-- Starting with this version, AppImages can be updated with AppImageUpdate and similar tools,
-  which download only the parts that changed. Each AppImage looks for a newer version in the
-  latest GitHub release, where each AppImage now has a `.zsync` file beside it; pre-releases are
-  never offered as updates, and pre-release AppImages do not update themselves. AppImages of
-  0.9.6 and earlier cannot update this way, so download this version once by hand.
-- Theme editor, from *Edit theme colors…* in Settings → General: change any of the 33 colors
-  of the light and dark themes, from the page and its controls to map pins, stars and the
-  green of Statistics, with a picker or a hex code and see them at once on every page
-  and in a small sample of the library; filter the colors by name, put back one built-in color
-  or all of them, and Cancel to undo the session. Ten ready-made themes, each with a light and a
-  dark theme, load with a click: Breeze, Catppuccin, Dracula, GitHub, Gruvbox, Nord, One, Oxygen,
-  Solarized and Tokyo Night. *Light theme* and *Dark theme* switch those two appearances. Nineteen
-  more theme files come with the source to import: Darkroom (neutral greys for judging color),
-  Paper, High Contrast, two color-blind friendly themes (Blue & Orange for red-green color
-  blindness, Teal & Rose for blue-yellow), the KDE Plasma schemes Breeze Classic, Oxygen Cold and
-  Zion, Rosé Pine, and
-  the rest of OxideMerge's themes: Catppuccin Frappé and Macchiato, Eldritch Abyss and Cthulhu,
-  Lavender, Ocean, Slate, Solarized Bordered, Tokyo Night Storm and YInkie. Themes
-  export to and import from JSON theme files, OxideMerge theme files included; theme files put
-  in the `themes` folder of the settings folder are listed with the ready-made ones. The source
-  has all the theme files in its `themes` folder, and so does every download (in
-  `/usr/share/picasso/themes` for the `.deb` and the AppImage, and in
-  `Picasso.app/Contents/Resources/themes` on macOS), and `docs/theme.schema.json` describes the
-  format for editors that complete and check JSON.
-- Fonts in Settings → General: the font family and size of the interface and of the Story
-  editor's text, each with a line of sample text. By default the interface follows the desktop's
-  font and size (San Francisco at 13 pt on macOS; the message font on Windows, at 10.5 pt by
-  default, as modern Windows apps use; and the KDE, GNOME or fontconfig font on Linux, at 10 pt
-  when the desktop names no size), and the Story editor uses the interface's font a little larger.
-  Any installed family can be picked instead; a size from 6 to 24 points for the interface, or 8
-  to 40 for the Story editor, can be typed, to a tenth of a point, or picked on a slider at 0.8×,
-  1×, 1.1×, 1.3× or 1.5× of the default size; Reset puts back the defaults. Text throughout the interface,
-  and the height of controls, follow the interface size.
-- `make docker-test` runs the tests in Ubuntu 22.04 with only Docker installed,
-  the system CI's Linux checks use, so Linux-only code can be tested on macOS
-  and Windows. `make docker-test T=backup` runs the matching tests.
 
 ## [0.9.6] - 2026-11-28
 

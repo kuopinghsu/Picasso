@@ -43,7 +43,7 @@ impl PicassoApp {
     /// Hands the files of `ids` that still exist to the system's drag.
     #[cfg(any(target_os = "macos", windows))]
     fn drag_files_out(&mut self, ids: &[i64], frame: &eframe::Frame) {
-        let paths: Vec<PathBuf> = ids
+        let (dragged, paths): (Vec<i64>, Vec<PathBuf>) = ids
             .iter()
             .filter_map(|id| {
                 let path = match self.index_of(*id) {
@@ -51,13 +51,14 @@ impl PicassoApp {
                     None => self.db.photo(*id).map(|photo| photo.path),
                 }?;
                 let path = PathBuf::from(path);
-                path.exists().then_some(path)
+                path.exists().then_some((*id, path))
             })
-            .collect();
-        if paths.is_empty() {
+            .unzip();
+        // The picture is of a photo that is dragged, not one left out.
+        let Some(&first) = dragged.first() else {
             return;
-        }
-        let preview = preview(&self.cache_dir, ids[0]);
+        };
+        let preview = preview(&self.cache_dir, first);
         let options = drag::Options {
             skip_animatation_on_cancel_or_failure: false,
             mode: drag::DragMode::Copy,

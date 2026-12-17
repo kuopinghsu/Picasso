@@ -2025,4 +2025,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Drag photos to another app (macOS and Windows)", "写真を別のアプリへドラッグ（macOS と Windows）"),
     ("date:today, date:yesterday, date:this-week, date:last-week, date:this-month, date:last-month, date:this-year, and date:last-year find photos by when they were taken, and size: by file size, as in size:>20mb, size:5-10mb, or size:-500kb.", "date:today、date:yesterday、date:this-week、date:last-week、date:this-month、date:last-month、date:this-year、date:last-year で撮影日時から、size: でファイルサイズから写真を探します（例：size:>20mb、size:5-10mb、size:-500kb）。"),
     ("its folder is excluded from scanning", "そのフォルダーはスキャン対象から除外されています"),
+    ("The move or copy of {} files stopped before it finished. Their folders are checked again to find what was done.", "{} 個のファイルの移動またはコピーが完了前に中断しました。フォルダーを再確認して、完了した分を確かめます。"),
 ];

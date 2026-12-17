@@ -21,6 +21,7 @@ use crate::types::Nav;
 pub(crate) const VIEWS: &[&str] = &[
     "library",
     "editor",
+    "autoadjust",
     "places",
     "trackedit",
     "travelmap",
@@ -186,6 +187,17 @@ impl PicassoApp {
             }
             &Stage::Loading(since, quiet) => {
                 let crop = shot.view == "crop";
+                // The editor after one-click Auto adjust, once the photo
+                // has loaded to measure.
+                let auto = shot.view == "autoadjust";
+                let measured = self
+                    .edit
+                    .as_ref()
+                    .map(|session| (session.base.is_some(), session.history.steps().is_empty()));
+                if auto && measured == Some((true, true)) {
+                    self.auto_enhance();
+                }
+                let unadjusted = auto && !matches!(measured, Some((true, _)));
                 if crop {
                     let tool = self.edit.as_ref().map(|session| session.tool);
                     if tool.is_some_and(|tool| tool != super::editor::Tool::Crop) {
@@ -195,6 +207,7 @@ impl PicassoApp {
                 let loading = self.scans > 0
                     || self.loading
                     || (crop && self.edit.is_none())
+                    || unadjusted
                     || !self.thumb_waiting.is_empty()
                     || !self.display_inflight.is_empty()
                     || !self.tile_wait.is_empty()
@@ -250,7 +263,7 @@ impl PicassoApp {
                 Some(path) => self.open_track(&path, ctx),
                 None => eprintln!("Picasso: the library has no GPS track to show"),
             },
-            "editor" | "crop" => {
+            "editor" | "crop" | "autoadjust" => {
                 self.select_click(0, egui::Modifiers::NONE);
                 self.open_at(0);
                 self.editing = true;

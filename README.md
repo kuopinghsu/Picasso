@@ -63,6 +63,8 @@ Inspired by Picasa, Picasso is written in Rust. It stores your library and edits
 
 - Filter edited photos independently of the sort order, and clear searches or filters directly from empty views.
 
+- Auto adjust a photo in one click (Shift+A): tone, white balance, color and level together, as one step you can undo. Portraits stay soft and get less color; scenes get more contrast and color. The horizon is leveled and leaning verticals are made upright. Auto tone, Auto white balance, Auto color and Auto level are also available one at a time.
+
 - Keep edit history with undo, redo and before-and-after comparisons. Copy settings to other photos; crop and transform settings are excluded.
 
 - Export edited copies as JPEG, PNG or TIFF, individually or in batches. Choose the output size and JPEG quality.
@@ -72,6 +74,10 @@ Copy an edited photo to the clipboard, copy file paths, or open a file in its de
 | Viewer | Editor |
 | --- | --- |
 | ![Viewer](docs/images/en/viewer.png) | ![Editor](docs/images/en/editor.png) |
+
+One-click Auto adjust on a photo taken looking up at a building: the leaning towers are made upright, and contrast and color are brought up.
+
+![Auto adjust, before and after](docs/images/en/auto-adjust.gif)
 
 | Crop | Export |
 | --- | --- |

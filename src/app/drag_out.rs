@@ -3,6 +3,7 @@
 //! Windows only: the system's drag needs a toolkit on Linux that Picasso
 //! doesn't use.
 
+#[cfg(any(target_os = "macos", windows))]
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -33,6 +34,15 @@ impl PicassoApp {
         let Some(ids) = self.dragging_out.take() else {
             return;
         };
+        // Elsewhere no drag out of the window is offered, so there is
+        // nothing more to do.
+        #[cfg(any(target_os = "macos", windows))]
+        self.drag_files_out(&ids, frame);
+    }
+
+    /// Hands the files of `ids` that still exist to the system's drag.
+    #[cfg(any(target_os = "macos", windows))]
+    fn drag_files_out(&mut self, ids: &[i64], frame: &eframe::Frame) {
         let paths: Vec<PathBuf> = ids
             .iter()
             .filter_map(|id| {
@@ -47,25 +57,22 @@ impl PicassoApp {
         if paths.is_empty() {
             return;
         }
-        #[cfg(any(target_os = "macos", windows))]
-        {
-            let preview = preview(&self.cache_dir, ids[0]);
-            let options = drag::Options {
-                skip_animatation_on_cancel_or_failure: false,
-                mode: drag::DragMode::Copy,
-            };
-            let started = drag::start_drag(
-                frame,
-                drag::DragItem::Files(paths),
-                drag::Image::Raw(preview),
-                |_result, _position| {},
-                options,
-            );
-            match started {
-                Ok(()) => self.release_after_drag = true,
-                // No drag took the pointer, so its release comes as usual.
-                Err(err) => self.activity = err.to_string(),
-            }
+        let preview = preview(&self.cache_dir, ids[0]);
+        let options = drag::Options {
+            skip_animatation_on_cancel_or_failure: false,
+            mode: drag::DragMode::Copy,
+        };
+        let started = drag::start_drag(
+            frame,
+            drag::DragItem::Files(paths),
+            drag::Image::Raw(preview),
+            |_result, _position| {},
+            options,
+        );
+        match started {
+            Ok(()) => self.release_after_drag = true,
+            // No drag took the pointer, so its release comes as usual.
+            Err(err) => self.activity = err.to_string(),
         }
     }
 

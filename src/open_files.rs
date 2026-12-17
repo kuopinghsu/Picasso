@@ -95,6 +95,11 @@ pub fn forward(data_dir: &Path, paths: &[PathBuf]) -> bool {
 /// Listens for later launches, for as long as Picasso runs. Paths they send
 /// are delivered to [`take`].
 pub fn listen(data_dir: &Path) {
+    listen_with(data_dir, deliver);
+}
+
+/// Listens as [`listen`] does, handing the paths that arrive to `deliver`.
+fn listen_with(data_dir: &Path, deliver: impl Fn(Vec<PathBuf>) + Send + 'static) {
     let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else {
         return;
     };
@@ -312,25 +317,22 @@ mod tests {
             !forward(&dir, &[PathBuf::from("/a.jpg")]),
             "nothing running"
         );
-        listen(&dir);
+        // A channel of its own rather than the shared inbox, which the app's
+        // tests running beside this one take from.
+        let (sent, arrived) = std::sync::mpsc::channel();
+        listen_with(&dir, move |paths| {
+            let _ = sent.send(paths);
+        });
         let photo = std::env::temp_dir().join("beach.jpg");
         assert!(forward(&dir, std::slice::from_ref(&photo)));
-        let mut got = Vec::new();
-        for _ in 0..100 {
-            got = take();
-            if !got.is_empty() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let got = arrived.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(got, [photo]);
 
         // A launch that doesn't know the secret is turned away.
         let (port, _) = read_instance(&dir).unwrap();
         std::fs::write(dir.join(INSTANCE_FILE), format!("{port} wrong\n")).unwrap();
         assert!(!forward(&dir, &[PathBuf::from("/b.jpg")]));
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(take().is_empty());
+        assert!(arrived.recv_timeout(Duration::from_millis(100)).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

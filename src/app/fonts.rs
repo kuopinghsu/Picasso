@@ -222,13 +222,38 @@ impl Fonts {
     /// families: its font, its bold face, then the interface's.
     fn definitions(&self) -> FontDefinitions {
         let mut fonts = FontDefinitions::default();
+        let symbols = fonts
+            .families
+            .get(&FontFamily::Proportional)
+            .cloned()
+            .unwrap_or_default();
+        fonts
+            .families
+            .insert(FontFamily::Name(theme::SYMBOLS.into()), symbols);
         let ui_family = self.ui_family();
-        if let Some(name) = load(&mut fonts, ui_family, 400) {
-            fonts
-                .families
-                .entry(FontFamily::Proportional)
-                .or_default()
-                .insert(0, name);
+        // The interface font, then the language's own font for Chinese
+        // characters, ahead of those found for other text later: the
+        // system's lookup takes its first CJK font, which on Linux is
+        // often the Japanese one.
+        let han = crate::i18n::current()
+            .han_families()
+            .iter()
+            .find_map(|family| load(&mut fonts, family, 400));
+        let ui = load(&mut fonts, ui_family, 400);
+        // A desktop font with Chinese characters of its own, such as
+        // Windows' in Chinese, would draw Japanese in Chinese forms, so
+        // the language's font goes first, as on a desktop in that language.
+        let han_first = self.ui.family.is_empty()
+            && ui
+                .as_ref()
+                .and_then(|name| fonts.font_data.get(name))
+                .is_some_and(|data| has_char(data, '一'));
+        let order = if han_first { [han, ui] } else { [ui, han] };
+        let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
+        for name in order.into_iter().rev().flatten() {
+            if !proportional.contains(&name) {
+                proportional.insert(0, name);
+            }
         }
         let interface = fonts
             .families
@@ -254,6 +279,13 @@ impl Fonts {
     }
 }
 
+/// Whether the face in `data` has a glyph for `c`.
+fn has_char(data: &FontData, c: char) -> bool {
+    use ab_glyph::Font as _;
+    ab_glyph::FontRef::try_from_slice_and_index(data.bytes(), data.index)
+        .is_ok_and(|font| font.glyph_id(c).0 != 0)
+}
+
 /// Adds the face of `family` nearest to `weight` to `fonts` and names it;
 /// for a bold one, only a face at least semibold, as a variable font's
 /// regular face takes its weight from the text itself.
@@ -266,7 +298,7 @@ fn load(fonts: &mut FontDefinitions, family: &str, weight: u16) -> Option<String
     fonts
         .font_data
         .entry(name.clone())
-        .or_insert_with(|| Arc::new(FontData::from_blob(Arc::new(face.bytes), face.index)));
+        .or_insert_with(|| Arc::new(FontData::from_blob(face.bytes, face.index)));
     Some(name)
 }
 

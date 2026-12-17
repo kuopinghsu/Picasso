@@ -1939,6 +1939,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "geometry-rs"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "794fbaf8ce24464265e001a7a1dc819e401a303127c0cb714538e21ebe077c77"
+dependencies = [
+ "rtree_rs",
+]
+
+[[package]]
 name = "gethostname"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4200,6 +4209,7 @@ dependencies = [
  "keyring",
  "libc",
  "machine-uid",
+ "memmap2",
  "notify",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
@@ -4215,6 +4225,7 @@ dependencies = [
  "sys-locale",
  "tiny-skia",
  "trash",
+ "tzf-rs",
  "ureq",
  "windows-sys 0.59.0",
  "winresource",
@@ -4378,6 +4389,12 @@ checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
 dependencies = [
  "zerocopy",
 ]
+
+[[package]]
+name = "pqueue"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2145d14f09d5fc7fe7134b556146599c2929af5b1f1e3a0ecc9d582a9b85e4d"
 
 [[package]]
 name = "presser"
@@ -4744,6 +4761,15 @@ checksum = "c51c9ae4df8a7fba42103df5c621fa3c37eccf3a3c650879e90fc48b11cc192c"
 dependencies = [
  "hashbrown 0.16.1",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rtree_rs"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7787960e978c1c675fd6b8eb7d56b9c7162aec55c41d368add6f3ff39251b96e"
+dependencies = [
+ "pqueue",
 ]
 
 [[package]]
@@ -5637,6 +5663,23 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "tzf-dist"
+version = "0.0.2026-f-fix1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b92f19933440988bf380b11c2bf097c11d26e8dd4ffc145a2f4b2600f193859"
+
+[[package]]
+name = "tzf-rs"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f20ad5b1f4e2eb44bdae960464f345b5890d3b0963bd3cfca0250de7eac9e3f2"
+dependencies = [
+ "geometry-rs",
+ "rustc-hash 2.1.3",
+ "tzf-dist",
+]
 
 [[package]]
 name = "uds_windows"

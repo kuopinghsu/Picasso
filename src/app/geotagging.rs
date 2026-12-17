@@ -195,7 +195,7 @@ impl PicassoApp {
         let offset = dialog.offset.trim();
         let zone_ok = offset.is_empty() || parse_utc_offset(offset).is_some();
         let response = egui::Modal::new(egui::Id::unique("geotag")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(540.0);
+            ui.set_width(theme::scaled(540.0));
             about::title_bar(ui, &self.logo, tr("Geotag from GPS track"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
@@ -209,8 +209,8 @@ impl PicassoApp {
                 ui.add_enabled_ui(editable, |ui| {
                     ui.label(RichText::new(tr("Places from")).strong());
                     ui.horizontal(|ui| {
-                        ui.radio_value(&mut dialog.from_photos, false, tr("GPS tracks"));
-                        ui.radio_value(&mut dialog.from_photos, true, tr("Photos that have GPS"));
+                        theme::radio_value(ui, &mut dialog.from_photos, false, tr("GPS tracks"));
+                        theme::radio_value(ui, &mut dialog.from_photos, true, tr("Photos that have GPS"));
                     });
                     if dialog.from_photos {
                         ui.label(
@@ -243,7 +243,7 @@ impl PicassoApp {
                     }
                     dialog.add_tracks(beside);
                     ui.label(RichText::new(tr("Camera time zone")).strong());
-                    ui.add(egui::TextEdit::singleline(&mut dialog.offset).desired_width(120.0).hint_text("+01:00"));
+                    ui.add(egui::TextEdit::singleline(&mut dialog.offset).desired_width(theme::scaled(120.0)).hint_text("+01:00"));
                     let note = if zone_ok {
                         RichText::new(tr(
                             "The camera clock's offset from UTC, such as +01:00. Add seconds for a clock that was off: +01:02:30. Leave it empty to use the offset each photo records, or this computer's time zone.",
@@ -357,7 +357,7 @@ fn tracks_list(ui: &mut egui::Ui, dialog: &mut GeotagDialog) {
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                ui.checkbox(used, name).on_hover_text(display_path(path));
+                theme::checkbox(ui, used, name).on_hover_text(display_path(path));
             }
         });
     if ui.button(tr("Add tracks…")).clicked() {

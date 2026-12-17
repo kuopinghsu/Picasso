@@ -5,7 +5,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec
 use crate::i18n::{tr, trf};
 use crate::photo_info::Histogram;
 use crate::types::{
-    displayed_size, folder_label, format_bytes, format_duration, format_timestamp, Photo,
+    displayed_size, folder_label, format_bytes, format_date_time_lines, format_duration, Photo,
 };
 use crate::video::Player;
 
@@ -41,9 +41,9 @@ impl PicassoApp {
         let controls_h = if self.video.is_some() { 44.0 } else { 0.0 };
         let editing = self.editing && !slideshow;
         let side_w = if editing {
-            300.0
+            super::editor_panel::panel_width()
         } else if self.show_info && !slideshow {
-            280.0
+            theme::scaled(280.0)
         } else {
             0.0
         };
@@ -156,7 +156,7 @@ impl PicassoApp {
                         ui.spacing_mut().slider_width = 80.0;
                         let mut volume = view.player.volume();
                         if ui
-                            .add(egui::Slider::new(&mut volume, 0.0..=1.0).show_value(false))
+                            .add(theme::slider(&mut volume, 0.0..=1.0).show_value(false))
                             .changed()
                         {
                             view.player.set_volume(volume);
@@ -196,29 +196,7 @@ impl PicassoApp {
                 ui.add_space(6.0);
                 let heading = self.viewer_heading();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let dark = theme::is_dark();
-                    let tip = if self.scheme_showing() {
-                        "Take the colors, and the light or dark appearance, from the KDE Plasma color scheme, and follow it when it changes"
-                    } else if dark {
-                        "Switch to the light theme"
-                    } else {
-                        "Switch to the dark theme"
-                    };
-                    let toggle = ui.button("     ");
-                    theme::paint_theme_icon(
-                        ui.painter(),
-                        toggle.rect.center(),
-                        !dark,
-                        theme::text(),
-                    );
-                    if toggle.on_hover_text(tr(tip)).clicked() {
-                        self.toggle_theme(ui.ctx());
-                    }
-                    let help = ui.button("     ");
-                    theme::paint_help_icon(ui.painter(), help.rect.center(), theme::text());
-                    if help.on_hover_text(tr("Help & Shortcuts (F1)")).clicked() {
-                        self.modal = super::Modal::Help;
-                    }
+                    self.app_buttons(ui);
                     self.viewer_more_menu(ui);
                     if ui
                         .button(tr(if slideshow {
@@ -293,12 +271,11 @@ impl PicassoApp {
                         .get(self.viewer_index)
                         .map(|p| p.starred)
                         .unwrap_or(false);
-                    let star =
-                        egui::RichText::new(if starred { "★" } else { "☆" }).color(if starred {
-                            theme::star()
-                        } else {
-                            theme::text()
-                        });
+                    let star = theme::symbol(if starred { "★" } else { "☆" }).color(if starred {
+                        theme::star()
+                    } else {
+                        theme::text()
+                    });
                     if ui
                         .button(star)
                         .on_hover_text(tr("Add/Remove Star"))
@@ -321,7 +298,7 @@ impl PicassoApp {
                         }
                         let mut interval = self.slideshow_interval;
                         let response = ui.add(
-                            egui::Slider::new(&mut interval, 1.0..=15.0)
+                            theme::slider(&mut interval, 1.0..=15.0)
                                 .suffix(" s")
                                 .fixed_decimals(0),
                         );
@@ -681,14 +658,14 @@ impl PicassoApp {
             .inner_margin(theme::PANEL_MARGIN);
         frame.show(ui, |ui| {
             ui.set_min_size(Vec2::new(256.0, height - 24.0));
-            ui.set_max_width(256.0);
+            ui.set_max_width(theme::scaled(256.0));
             // The details scroll; the actions stay pinned at the bottom. The
             // bar always shown, so they keep one width from photo to photo.
             egui::ScrollArea::vertical()
                 .id_salt("info-panel")
                 .auto_shrink([false, false])
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
-                .max_height((height - 24.0 - super::side::ACTION_BAR).max(80.0))
+                .max_height((height - 24.0 - super::side::action_bar(ui)).max(80.0))
                 .show(ui, |ui| {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                         self.info_contents(ui)
@@ -713,7 +690,7 @@ impl PicassoApp {
         let (w, h) = displayed_size(&photo);
         let mut rows = vec![
             ("File", photo.filename.clone()),
-            ("Taken", format_timestamp(photo.taken_at)),
+            ("Taken", format_date_time_lines(photo.taken_at)),
             (
                 "Size",
                 format!(
@@ -725,7 +702,7 @@ impl PicassoApp {
             ),
         ];
         if photo.modified_at != photo.taken_at {
-            rows.insert(2, ("Modified", format_timestamp(photo.modified_at)));
+            rows.insert(2, ("Modified", format_date_time_lines(photo.modified_at)));
         }
         if photo.rotation != 0 {
             rows.push((
@@ -855,7 +832,7 @@ impl PicassoApp {
                         );
                     }
                     if response.clicked() {
-                        self.set_index(index, true);
+                        self.set_index(index, self.slideshow.is_some());
                     }
                 }
             });
@@ -1162,6 +1139,17 @@ pub(super) fn paint_histogram(ui: &mut egui::Ui, histogram: &Histogram) {
             &format!("{:.1}", highlights * 100.0),
         ],
     );
+    // Shadows above highlights where the two don't fit on one line.
+    let font = theme::font(11.0);
+    let wide = ui
+        .fonts_mut(|fonts| fonts.layout_no_wrap(summary.clone(), font, Color32::PLACEHOLDER))
+        .size()
+        .x;
+    let summary = if wide > ui.available_width() {
+        summary.replacen("   ", "\n", 1)
+    } else {
+        summary
+    };
     ui.label(
         egui::RichText::new(summary)
             .color(theme::muted())

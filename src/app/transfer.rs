@@ -113,7 +113,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("transfer-clash"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(460.0);
+                ui.set_width(theme::scaled(460.0));
                 about::title_bar(ui, &self.logo, tr("Files with the same name"), &mut close);
                 egui::Frame::new()
                     .inner_margin(theme::DIALOG_MARGIN)
@@ -137,17 +137,24 @@ impl PicassoApp {
                                     ui.label(name);
                                 }
                             });
-                        ui.radio_value(
+                        theme::radio_value(
+                            ui,
                             &mut dialog.choice,
                             Clash::KeepBoth,
                             tr("Keep both, adding a number to the new name"),
                         );
-                        ui.radio_value(
+                        theme::radio_value(
+                            ui,
                             &mut dialog.choice,
                             Clash::Replace,
                             tr("Replace the files in the folder"),
                         );
-                        ui.radio_value(&mut dialog.choice, Clash::Skip, tr("Skip these files"));
+                        theme::radio_value(
+                            ui,
+                            &mut dialog.choice,
+                            Clash::Skip,
+                            tr("Skip these files"),
+                        );
                         theme::dialog_actions(ui, "transfer-actions", |ui| {
                             if ui.button(tr("Cancel")).clicked() {
                                 close = true;

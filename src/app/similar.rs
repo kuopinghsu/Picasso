@@ -150,7 +150,7 @@ impl PicassoApp {
         let mut stop = false;
         let mut pick: Option<Vec<i64>> = None;
         let response = egui::Modal::new(egui::Id::unique("similar-photos")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(620.0);
+            ui.set_width(theme::scaled(620.0));
             about::title_bar(ui, &self.logo, tr("Similar photos"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
@@ -178,7 +178,7 @@ impl PicassoApp {
                     ui.add_space(16.0);
                     ui.label(tr("Alike"));
                     // Fewer differing bits is stricter; the slider reads from strict to loose.
-                    ui.add(egui::Slider::new(&mut scan.distance, 2..=24).show_value(false).text(tr("loose")))
+                    ui.add(theme::slider(&mut scan.distance, 2..=24).show_value(false).text(tr("loose")))
                         .on_hover_text(tr("How alike photos of a group must look: left only near copies, right more of a scene"));
                 });
                 let groups = burst::group(shots, scan.window, scan.distance);
@@ -220,9 +220,9 @@ impl PicassoApp {
         photos: &HashMap<i64, Photo>,
     ) -> Option<Vec<i64>> {
         let mut pick = None;
-        let size = Vec2::new(ui.available_width(), 56.0);
+        let size = Vec2::new(ui.available_width(), 0.0);
         ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
-            ui.set_min_size(size);
+            ui.set_min_width(size.x);
             if ui
                 .button(tr("Select"))
                 .on_hover_text(tr("Select these photos in the grid"))
@@ -230,49 +230,60 @@ impl PicassoApp {
             {
                 pick = Some(group.to_vec());
             }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                for id in group.iter().take(SHOWN) {
-                    let Some(photo) = photos.get(id) else {
-                        continue;
-                    };
-                    self.ensure_thumb(photo.id, &photo.path);
-                    let (rect, response) =
-                        ui.allocate_exact_size(Vec2::new(54.0, 40.0), egui::Sense::hover());
-                    match self.thumb_texture(photo.id) {
-                        Some((texture, w, h)) => theme::paint_image_rounded(
-                            ui.painter(),
-                            &texture,
-                            rect,
-                            theme::cover_uv(w, h),
-                            photo.rotation,
-                            f32::from(theme::SMALL_THUMB_RADIUS),
-                        ),
-                        None => {
-                            ui.painter().rect_filled(
-                                rect,
-                                theme::SMALL_THUMB_RADIUS,
-                                theme::placeholder(),
-                            );
-                        }
-                    }
-                    response.on_hover_text(&photo.filename);
-                }
-                if group.len() > SHOWN {
-                    ui.label(
-                        RichText::new(format!("+{}", group.len() - SHOWN)).color(theme::muted()),
-                    );
-                }
-                ui.add_space(6.0);
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                // How many and when above the photos, cut short rather
+                // than running under Select.
                 let first = group
                     .first()
                     .and_then(|id| photos.get(id))
                     .map_or(0, |photo| photo.taken_at);
-                let when = crate::types::format_timestamp(first);
-                ui.label(
-                    RichText::new(format!("{} · {when}", trf("{} photos", &[&group.len()])))
-                        .size(theme::px(12.5))
-                        .color(theme::muted()),
+                let when = crate::types::format_date(first);
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(format!("{} · {when}", trf("{} photos", &[&group.len()])))
+                            .size(theme::px(12.5))
+                            .color(theme::muted()),
+                    )
+                    .truncate(),
                 );
+                ui.horizontal(|ui| {
+                    // As many photos as fit beside the count of the rest.
+                    let thumb = Vec2::new(54.0, 40.0);
+                    let step = thumb.x + ui.spacing().item_spacing.x;
+                    let room = ((ui.available_width() - theme::scaled(36.0)) / step).floor();
+                    let shown = (room.max(1.0) as usize).min(SHOWN);
+                    for id in group.iter().take(shown) {
+                        let Some(photo) = photos.get(id) else {
+                            continue;
+                        };
+                        self.ensure_thumb(photo.id, &photo.path);
+                        let (rect, response) = ui.allocate_exact_size(thumb, egui::Sense::hover());
+                        match self.thumb_texture(photo.id) {
+                            Some((texture, w, h)) => theme::paint_image_rounded(
+                                ui.painter(),
+                                &texture,
+                                rect,
+                                theme::cover_uv(w, h),
+                                photo.rotation,
+                                f32::from(theme::SMALL_THUMB_RADIUS),
+                            ),
+                            None => {
+                                ui.painter().rect_filled(
+                                    rect,
+                                    theme::SMALL_THUMB_RADIUS,
+                                    theme::placeholder(),
+                                );
+                            }
+                        }
+                        response.on_hover_text(&photo.filename);
+                    }
+                    if group.len() > shown {
+                        ui.label(
+                            RichText::new(format!("+{}", group.len() - shown))
+                                .color(theme::muted()),
+                        );
+                    }
+                });
             });
         });
         ui.separator();

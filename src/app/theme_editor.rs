@@ -106,37 +106,52 @@ impl ThemeEditor {
 
     /// Shows the editor. The colors it edits show on every page at once,
     /// unless `kde` is on. Loading a theme takes over the preview.
-    pub(super) fn show(&mut self, ctx: &egui::Context, kde: bool) -> Outcome {
+    pub(super) fn show(
+        &mut self,
+        ctx: &egui::Context,
+        kde: bool,
+        logo: &egui::TextureHandle,
+    ) -> Outcome {
         self.kde_on = kde;
-        let mut open = true;
+        let mut close = false;
         let mut outcome = Outcome::Open;
         let id = egui::Id::unique("theme-editor");
         let shown = egui::Window::new(tr("Theme editor"))
             .id(id)
-            .open(&mut open)
             .collapsible(false)
+            // The same title bar and card as every other dialog. Without
+            // egui's own title bar, the window moves by dragging its
+            // background, the title bar included.
+            .title_bar(false)
+            .frame(super::about::dialog_frame())
             .resizable(true)
             .default_width(540.0)
             .default_height(640.0f32.min(ctx.content_rect().height() - 40.0))
             .max_height(ctx.content_rect().height() - 40.0)
-            .min_width(460.0)
+            .min_width(theme::scaled(460.0))
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
-            .show(ctx, |ui| outcome = self.contents(ui));
+            .show(ctx, |ui| {
+                let spacing = ui.spacing().item_spacing;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                super::about::title_bar(ui, logo, tr("Theme editor"), &mut close);
+                egui::Frame::new()
+                    .inner_margin(theme::DIALOG_MARGIN)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing = spacing;
+                        outcome = self.contents(ui);
+                    });
+            });
         let layer = shown.map(|shown| shown.response.layer_id);
         self.focused = ctx
             .memory(|memory| memory.focused())
             .and_then(|focused| ctx.read_response(focused))
             .is_some_and(|response| Some(response.layer_id) == layer);
-        // The title bar moves the window; it says so for screen readers.
-        ctx.accesskit_node_builder(id.with("__title_click"), |node| {
-            node.set_label(tr("Theme editor"));
-        });
         // A loaded theme takes over the preview for the rest of the session.
         if !kde || self.preview_loaded {
             theme::set_custom(ctx, &self.light_theme, &self.dark_theme);
         }
-        if !open {
+        if close {
             // Closing the window keeps the colors, as Done does.
             return Outcome::Done;
         }
@@ -152,7 +167,7 @@ impl ThemeEditor {
                 .add(
                     egui::TextEdit::singleline(&mut name)
                         .hint_text(tr("Untitled theme"))
-                        .desired_width(200.0),
+                        .desired_width(theme::scaled(200.0)),
                 )
                 .changed();
             if changed {
@@ -364,7 +379,12 @@ impl ThemeEditor {
             edit = edit.text_color(theme::danger());
         }
         let label = tr(theme_file::label(key));
-        let response = ui.add_sized([84.0, 24.0], edit).on_hover_text(label);
+        let response = ui
+            .add_sized(
+                [theme::scaled(84.0), ui.spacing().interact_size.y.max(24.0)],
+                edit,
+            )
+            .on_hover_text(label);
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_label(label));
         if response.changed() {
@@ -389,7 +409,7 @@ impl ThemeEditor {
         let response = egui::ComboBox::from_id_salt("theme-presets")
             .selected_text(tr("Themes"))
             .height(460.0)
-            .width(120.0)
+            .width(theme::scaled(120.0))
             .show_ui(ui, |ui| {
                 ui.label(RichText::new(tr("Ready-made themes")).color(theme::muted()));
                 for (i, preset) in self.presets.iter().enumerate() {
@@ -683,6 +703,12 @@ fn theme_entry(
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// Text of the sample at `classic` points, kept small at large interface
+/// sizes as the sample keeps its size.
+fn mini_font(classic: f32) -> FontId {
+    FontId::proportional(classic * theme::ui_scale().min(1.0))
+}
+
 /// A small sample of the library in the colors of `p`: the header with a
 /// primary button, the side panel with a selected folder and a hovered
 /// album, photos on the page, one of them selected, a Statistics chart in
@@ -691,8 +717,8 @@ fn theme_entry(
 fn preview(ui: &egui::Ui, rect: Rect, p: &Palette) {
     let width = rect.width();
     let painter = ui.painter_at(rect);
-    let small = theme::font(11.0);
-    let body = theme::font(12.0);
+    let small = mini_font(11.0);
+    let body = mini_font(12.0);
     painter.rect_filled(rect, 6, p.bg);
     let header = Rect::from_min_size(rect.min, Vec2::new(width, 26.0));
     painter.rect_filled(
@@ -834,7 +860,7 @@ fn preview(ui: &egui::Ui, rect: Rect, p: &Palette) {
         photo.left_top() + Vec2::new(3.0, 2.0),
         egui::Align2::LEFT_TOP,
         "★",
-        theme::font(11.0),
+        mini_font(11.0),
         p.star,
     );
 
@@ -955,8 +981,9 @@ mod tests {
         let mut editor = ThemeEditor::new(CustomTheme::default(), CustomTheme::default(), true);
         editor.load_preset(0);
         let mut outcome = Outcome::Open;
+        let logo = theme::load_logo(&ctx);
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            outcome = editor.show(ui.ctx(), false);
+            outcome = editor.show(ui.ctx(), false, &logo);
         });
         output.textures_delta.clear();
         assert_eq!(outcome, Outcome::Open);
@@ -1022,7 +1049,7 @@ mod tests {
                 ..Default::default()
             },
             |ui| {
-                ui.set_width(540.0);
+                ui.set_width(theme::scaled(540.0));
                 editor.contents(ui);
             },
         );

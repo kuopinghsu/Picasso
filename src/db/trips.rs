@@ -590,6 +590,33 @@ impl Database {
         )
     }
 
+    /// Where these photos were taken, as latitude and longitude: the place
+    /// they were pinned to, or else their GPS position. Photos with neither
+    /// are left out.
+    pub fn photo_positions(&self, photo_ids: &[i64]) -> Vec<(f64, f64)> {
+        let Ok(mut statement) = self.conn.prepare(
+            "SELECT CASE WHEN pin_lat IS NOT NULL AND pin_lon IS NOT NULL THEN pin_lat ELSE gps_lat END,
+                    CASE WHEN pin_lat IS NOT NULL AND pin_lon IS NOT NULL THEN pin_lon ELSE gps_lon END
+             FROM photos WHERE id = ?1",
+        ) else {
+            return Vec::new();
+        };
+        photo_ids
+            .iter()
+            .filter_map(|id| {
+                statement
+                    .query_row([id], |row| {
+                        Ok((row.get::<_, Option<f64>>(0)?, row.get::<_, Option<f64>>(1)?))
+                    })
+                    .ok()
+            })
+            .filter_map(|position| match position {
+                (Some(lat), Some(lon)) => Some((lat, lon)),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// What [`Database::add_to_trip`] would do with these photos.
     pub fn preview_add_to_trip(&self, trip_id: i64, photo_ids: &[i64]) -> AddPreview {
         let mut preview = AddPreview::default();

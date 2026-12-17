@@ -162,7 +162,7 @@ impl PicassoApp {
         let mut again = false;
         let mut action = None;
         let response = egui::Modal::new(egui::Id::unique("duplicates")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(760.0);
+            ui.set_width(theme::scaled(760.0));
             about::title_bar(ui, &self.logo, tr("Duplicate files"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 let Some(groups) = &scan.groups else {

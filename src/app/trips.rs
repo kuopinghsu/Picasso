@@ -15,6 +15,7 @@ use crate::trip::{
     shift_cameras, suggest_trips, AddPreview, DayFilter, DaySource, DaySuggestion, Member,
     MemberQuery, PlaceSuggestion, ResourceKind, Review, Shot, Story, StoryFilter, Trip,
     TripCandidate, TripDay, TripDraft, TripImpact, TripPlace, TripQuery, TripResource, TripTrack,
+    TripZone,
 };
 use crate::types::{format_day, Nav, Photo};
 
@@ -170,6 +171,14 @@ pub(super) struct TripDialog {
     photos: Vec<i64>,
     preview: AddPreview,
     error: String,
+}
+
+#[cfg(test)]
+impl TripDialog {
+    /// The time zone, first and last day the dialog starts with.
+    pub(super) fn zone_and_days(&self) -> (&str, &str, &str) {
+        (&self.zone, &self.first_day, &self.last_day)
+    }
 }
 
 /// Library photos grouped by when they were taken, each group offered as a
@@ -433,7 +442,7 @@ impl PicassoApp {
                 self.import_trip_package(ui.ctx());
             }
             ui.add_space(8.0);
-            ui.checkbox(&mut self.show_archived_trips, tr("Archived trips"));
+            theme::checkbox(ui, &mut self.show_archived_trips, tr("Archived trips"));
             if !query.search.is_empty() {
                 ui.label(RichText::new(trf("{} found", &[&trips.len()])).size(theme::px(13.0)).color(theme::muted()));
             }
@@ -924,9 +933,11 @@ impl PicassoApp {
                 let current = days
                     .iter()
                     .position(|day| filter.day == DayFilter::Day(day.id));
-                let previous = ui.add_enabled(
+                let previous = theme::icon_button(
+                    ui,
+                    theme::Icon::Previous,
                     current.is_some_and(|index| index > 0),
-                    egui::Button::new("◀"),
+                    false,
                 );
                 if theme::named(previous, tr("Previous day")).clicked() {
                     if let Some(index) = current {
@@ -949,9 +960,11 @@ impl PicassoApp {
                         }
                     });
                 theme::name_picker(&picker.response, tr("Days"), shown);
-                let next = ui.add_enabled(
+                let next = theme::icon_button(
+                    ui,
+                    theme::Icon::Next,
                     current.is_none_or(|index| index + 1 < days.len()),
-                    egui::Button::new("▶"),
+                    false,
                 );
                 if theme::named(next, tr("Next day")).clicked() {
                     filter.day = DayFilter::Day(days[current.map_or(0, |index| index + 1)].id);
@@ -1217,7 +1230,7 @@ impl PicassoApp {
                 ui.label(tr("Dates"));
                 let readable = date_range(ui, "new-story-dates", &mut dialog.dates, span.map(|span| span.0)).is_some();
                 ui.add_space(4.0);
-                ui.checkbox(&mut dialog.photos, tr("Start with their photos"));
+                theme::checkbox(ui, &mut dialog.photos, tr("Start with their photos"));
                 let hint = if dialog.photos {
                     tr("A heading for each day and its photos in order, to write around. Videos are left out.")
                 } else {
@@ -1602,7 +1615,7 @@ impl PicassoApp {
                     for member in &members {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
-                                ui.set_width(430.0);
+                                ui.set_width(theme::scaled(430.0));
                                 ui.label(&member.filename);
                                 ui.label(RichText::new(&member.path).size(theme::px(12.0)).color(theme::muted()));
                             });
@@ -2254,7 +2267,7 @@ impl PicassoApp {
                 ui.label(tr("Notes"));
                 ui.add(egui::TextEdit::multiline(&mut resource.notes).desired_rows(3).desired_width(f32::INFINITY));
                 ui.add_space(4.0);
-                ui.checkbox(&mut resource.publish, tr("May be published"));
+                theme::checkbox(ui, &mut resource.publish, tr("May be published"));
                 let privacy = if resource.publish {
                     tr("Allowed: a Story or post you publish may show its title, notes, and link. Files are never uploaded.")
                 } else {
@@ -2478,6 +2491,32 @@ impl PicassoApp {
         });
     }
 
+    /// The new-trip dialog for a group Suggest trips found, started with its
+    /// dates, main folder and, from where its photos were taken, time zone.
+    pub(super) fn create_suggested_trip(&mut self, candidate: &TripCandidate) {
+        self.open_new_trip(candidate.photos.clone());
+        // Where its photos were taken gives the time zone.
+        let zone = TripZone::of_positions(&self.db.photo_positions(&candidate.photos));
+        // The group's dates and main folder start the dialog, to change there.
+        // A photo's time is its camera clock read as this computer's time,
+        // so reading it back the same way gives the clock's own date.
+        if let Modal::Trip(trip) = &mut self.modal {
+            let day = |at: i64| {
+                Local
+                    .timestamp_opt(at, 0)
+                    .single()
+                    .map(|at| at.date_naive().to_string())
+                    .unwrap_or_default()
+            };
+            if let Some(zone) = &zone {
+                trip.zone = zone.code();
+            }
+            trip.first_day = day(candidate.first);
+            trip.last_day = day(candidate.last);
+            trip.title = candidate.folders.first().cloned().unwrap_or_default();
+        }
+    }
+
     pub(super) fn open_suggest_trips(&mut self) {
         let shots = self.db.trip_shots();
         let mut cameras: Vec<(String, usize, i32)> = Vec::new();
@@ -2521,7 +2560,7 @@ impl PicassoApp {
         let mut create: Option<TripCandidate> = None;
         let response = egui::Modal::new(egui::Id::unique("suggest-trips")).frame(about::dialog_frame()).show(ctx, |ui| {
             ui.set_width(WIDE_DIALOG);
-            ui.set_max_width(560.0);
+            ui.set_max_width(theme::scaled(560.0));
             about::title_bar(ui, &self.logo, tr("Suggest trips"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
@@ -2535,9 +2574,9 @@ impl PicassoApp {
                     changed |= ui.add(egui::DragValue::new(&mut dialog.min_photos).range(1..=1000)).changed();
                     ui.label(tr("photos"));
                 });
-                changed |= ui.radio_value(&mut dialog.ranged, false, tr("All dates")).changed();
+                changed |= theme::radio_value(ui, &mut dialog.ranged, false, tr("All dates")).changed();
                 ui.horizontal(|ui| {
-                    changed |= ui.radio_value(&mut dialog.ranged, true, tr("Taken from")).changed();
+                    changed |= theme::radio_value(ui, &mut dialog.ranged, true, tr("Taken from")).changed();
                     let before = (dialog.from.clone(), dialog.to.clone());
                     date_field(ui, "suggest-from", &mut dialog.from, "2025-07-01");
                     ui.label(tr("to"));
@@ -2549,7 +2588,7 @@ impl PicassoApp {
                         changed = true;
                     }
                 });
-                changed |= ui.checkbox(&mut dialog.skip_in_trip, tr("Leave out photos already in a trip")).changed();
+                changed |= theme::checkbox(ui, &mut dialog.skip_in_trip, tr("Leave out photos already in a trip")).changed();
                 egui::CollapsingHeader::new(tr("Camera clocks")).id_salt("suggest-clocks").show(ui, |ui| {
                     ui.add(egui::Label::new(RichText::new(tr("Move a camera whose clock was off. This changes only how photos are grouped here, never the photos.")).color(theme::muted())).wrap());
                     egui::ScrollArea::vertical().id_salt("suggest-clock-list").max_height(140.0).show(ui, |ui| {
@@ -2614,20 +2653,7 @@ impl PicassoApp {
             });
         });
         if let Some(candidate) = create {
-            self.open_new_trip(candidate.photos.clone());
-            // The group's dates and main folder start the dialog, to change there.
-            if let Modal::Trip(trip) = &mut self.modal {
-                let day = |at: i64| {
-                    Local
-                        .timestamp_opt(at, 0)
-                        .single()
-                        .map(|at| at.date_naive().to_string())
-                        .unwrap_or_default()
-                };
-                trip.first_day = day(candidate.first);
-                trip.last_day = day(candidate.last);
-                trip.title = candidate.folders.first().cloned().unwrap_or_default();
-            }
+            self.create_suggested_trip(&candidate);
             return;
         }
         if close || response.should_close() {
@@ -2655,6 +2681,51 @@ impl PicassoApp {
             preview: AddPreview::default(),
             error: String::new(),
         });
+    }
+
+    /// Opens one of the Trip's dialogs for a picture of it
+    /// ([`super::screenshot`]): `edittrip`, `deletetrip`, `tripday`,
+    /// `tripplace` or `tripresource`. False if the Trip has nothing to show in it.
+    pub(super) fn screenshot_trip_dialog(&mut self, view: &str, trip_id: i64) -> bool {
+        match view {
+            "edittrip" => self.open_edit_trip(trip_id),
+            "deletetrip" => self.open_delete_trip(trip_id),
+            "tripday" => {
+                let Some(day) = self.db.trip_days(trip_id).into_iter().next() else {
+                    return false;
+                };
+                self.modal = Modal::DayDetails(DayDialog {
+                    day_id: day.id,
+                    date: day.day.map(|day| day.to_string()).unwrap_or_default(),
+                    title: day.title,
+                    notes: day.notes,
+                    error: String::new(),
+                });
+            }
+            "tripplace" => {
+                let Some(place) = self.db.trip_places(trip_id).into_iter().next() else {
+                    return false;
+                };
+                self.modal = Modal::PlaceDetails(PlaceDialog {
+                    place_id: place.id,
+                    name: place.name,
+                    local_name: place.local_name,
+                    notes: place.notes,
+                    position: (place.lat, place.lon),
+                    looking_up: false,
+                    error: String::new(),
+                });
+            }
+            "tripresource" => {
+                self.modal = Modal::Resource(ResourceDialog {
+                    trip_id,
+                    resource: TripResource::default(),
+                    error: String::new(),
+                });
+            }
+            _ => return false,
+        }
+        !matches!(self.modal, Modal::None)
     }
 
     fn open_delete_trip(&mut self, trip_id: i64) {
@@ -2692,7 +2763,7 @@ impl PicassoApp {
                 ui.add_space(4.0);
                 ui.label(tr("Time zone"));
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut dialog.zone).hint_text("+08:00").desired_width(160.0));
+                    ui.add(egui::TextEdit::singleline(&mut dialog.zone).hint_text("+08:00").desired_width(theme::scaled(160.0)));
                     let here = crate::geotag::local_offset();
                     if ui.button(trf("Use this computer's ({})", &[&here])).clicked() {
                         dialog.zone = here;
@@ -2703,7 +2774,7 @@ impl PicassoApp {
                         .size(theme::px(12.0))
                         .color(theme::muted()),
                 );
-                ui.checkbox(&mut dialog.trip_time, tr("Cameras that record no time zone were set to this one"))
+                theme::checkbox(ui, &mut dialog.trip_time, tr("Cameras that record no time zone were set to this one"))
                     .on_hover_text(tr("Many cameras keep local time without saying which. Turn this on if you set their clocks to the trip's time; otherwise their photos wait for review."));
                 ui.add_space(4.0);
                 ui.label(tr("Destination"));
@@ -3274,11 +3345,21 @@ fn date_field_from(
 ) -> bool {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
+        // Wide enough for a date, or for the hint naming the field where
+        // that is longer, as "Ultimo giorno".
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let hint_width =
+            ui.fonts_mut(|fonts| {
+                fonts.layout_no_wrap(hint.to_owned(), font, egui::Color32::PLACEHOLDER)
+            })
+            .size()
+            .x + 2.0 * ui.spacing().button_padding.x
+                + 2.0;
         let typing = ui
             .add(
                 egui::TextEdit::singleline(text)
                     .hint_text(hint)
-                    .desired_width(96.0),
+                    .desired_width(theme::scaled(96.0).max(hint_width)),
             )
             .has_focus();
         let button = theme::named(ui.add(egui::Button::new("    ")), tr("Choose a date"));

@@ -304,7 +304,7 @@ impl eframe::App for Recovery {
                 ui.vertical_centered(|ui| {
                     ui.add_space((ui.available_height() - 520.0).max(16.0) / 2.0);
                     about::dialog_frame().show(ui, |ui| {
-                        ui.set_width(560.0);
+                        ui.set_width(theme::scaled(560.0));
                         let mut close = false;
                         about::title_bar(ui, &self.logo, "Picasso", &mut close);
                         if close && self.replacing.is_none() {

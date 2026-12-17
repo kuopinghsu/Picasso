@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use eframe::egui::{self, Color32, Key, Margin, Modifiers, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Key, Margin, Modifiers, RichText, Stroke, Vec2};
 
 use crate::i18n::{tr, trf};
 
@@ -95,6 +95,7 @@ const KEYBOARD: &[Section] = &[
             (&["Y"], "Before and after side by side"),
             (&["Shift+Y"], "Before and after split view"),
             (&["J"], "Show clipped highlights and shadows"),
+            (&["Shift+A"], "Auto adjust"),
             (&["C"], "Crop & straighten"),
             (&["T"], "Transform with four corners"),
             (&["Enter"], "Finish cropping"),
@@ -180,34 +181,49 @@ const MOUSE: &[Section] = &[
     ),
 ];
 
-const KEYS: f32 = 170.0;
-const ACTION: f32 = 220.0;
+const KEYS_WIDTH: f32 = 170.0;
+const ACTION_WIDTH: f32 = 250.0;
 const GAP: f32 = 12.0;
 const PANEL_MARGIN: i8 = theme::CARD_MARGIN.left;
 /// Outer width of one panel, including its margin and outline.
-const PANEL: f32 = KEYS + GAP + ACTION + 2.0 * PANEL_MARGIN as f32 + 2.0;
+/// Width of the keys column, grown with bigger text.
+fn keys_width() -> f32 {
+    theme::scaled(KEYS_WIDTH)
+}
+
+/// Width of the actions column, grown with bigger text.
+fn action_width() -> f32 {
+    theme::scaled(ACTION_WIDTH)
+}
+
+/// Width of one panel of shortcuts.
+fn panel_width() -> f32 {
+    keys_width() + GAP + action_width() + 2.0 * PANEL_MARGIN as f32 + 2.0
+}
 
 /// Draws the dialog with `library`, the folder holding the database, at the
 /// bottom. Returns true once it should close.
-pub(super) fn show(ctx: &egui::Context, library: &Path) -> bool {
+pub(super) fn show(ctx: &egui::Context, library: &Path, logo: &egui::TextureHandle) -> bool {
     let mut close = ctx.input_mut(|input| {
         input.consume_key(Modifiers::NONE, Key::F1)
             || input.consume_key(Modifiers::NONE, Key::Questionmark)
     });
     let screen = ctx.content_rect();
-    let side_by_side = screen.width() >= 2.0 * PANEL + GAP + 120.0;
+    let side_by_side = screen.width() >= 2.0 * panel_width() + GAP + 120.0;
     let content = if side_by_side {
-        2.0 * PANEL + GAP
+        2.0 * panel_width() + GAP
     } else {
-        PANEL
+        panel_width()
     };
     let max_height = (screen.height() - 140.0).max(200.0);
     let response = egui::Modal::new(egui::Id::unique("help"))
         .frame(about::dialog_frame())
         .show(ctx, |ui| {
-            ui.set_width(content + 42.0);
+            // The panels, the margins around them, and the scroll bar, so
+            // the title bar spans the whole dialog.
+            ui.set_width(content + 42.0 + ui.spacing().scroll.allocated_width());
             ui.spacing_mut().item_spacing.y = 0.0;
-            title_bar(ui, tr("Help & Shortcuts"), &mut close);
+            about::title_bar(ui, logo, tr("Help & Shortcuts"), &mut close);
             egui::Frame::new()
                 .inner_margin(Margin {
                     left: 16,
@@ -250,67 +266,6 @@ pub(super) fn show(ctx: &egui::Context, library: &Path) -> bool {
 /// Size of a dialog's close button, in its title bar.
 pub(super) const CLOSE_SIZE: f32 = 28.0;
 
-/// Bold `title` and a close button that sets `close`, over a separator.
-/// Shared with the Settings dialog.
-pub(super) fn title_bar(ui: &mut egui::Ui, title: &str, close: &mut bool) {
-    egui::Frame::new()
-        .inner_margin(Margin {
-            left: 18,
-            right: 12,
-            top: 10,
-            bottom: 10,
-        })
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(title)
-                        .size(theme::px(15.0))
-                        .strong()
-                        .color(theme::text()),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if close_button(ui).on_hover_text(tr("Close")).clicked() {
-                        *close = true;
-                    }
-                });
-            });
-        });
-    ui.add(egui::Separator::default().spacing(0.0));
-}
-
-fn close_button(ui: &mut egui::Ui) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(CLOSE_SIZE), Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let hovered = response.hovered();
-    let painter = ui.painter();
-    let fill = if hovered {
-        theme::hover()
-    } else {
-        Color32::TRANSPARENT
-    };
-    painter.rect(
-        rect,
-        theme::RADIUS,
-        fill,
-        Stroke::new(1.0, theme::hairline()),
-        egui::StrokeKind::Inside,
-    );
-    let arm = 4.5;
-    let stroke = Stroke::new(
-        1.4,
-        if hovered {
-            theme::text()
-        } else {
-            theme::muted()
-        },
-    );
-    let c = rect.center();
-    painter.line_segment([c + Vec2::new(-arm, -arm), c + Vec2::new(arm, arm)], stroke);
-    painter.line_segment([c + Vec2::new(arm, -arm), c + Vec2::new(-arm, arm)], stroke);
-    response
-}
-
 /// Outlined box with an upper-case `title` and one block per section.
 fn panel(ui: &mut egui::Ui, title: &str, sections: &[Section], mouse: bool) {
     egui::Frame::new()
@@ -320,7 +275,7 @@ fn panel(ui: &mut egui::Ui, title: &str, sections: &[Section], mouse: bool) {
         .inner_margin(theme::CARD_MARGIN)
         .show(ui, |ui| {
             ui.vertical(|ui| {
-                ui.set_width(KEYS + GAP + ACTION);
+                ui.set_width(keys_width() + GAP + action_width());
                 ui.spacing_mut().item_spacing = Vec2::new(GAP, 6.0);
                 ui.spacing_mut().interact_size.y = 18.0;
                 ui.label(
@@ -348,18 +303,18 @@ fn panel(ui: &mut egui::Ui, title: &str, sections: &[Section], mouse: bool) {
 fn row(ui: &mut egui::Ui, inputs: &str, action: &str) {
     ui.horizontal_top(|ui| {
         ui.allocate_ui_with_layout(
-            Vec2::new(KEYS, 0.0),
+            Vec2::new(keys_width(), 0.0),
             egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
-                ui.set_width(KEYS);
+                ui.set_width(keys_width());
                 keycap(ui, inputs);
             },
         );
         ui.allocate_ui_with_layout(
-            Vec2::new(ACTION, 0.0),
+            Vec2::new(action_width(), 0.0),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
-                ui.set_width(ACTION);
+                ui.set_width(action_width());
                 ui.add_space(1.0);
                 ui.add(
                     egui::Label::new(
@@ -406,6 +361,17 @@ fn keycap(ui: &mut egui::Ui, text: &str) {
         theme::font(12.0)
     };
     let color = ui.visuals().hyperlink_color;
+    // Alternatives too long for the column, as "Back button / Forward
+    // button", go one above the other.
+    let wide = ui
+        .fonts_mut(|fonts| fonts.layout_no_wrap(text.to_owned(), font.clone(), color))
+        .size()
+        .x;
+    let text = if wide + 12.0 > ui.available_width() {
+        text.replace(" / ", " /\n")
+    } else {
+        text.to_owned()
+    };
     egui::Frame::new()
         .fill(theme::well())
         .corner_radius(theme::CHIP_RADIUS)

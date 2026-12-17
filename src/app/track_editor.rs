@@ -1054,7 +1054,7 @@ impl PicassoApp {
         egui::Modal::new(egui::Id::unique("track-recovery"))
             .frame(super::about::dialog_frame().inner_margin(theme::DIALOG_MARGIN))
             .show(ctx, |ui| {
-                ui.set_width(360.0);
+                ui.set_width(theme::scaled(360.0));
                 ui.label(
                     RichText::new(tr("Restore the unsaved track edits?"))
                         .size(theme::px(15.0))
@@ -1106,7 +1106,10 @@ impl PicassoApp {
             Stroke::new(1.0, theme::hairline()),
         );
         let ready = editor.error.is_none() && editor.opening.is_none();
-        let map_rect = Rect::from_min_max(full.min, Pos2::new(full.max.x - PANEL_W, full.max.y));
+        let map_rect = Rect::from_min_max(
+            full.min,
+            Pos2::new(full.max.x - theme::scaled(PANEL_W), full.max.y),
+        );
         if let Some(err) = editor.error.clone() {
             close |= track_message(
                 ui,
@@ -1895,7 +1898,7 @@ fn ask_overwrite(
     let response = egui::Modal::new(egui::Id::unique("track-overwrite"))
         .frame(super::about::dialog_frame())
         .show(ctx, |ui| {
-            ui.set_width(360.0);
+            ui.set_width(theme::scaled(360.0));
             super::about::title_bar(ui, logo, tr("Overwrite the original track?"), &mut cancel);
             egui::Frame::new()
                 .inner_margin(theme::DIALOG_MARGIN)
@@ -1926,7 +1929,7 @@ fn ask_discard(ctx: &egui::Context, logo: &egui::TextureHandle, editor: &mut Tra
     let response = egui::Modal::new(egui::Id::unique("track-discard"))
         .frame(super::about::dialog_frame())
         .show(ctx, |ui| {
-            ui.set_width(360.0);
+            ui.set_width(theme::scaled(360.0));
             super::about::title_bar(
                 ui,
                 logo,
@@ -2666,11 +2669,16 @@ pub(super) fn settings_form(ui: &mut egui::Ui, id: &str, settings: &mut Settings
         number(ui, tr("Flight distance"), &mut settings.flight_km, 1.0..=20_000.0, " km", tr("Steps longer than this are flights."));
         number(ui, tr("Flight speed"), &mut settings.flight_kmh, 1.0..=2000.0, " km/h", tr("Steps faster than this are flights."));
     });
-    ui.checkbox(
+    theme::checkbox(
+        ui,
         &mut settings.remove_redundant,
         tr("Remove redundant points"),
     );
-    ui.checkbox(&mut settings.fill_gaps, tr("Fill long gaps with a curve"));
+    theme::checkbox(
+        ui,
+        &mut settings.fill_gaps,
+        tr("Fill long gaps with a curve"),
+    );
     *settings != before
 }
 
@@ -2696,7 +2704,8 @@ fn number(
     suffix: &str,
     hint: &str,
 ) {
-    ui.label(label).on_hover_text(hint);
+    // On one line: the grid makes its column as wide as the longest.
+    ui.add(egui::Label::new(label).extend()).on_hover_text(hint);
     let speed = (*value * 0.01).max(0.1);
     ui.add(
         egui::DragValue::new(value)

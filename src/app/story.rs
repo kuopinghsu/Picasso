@@ -999,7 +999,7 @@ impl PicassoApp {
                             ui.add_space(4.0);
                             // The rows blocks are offered in everywhere else.
                             ui.scope(|ui| {
-                                ui.set_max_width(360.0);
+                                ui.set_max_width(theme::scaled(360.0));
                                 ui.spacing_mut().item_spacing.y = 2.0;
                                 let new = |name: &str| {
                                     new_blocks()
@@ -1341,7 +1341,7 @@ impl PicassoApp {
     }
 
     /// The Export dialog, with the settings of the last Story export.
-    fn ask_export_story(&mut self) {
+    pub(super) fn ask_export_story(&mut self) {
         let format = match self.config.text("story_export_format") {
             Some("markdown") => story_html::Format::Markdown,
             _ => story_html::Format::Html,
@@ -1381,15 +1381,15 @@ impl PicassoApp {
         let mut browse = false;
         let mut show: Option<usize> = None;
         let response = egui::Modal::new(egui::Id::unique("export-story")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(440.0);
+            ui.set_width(theme::scaled(440.0));
             about::title_bar(ui, &self.logo, tr("Export story"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 ui.horizontal(|ui| {
                     ui.label(tr("Format"));
-                    ui.radio_value(&mut dialog.format, story_html::Format::Html, tr("Web page"))
+                    theme::radio_value(ui, &mut dialog.format, story_html::Format::Html, tr("Web page"))
                         .on_hover_text(tr("An index.html that opens in any browser, offline"));
-                    ui.radio_value(&mut dialog.format, story_html::Format::Markdown, tr("Markdown"))
+                    theme::radio_value(ui, &mut dialog.format, story_html::Format::Markdown, tr("Markdown"))
                         .on_hover_text(tr("A story.md for blogs and notes that take Markdown"));
                 });
                 ui.horizontal(|ui| {
@@ -1400,7 +1400,7 @@ impl PicassoApp {
                         }
                     });
                     ui.label(tr("Quality"));
-                    ui.add(egui::Slider::new(&mut dialog.profile.quality, 60..=95));
+                    ui.add(theme::slider(&mut dialog.profile.quality, 60..=95));
                 });
                 ui.horizontal(|ui| {
                     ui.label(tr("Folder"));
@@ -1426,7 +1426,7 @@ impl PicassoApp {
                         RichText::new(trf("{} photos are unavailable: they are not in the library now, or their files are gone.", &[&check.missing]))
                             .color(theme::danger()),
                     );
-                    ui.checkbox(&mut dialog.skip_missing, tr("Export anyway, with “Photo unavailable” in their place"));
+                    theme::checkbox(ui, &mut dialog.skip_missing, tr("Export anyway, with “Photo unavailable” in their place"));
                     show_link(ui, check.first[0], &mut show);
                 }
                 if check.unreadable > 0 {
@@ -1435,7 +1435,7 @@ impl PicassoApp {
                             .color(theme::danger()),
                     );
                     if check.missing == 0 {
-                        ui.checkbox(&mut dialog.skip_missing, tr("Export anyway, with “Photo unavailable” in their place"));
+                        theme::checkbox(ui, &mut dialog.skip_missing, tr("Export anyway, with “Photo unavailable” in their place"));
                     }
                     show_link(ui, check.first[3], &mut show);
                 }
@@ -1445,7 +1445,7 @@ impl PicassoApp {
                             .color(theme::danger()),
                     );
                     if check.missing + check.unreadable == 0 {
-                        ui.checkbox(&mut dialog.skip_missing, tr("Export anyway, with “Video unavailable” in their place"));
+                        theme::checkbox(ui, &mut dialog.skip_missing, tr("Export anyway, with “Video unavailable” in their place"));
                     }
                     show_link(ui, check.first[6], &mut show);
                 }
@@ -1815,7 +1815,7 @@ impl PicassoApp {
             let author = egui::TextEdit::singleline(&mut story.author)
                 .hint_text(tr("Author"))
                 .frame(egui::Frame::NONE)
-                .desired_width(180.0);
+                .desired_width(theme::scaled(180.0));
             if ui.add(author).changed() {
                 *typed = Some((String::new(), 2));
             }
@@ -3162,7 +3162,7 @@ impl PicassoApp {
                 ui.add_space(6.0);
                 ui.label(RichText::new(tr("Size")).color(theme::muted()));
                 ui.add_space(4.0);
-                ui.add(egui::Slider::new(&mut framing.zoom, 0.2..=1.0).show_value(false));
+                ui.add(theme::slider(&mut framing.zoom, 0.2..=1.0).show_value(false));
                 ui.add_space(6.0);
             }
             if tool_button(ui, true, tr("Reset"))
@@ -3579,7 +3579,7 @@ impl PicassoApp {
         let mut close = false;
         let mut chosen = None;
         let response = egui::Modal::new(egui::Id::unique("choose-video")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(560.0);
+            ui.set_width(theme::scaled(560.0));
             about::title_bar(ui, &logo, tr("Choose a video"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 if choices.is_empty() {
@@ -3653,7 +3653,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("unsaved-story"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(420.0);
+                ui.set_width(theme::scaled(420.0));
                 about::title_bar(
                     ui,
                     &self.logo,
@@ -3705,7 +3705,7 @@ impl PicassoApp {
         let mut close = false;
         let mut delete = false;
         let response = egui::Modal::new(egui::Id::unique("delete-story")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(400.0);
+            ui.set_width(theme::scaled(400.0));
             about::title_bar(ui, &self.logo, &trf("Delete “{}”?", &[name]), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.label(tr("Its text and layout are deleted. Its photos stay in the trip and in your library."));
@@ -4112,7 +4112,7 @@ fn slash_menu(
             egui::Frame::popup(ui.style())
                 .inner_margin(Margin::same(6))
                 .show(ui, |ui| {
-                    ui.set_min_width(300.0);
+                    ui.set_min_width(theme::scaled(300.0));
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.label(
                         RichText::new(tr("Blocks"))
@@ -4177,14 +4177,15 @@ fn story_settings(ui: &mut egui::Ui, story: &mut Story) {
     egui::Popup::from_toggle_button_response(&gear)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
-            ui.set_min_width(260.0);
+            ui.set_min_width(theme::scaled(260.0));
             ui.label(
                 RichText::new(tr("Template"))
                     .size(theme::px(12.0))
                     .color(theme::muted()),
             );
             for code in crate::trip::TEMPLATES {
-                ui.radio_value(
+                theme::radio_value(
+                    ui,
                     &mut story.template,
                     code.to_string(),
                     tr(crate::trip::template_name(code)),
@@ -4198,7 +4199,7 @@ fn story_settings(ui: &mut egui::Ui, story: &mut Story) {
                 .color(theme::muted()),
             );
             ui.separator();
-            ui.checkbox(&mut story.show_date, tr("Show the story's dates"));
+            theme::checkbox(ui, &mut story.show_date, tr("Show the story's dates"));
         });
 }
 
@@ -4407,7 +4408,7 @@ fn block_row(
             theme::font(11.5),
             theme::muted(),
         );
-        job.wrap = egui::text::TextWrapping::truncate_at_width(HINT_WIDTH);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(theme::scaled(HINT_WIDTH));
         ui.painter().layout_job(job)
     });
     // The tile and its margins before the words, and room after them for
@@ -4438,14 +4439,17 @@ fn block_row(
     );
     if matches!(block, Block::Link { .. }) {
         paint_link_icon(painter, icon.center(), ink);
+    } else if matches!(block, Block::YouTube { .. }) {
+        theme::paint_icon(painter, theme::Icon::Next, icon.center(), ink);
     } else {
-        painter.text(
-            icon.center(),
-            egui::Align2::CENTER_CENTER,
-            block_icon(block),
-            egui::FontId::proportional(tile * 0.46),
-            ink,
-        );
+        let text = block_icon(block);
+        // Letters such as H3 in the interface font, symbols in egui's own.
+        let font = if text.chars().any(|c| u32::from(c) >= 0x2190) {
+            theme::symbol_font(tile * 0.46)
+        } else {
+            egui::FontId::proportional(tile * 0.46)
+        };
+        painter.text(icon.center(), egui::Align2::CENTER_CENTER, text, font, ink);
     }
     let left = rect.left() + left;
     match note {
@@ -4996,7 +5000,7 @@ fn info_block(
                     .add(
                         egui::TextEdit::singleline(label)
                             .hint_text(tr("Label, such as Getting there"))
-                            .desired_width(170.0),
+                            .desired_width(theme::scaled(170.0)),
                     )
                     .changed()
                 {
@@ -5171,13 +5175,18 @@ fn youtube_block(
                 egui::Stroke::new(1.0, theme::hairline()),
                 egui::StrokeKind::Inside,
             );
-            painter.text(
-                center - Vec2::new(0.0, 12.0),
-                egui::Align2::CENTER_CENTER,
-                "▶",
-                theme::font(28.0),
+            // A play triangle, drawn: no font draws ▶ the same everywhere.
+            let play = center - Vec2::new(0.0, 12.0);
+            let (half_w, half_h) = (theme::px(9.0), theme::px(11.0));
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    play + Vec2::new(half_w, 0.0),
+                    play + Vec2::new(-half_w, -half_h),
+                    play + Vec2::new(-half_w, half_h),
+                ],
                 theme::muted(),
-            );
+                egui::Stroke::NONE,
+            ));
             painter.text(
                 center + Vec2::new(0.0, 18.0),
                 egui::Align2::CENTER_CENTER,
@@ -5782,7 +5791,7 @@ fn inserter(ui: &mut egui::Ui, at: usize, actions: &mut Vec<Action>) {
 /// what each is for on hover, and the Photo grid's layouts and a table's
 /// sizes beside.
 fn block_menu(ui: &mut egui::Ui, at: usize, actions: &mut Vec<Action>) {
-    ui.set_min_width(220.0);
+    ui.set_min_width(theme::scaled(220.0));
     ui.spacing_mut().item_spacing.y = 2.0;
     for (label, block) in new_blocks() {
         let row =

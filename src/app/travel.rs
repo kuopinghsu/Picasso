@@ -560,7 +560,7 @@ impl PicassoApp {
             self.travel.panel,
             0.22,
         );
-        let panel_w = PANEL_W.min(full.width() * 0.55);
+        let panel_w = theme::scaled(PANEL_W).min(full.width() * 0.55);
         let focus = Rect::from_min_max(
             full.min,
             Pos2::new(full.right() - (panel_w + INSET) * open, full.bottom()),

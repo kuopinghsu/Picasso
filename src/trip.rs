@@ -21,6 +21,38 @@ pub enum TripZone {
 }
 
 impl TripZone {
+    /// The time zone most of `positions` (latitude, longitude) are in, by the
+    /// time zone borders packaged with Picasso. `None` when none of them is
+    /// in a zone those borders know.
+    pub fn of_positions(positions: &[(f64, f64)]) -> Option<TripZone> {
+        static FINDER: std::sync::OnceLock<tzf_rs::EmbeddedFinder> = std::sync::OnceLock::new();
+        let finder = FINDER.get_or_init(tzf_rs::EmbeddedFinder::new);
+        // Zones in the order first met, with how many photos each has.
+        let mut zones: Vec<(String, usize)> = Vec::new();
+        for &(lat, lon) in positions {
+            // 0, 0 is what some cameras write when they have no fix.
+            let placeholder = lat == 0.0 && lon == 0.0;
+            if placeholder || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+                continue;
+            }
+            let name = finder.get_tz_name(lon, lat);
+            if name.is_empty() {
+                continue;
+            }
+            match zones.iter_mut().find(|(zone, _)| zone == name) {
+                Some((_, count)) => *count += 1,
+                None => zones.push((name.to_string(), 1)),
+            }
+        }
+        // The first of the zones with the most photos, so a tie goes to
+        // where the trip began.
+        let most = zones.iter().map(|(_, count)| *count).max()?;
+        zones
+            .into_iter()
+            .filter(|(_, count)| *count == most)
+            .find_map(|(name, _)| TripZone::parse(&name))
+    }
+
     /// A fixed offset such as `+08:00` or `UTC`, or the name of a zone in
     /// the timezone data packaged with Picasso, such as `Asia/Taipei`.
     pub fn parse(text: &str) -> Option<TripZone> {
@@ -1972,6 +2004,39 @@ mod tests {
         assert_eq!(
             capture_day(honolulu, 0, &samoa, false),
             Ok(date("2026-06-02"))
+        );
+    }
+
+    #[test]
+    fn where_the_photos_were_taken_gives_the_time_zone() {
+        let madrid = (40.4168, -3.7038);
+        let seville = (37.3891, -5.9845);
+        let taipei = (25.0330, 121.5654);
+        let lisbon = (38.7223, -9.1393);
+        assert_eq!(
+            TripZone::of_positions(&[madrid, seville]),
+            Some(TripZone::Named("Europe/Madrid".into()))
+        );
+        assert_eq!(
+            TripZone::of_positions(&[taipei]),
+            Some(TripZone::Named("Asia/Taipei".into()))
+        );
+        // Most of the photos decide; a tie goes to where the trip began.
+        assert_eq!(
+            TripZone::of_positions(&[lisbon, madrid, seville]),
+            Some(TripZone::Named("Europe/Madrid".into()))
+        );
+        assert_eq!(
+            TripZone::of_positions(&[lisbon, madrid]),
+            Some(TripZone::Named("Europe/Lisbon".into()))
+        );
+        // No photo with a usable position: no zone.
+        assert_eq!(TripZone::of_positions(&[]), None);
+        assert_eq!(TripZone::of_positions(&[(120.0, 400.0)]), None);
+        // A camera's 0, 0 for no fix doesn't count.
+        assert_eq!(
+            TripZone::of_positions(&[(0.0, 0.0), (0.0, 0.0), madrid]),
+            Some(TripZone::Named("Europe/Madrid".into()))
         );
     }
 

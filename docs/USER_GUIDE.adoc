@@ -256,11 +256,13 @@ image::viewer.png[The viewer with the details panel]
 * Zoom with the mouse wheel, kbd:[Ctrl] and the wheel, a trackpad pinch, or kbd:[+] and kbd:[−].
 Drag to pan.
 * kbd:[0] fits the photo to the window, and kbd:[1] shows it at actual size, one image pixel per display pixel.
+Double-click the photo to switch between the two.
+The next and previous photos keep the zoom, centered; a photo opened from the library fits the window.
 * The filmstrip along the bottom shows the photos around this one; click one to go there.
 * kbd:[I] shows the details panel with the camera settings, a histogram, the *Caption*, *Show in folder* and *Show on map*.
 * kbd:[F11] switches to full screen, and kbd:[Esc] returns to the library.
 
-The theme button in the viewer toolbar switches between the light and dark themes.
+The library's and the viewer's toolbars end with the same three buttons: the theme button, which switches between the light and dark themes, Help, and Settings.
 
 === Quick look
 
@@ -495,7 +497,12 @@ Below them are undo and redo, a ··· menu with *Undo all*, *Redo all*, *Reset 
 |===
 
 Double-click a slider's name to set it back to zero.
-For a quick start, *Auto tone* in *Light* balances exposure and contrast, and *Auto* in *Color* sets the white balance.
+For a quick start, the wand button beside the clipping button (kbd:[Shift+A]) adjusts the photo in one click: it balances exposure and contrast, sets the white balance and the strength of the colors, levels a tilted horizon, and makes verticals that lean together, as when looking up at a building, upright.
+It tells a portrait from a scene by the skin in the middle of the photo: a portrait stays brighter and softer, with its skin tones left alone, while a scene gets more contrast, deeper blacks, and livelier color.
+The ··· menu has each of these on its own: *Auto tone*, *Auto white balance*, *Auto color*, and *Auto level*.
+*Auto tone* is also in *Light*, and *Auto* in *Color* sets the white balance.
+A photo you have already straightened or transformed keeps that through the wand button; *Auto level* measures it again.
+An automatic adjustment is one step you can undo, and its sliders show *auto* until you change them.
 
 HDR works on a single photo; it does not merge several exposures.
 AI masks, healing, panorama stitching and lens profiles are not available.
@@ -533,7 +540,7 @@ A checkbox shows the mask's area in red.
 * kbd:[Ctrl+Z] undoes a step, and kbd:[Ctrl+Y] or kbd:[Ctrl+Shift+Z] redoes it.
 * *History*, at the end of *Adjust*, lists every step; click one to go back to it.
 * *Before* (kbd:[\ ]) shows the original, *Side by side* (kbd:[Y]) shows both, and *Split* (kbd:[Shift+Y]) puts a divider between them.
-* The clipping button (kbd:[J]) marks blown highlights in red and crushed shadows in blue.
+* The clipping button (kbd:[J]), a histogram with marked corners, marks blown highlights in red and crushed shadows in blue.
 * *Reset all* in the ··· menu starts over from the original, as one more step you can undo.
 
 === Copying edits to other photos
@@ -730,7 +737,7 @@ Most Trip and Story tools work offline; publishing, looking up place names and d
 
 * Select photos in the library and choose *Add to Trip* to put them in a new or existing Trip.
 * *New trip…* on the *Trips* page makes an empty Trip with a title, destination, dates and time zone. In the calendar beside a date, click the month's name to choose another month, and the year to choose another year.
-* *Suggest trips…* groups the whole library by when photos were taken, starting a new group after days with no photos. Select a group and click *Create trip…*. Under *Camera clocks*, shift a camera whose clock was wrong by whole hours; this changes only the grouping, never the photos.
+* *Suggest trips…* groups the whole library by when photos were taken, starting a new group after days with no photos. Select a group and click *Create trip…*; when its photos have GPS positions or places, the trip's time zone is the one most of them were taken in, such as Europe/Madrid. Under *Camera clocks*, shift a camera whose clock was wrong by whole hours; this changes only the grouping, never the photos.
 
 image::suggesttrips.png[Suggest trips]
 
@@ -1149,6 +1156,7 @@ After using kbd:[Tab] to focus a photo, the arrow keys move to another photo and
 | kbd:[\ ] | Show the original
 | kbd:[Y] / kbd:[Shift+Y] | Side-by-side or split before and after
 | kbd:[J] | Show clipped highlights and shadows
+| kbd:[Shift+A] | Auto adjust
 | kbd:[C] | Crop
 | kbd:[T] | Transform
 | kbd:[Ctrl+Shift+C] / kbd:[Ctrl+Shift+V] | Copy or paste edit settings

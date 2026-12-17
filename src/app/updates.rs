@@ -130,10 +130,7 @@ impl PicassoApp {
 
     pub(super) fn update_settings(&mut self, ui: &mut egui::Ui) {
         let mut on = self.checks_updates();
-        if ui
-            .checkbox(&mut on, tr("Check for a newer version once a day"))
-            .changed()
-        {
+        if theme::checkbox(ui, &mut on, tr("Check for a newer version once a day")).changed() {
             self.config.set("check_updates", on);
         }
         ui.horizontal(|ui| {

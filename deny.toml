@@ -58,6 +58,10 @@ exceptions = [
     # Used unmodified. The MPL asks that its source be available and that
     # recipients be told where, which THIRD-PARTY-NOTICES.txt does.
     { allow = ["MPL-2.0"], crate = "option-ext" },
+    # The time zone borders that find a trip's time zone from where its
+    # photos were taken. The ODbL asks that the data stay under it and be
+    # credited, which THIRD-PARTY-NOTICES.txt does with its license text.
+    { allow = ["ODbL-1.0"], crate = "tzf-dist" },
 ]
 
 [bans]

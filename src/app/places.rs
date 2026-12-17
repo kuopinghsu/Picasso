@@ -124,7 +124,7 @@ impl PicassoApp {
             }
             ui.separator();
             let hint = tr("Show the GPS tracks of the GPX and KML files in your folders. Double-click a track to zoom to it.");
-            if ui.checkbox(&mut self.show_tracks, tr("Tracks")).on_hover_text(hint).changed() {
+            if theme::checkbox(ui, &mut self.show_tracks, tr("Tracks")).on_hover_text(hint).changed() {
                 self.config.set("map_tracks", self.show_tracks);
             }
             if self.show_tracks && !self.tracks.is_empty() {
@@ -133,7 +133,7 @@ impl PicassoApp {
                 ui.label(egui::RichText::new(trf(text, &[&count])).color(theme::muted()));
             }
             ui.separator();
-            if ui.checkbox(&mut self.map_starred, tr("Starred only")).on_hover_text(tr("Show only the starred photos on the map")).changed() {
+            if theme::checkbox(ui, &mut self.map_starred, tr("Starred only")).on_hover_text(tr("Show only the starred photos on the map")).changed() {
                 self.config.set("map_starred", self.map_starred);
                 self.reload_view();
             }

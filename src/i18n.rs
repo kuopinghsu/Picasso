@@ -77,6 +77,47 @@ impl Lang {
         }
     }
 
+    /// Font families that draw Chinese characters the way this language
+    /// writes them, best first: Traditional and Simplified Chinese,
+    /// Japanese, and Korean each draw many of the same characters
+    /// differently, and place 。 and ， differently. Empty for the others.
+    pub fn han_families(self) -> &'static [&'static str] {
+        match self {
+            Lang::TraditionalChinese => &[
+                "PingFang TC",
+                "Microsoft JhengHei UI",
+                "Microsoft JhengHei",
+                "Noto Sans CJK TC",
+                "Source Han Sans TC",
+                "Noto Sans TC",
+            ],
+            Lang::SimplifiedChinese => &[
+                "PingFang SC",
+                "Microsoft YaHei UI",
+                "Microsoft YaHei",
+                "Noto Sans CJK SC",
+                "Source Han Sans SC",
+                "Noto Sans SC",
+            ],
+            Lang::Japanese => &[
+                "Hiragino Sans",
+                "Yu Gothic UI",
+                "Meiryo UI",
+                "Noto Sans CJK JP",
+                "Source Han Sans",
+                "Noto Sans JP",
+            ],
+            Lang::Korean => &[
+                "Apple SD Gothic Neo",
+                "Malgun Gothic",
+                "Noto Sans CJK KR",
+                "Source Han Sans KR",
+                "Noto Sans KR",
+            ],
+            _ => &[],
+        }
+    }
+
     pub fn from_code(code: &str) -> Option<Lang> {
         Lang::ALL.into_iter().find(|lang| lang.code() == code)
     }
@@ -230,6 +271,30 @@ mod tests {
         assert_eq!(Lang::from_locale("nl-NL"), None);
         assert_eq!(Lang::from_code("zh-Hant"), Some(Lang::TraditionalChinese));
         assert_eq!(Lang::from_code("pt-BR"), Some(Lang::Portuguese));
+    }
+
+    #[test]
+    fn chinese_characters_follow_the_language_not_the_system() {
+        for lang in Lang::ALL {
+            let families = lang.han_families();
+            let cjk = matches!(
+                lang,
+                Lang::TraditionalChinese | Lang::SimplifiedChinese | Lang::Japanese | Lang::Korean
+            );
+            assert_eq!(!families.is_empty(), cjk, "{lang:?}");
+        }
+        // Each language's Noto font, as Linux has it, is on its own list
+        // and on no other.
+        for (lang, noto) in [
+            (Lang::TraditionalChinese, "Noto Sans CJK TC"),
+            (Lang::SimplifiedChinese, "Noto Sans CJK SC"),
+            (Lang::Japanese, "Noto Sans CJK JP"),
+            (Lang::Korean, "Noto Sans CJK KR"),
+        ] {
+            for other in Lang::ALL {
+                assert_eq!(other.han_families().contains(&noto), other == lang);
+            }
+        }
     }
 
     #[test]

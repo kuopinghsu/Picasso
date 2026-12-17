@@ -21,7 +21,12 @@ use super::editor::{
 use super::theme::{self, Icon, WHITE};
 use super::PicassoApp;
 
-const PANEL_W: f32 = 276.0;
+const PANEL_W: f32 = 296.0;
+
+/// Width the viewer keeps for the panel, its margins included.
+pub(super) fn panel_width() -> f32 {
+    theme::scaled(PANEL_W) + theme::PANEL_MARGIN.sum().x
+}
 /// Height kept for the export controls under the sections until they have
 /// been drawn once and measured.
 const EXPORT_H: f32 = 136.0;
@@ -38,6 +43,9 @@ enum Action {
     Export,
     Done,
     AutoTone,
+    AutoEnhance,
+    AutoColor,
+    AutoLevel,
     WhiteBalance(&'static str),
     Copy,
     Paste,
@@ -100,8 +108,8 @@ impl PicassoApp {
             .fill(theme::sidebar())
             .inner_margin(theme::PANEL_MARGIN);
         frame.show(ui, |ui| {
-            ui.set_min_size(Vec2::new(PANEL_W, height - 24.0));
-            ui.set_max_width(PANEL_W);
+            ui.set_min_size(Vec2::new(theme::scaled(PANEL_W), height - 24.0));
+            ui.set_max_width(theme::scaled(PANEL_W));
             // The viewer row lays out left to right; the panel stacks downward.
             let layout = egui::Layout::top_down(egui::Align::Min);
             ui.with_layout(layout, |ui| {
@@ -125,6 +133,9 @@ impl PicassoApp {
                 Action::Export => self.export_edit(&ctx),
                 Action::Done => self.toggle_editing(),
                 Action::AutoTone => self.auto_tone(),
+                Action::AutoEnhance => self.auto_enhance(),
+                Action::AutoColor => self.auto_color(),
+                Action::AutoLevel => self.auto_level(),
                 Action::WhiteBalance(name) => self.white_balance_preset(name),
                 Action::Copy => self.copy_settings(None),
                 Action::Paste => self.paste_settings(&[]),
@@ -150,6 +161,9 @@ fn panel_contents(
     actions: &mut Vec<Action>,
 ) {
     let top = ui.cursor().top();
+    let measured = session
+        .as_ref()
+        .is_some_and(|session| session.base.is_some());
     let history = session
         .as_ref()
         .filter(|session| session.error.is_none())
@@ -166,7 +180,7 @@ fn panel_contents(
                 actions.push(Action::Done);
             }
             let Some(history) = history else { return };
-            history_menu(ui, history, context, actions);
+            history_menu(ui, history, measured, context, actions);
             let (can_undo, can_redo) = (history.can_undo(), history.can_redo());
             if theme::icon_button(ui, Icon::Redo, can_redo, false)
                 .on_hover_text(tr("Redo (Ctrl+Y)"))
@@ -273,6 +287,15 @@ fn panel_contents(
             {
                 actions.push(Action::Clipping);
             }
+            let auto = theme::icon_button(ui, Icon::Auto, session.base.is_some(), false);
+            if auto
+                .on_hover_text(tr(
+                    "Auto adjust: tone, white balance, color, and level in one click (Shift+A)",
+                ))
+                .clicked()
+            {
+                actions.push(Action::AutoEnhance);
+            }
             let items = row.map(|(label, hint, selected)| Item {
                 label,
                 hint,
@@ -367,38 +390,70 @@ struct Item {
 }
 
 /// The ··· button beside undo and redo: the steps furthest back and
-/// forward, and the settings as a whole.
+/// forward, each automatic adjustment on its own, and the settings as a
+/// whole. `measured` is whether the photo is loaded to measure.
 fn history_menu(
     ui: &mut egui::Ui,
     history: &edit::History,
+    measured: bool,
     context: &Context,
     actions: &mut Vec<Action>,
 ) {
     let button = theme::icon_button(ui, Icon::More, true, false);
     let edited = !history.settings().is_identity();
     let popup = egui::Popup::menu(&button).show(|ui| {
-        let mut item = |enabled: bool, label: &'static str, hint: &'static str| {
+        let item = |ui: &mut egui::Ui, enabled: bool, label: &'static str, hint: &'static str| {
             ui.add_enabled(enabled, egui::Button::new(tr(label)))
                 .on_hover_text(tr(hint))
                 .clicked()
         };
-        if item(history.can_undo(), "Undo all", "Back to the original") {
+        if item(ui, history.can_undo(), "Undo all", "Back to the original") {
             actions.push(Action::UndoAll);
         }
-        if item(history.can_redo(), "Redo all", "Apply every step again") {
+        if item(ui, history.can_redo(), "Redo all", "Apply every step again") {
             actions.push(Action::RedoAll);
         }
         if item(
+            ui,
             edited,
             "Reset all",
             "Back to the untouched photo, as a step",
         ) {
             actions.push(Action::Commit(Kind::Reset, Settings::default()));
         }
-        if item(true, "Copy", "Copy these settings (Ctrl+Shift+C)") {
+        ui.separator();
+        for (action, label, hint) in [
+            (
+                Action::AutoTone,
+                "Auto tone",
+                "Auto tone: balance exposure and contrast",
+            ),
+            (
+                Action::WhiteBalance("Auto"),
+                "Auto white balance",
+                "Make the photo's gray areas neutral",
+            ),
+            (
+                Action::AutoColor,
+                "Auto color",
+                "Vibrance and saturation for the photo's colors",
+            ),
+            (
+                Action::AutoLevel,
+                "Auto level",
+                "Level the horizon and make leaning verticals upright",
+            ),
+        ] {
+            if item(ui, measured, label, hint) {
+                actions.push(action);
+            }
+        }
+        ui.separator();
+        if item(ui, true, "Copy", "Copy these settings (Ctrl+Shift+C)") {
             actions.push(Action::Copy);
         }
         if item(
+            ui,
             context.has_clipboard,
             "Paste",
             "Paste copied settings (Ctrl+Shift+V)",
@@ -466,25 +521,50 @@ fn segmented(ui: &mut egui::Ui, items: &[Item], width: f32) -> Option<usize> {
     clicked
 }
 
-/// Equal-width buttons across the panel. Returns the clicked one.
+/// Buttons across the panel, each as wide as its label needs and the room
+/// left over shared out; where the labels don't all fit, as in a wide
+/// font, equal widths with long labels cut short. Returns the clicked one.
 fn button_row(ui: &mut egui::Ui, items: &[Item]) -> Option<usize> {
     let gap = 4.0;
+    let padding = 2.0;
     let count = items.len() as f32;
-    let width = ((ui.available_width() - gap * (count - 1.0)) / count).max(30.0);
+    let room = ui.available_width() - gap * (count - 1.0);
+    let font = theme::font(12.0);
+    let needed: Vec<f32> = items
+        .iter()
+        .map(|item| {
+            let text = ui
+                .fonts_mut(|fonts| {
+                    fonts.layout_no_wrap(
+                        tr(item.label).to_owned(),
+                        font.clone(),
+                        Color32::PLACEHOLDER,
+                    )
+                })
+                .size()
+                .x;
+            text + 2.0 * padding + 4.0
+        })
+        .collect();
+    let total: f32 = needed.iter().sum();
+    let widths: Vec<f32> = if total <= room {
+        let extra = (room - total) / count;
+        needed.iter().map(|width| width + extra).collect()
+    } else {
+        vec![(room / count).max(30.0); items.len()]
+    };
     let mut clicked = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
-        ui.spacing_mut().button_padding.x = 2.0;
-        for (index, item) in items.iter().enumerate() {
-            let text = RichText::new(tr(item.label)).size(theme::px(12.0));
-            let button = egui::Button::new(text)
-                .selected(item.selected)
-                .min_size(Vec2::new(width, 24.0));
-            if ui
-                .add_enabled(item.enabled, button)
-                .on_hover_text(tr(item.hint))
-                .clicked()
-            {
+        ui.spacing_mut().button_padding.x = padding;
+        let height = ui.spacing().interact_size.y.max(24.0);
+        for ((index, item), width) in items.iter().enumerate().zip(widths) {
+            let text = RichText::new(tr(item.label)).font(font.clone());
+            let button = egui::Button::new(text).selected(item.selected).truncate();
+            let response = ui
+                .add_enabled_ui(item.enabled, |ui| ui.add_sized([width, height], button))
+                .inner;
+            if response.on_hover_text(tr(item.hint)).clicked() {
                 clicked = Some(index);
             }
         }
@@ -620,7 +700,6 @@ fn slider_header(
     reset
 }
 
-const RAIL_HEIGHT: f32 = 5.0;
 const SLIDER_HEIGHT: f32 = 20.0;
 
 /// Thick rail filled in the accent color from `anchor` to the value, with a
@@ -669,42 +748,20 @@ fn develop_slider(
         };
         egui::lerp(rect.left() + radius..=rect.right() - radius, t)
     };
-    let y = rect.center().y;
-    let rail = egui::Rect::from_x_y_ranges(
-        rect.x_range(),
-        y - RAIL_HEIGHT / 2.0..=y + RAIL_HEIGHT / 2.0,
-    );
-    let painter = ui.painter();
-    painter.rect_filled(rail, RAIL_HEIGHT / 2.0, rail_fill());
-
-    let knob = x_at(*value);
     let start = if anchor <= min {
-        rail.left()
+        rect.left()
     } else if anchor >= max {
-        rail.right()
+        rect.right()
     } else {
         x_at(anchor)
     };
-    if (knob - start).abs() > 0.5 {
-        let fill = egui::Rect::from_x_y_ranges(start.min(knob)..=start.max(knob), rail.y_range());
-        painter.rect_filled(fill, RAIL_HEIGHT / 2.0, theme::accent());
-    }
-    let grow = if response.dragged() || response.hovered() {
-        1.0
-    } else {
-        0.0
-    };
-    let center = egui::pos2(knob, y);
-    painter.circle_filled(
-        center + Vec2::new(0.0, 1.0),
-        radius + grow,
-        Color32::from_black_alpha(50),
-    );
-    painter.circle(
-        center,
-        radius + grow,
-        knob_fill(),
-        Stroke::new(1.0, theme::hairline()),
+    theme::paint_slider(
+        ui.painter(),
+        rect.x_range(),
+        rect.center().y,
+        start,
+        x_at(*value),
+        response.dragged() || response.hovered(),
     );
     response
 }
@@ -714,22 +771,6 @@ fn badge_fill() -> Color32 {
         Color32::from_rgb(0x3C, 0x45, 0x48)
     } else {
         Color32::from_rgb(0xE3, 0xE1, 0xDB)
-    }
-}
-
-fn rail_fill() -> Color32 {
-    if theme::is_dark() {
-        Color32::from_rgb(0x44, 0x4E, 0x52)
-    } else {
-        Color32::from_rgb(0xD5, 0xD3, 0xCC)
-    }
-}
-
-fn knob_fill() -> Color32 {
-    if theme::is_dark() {
-        Color32::from_gray(200)
-    } else {
-        WHITE
     }
 }
 
@@ -748,7 +789,7 @@ fn adjust_sections(
         );
         let mut profile = draft.settings.get(Control::PROFILE).round() as usize;
         egui::ComboBox::from_id_salt("edit-profile")
-            .width(150.0)
+            .width(theme::scaled(150.0))
             .selected_text(tr(PROFILES[profile.min(PROFILES.len() - 1)]))
             .show_ui(ui, |ui| {
                 for (index, name) in PROFILES.iter().enumerate() {
@@ -799,7 +840,7 @@ fn adjust_sections(
                     .color(theme::text()),
             );
             egui::ComboBox::from_id_salt("edit-wb")
-                .width(110.0)
+                .width(theme::scaled(110.0))
                 .selected_text(tr("Choose…"))
                 .show_ui(ui, |ui| {
                     if ui.selectable_label(false, tr("Auto")).clicked() {
@@ -887,10 +928,7 @@ fn adjust_sections(
 
     section(ui, "Black & White", false, |ui| {
         let mut mono = draft.settings.get(Control::MONOCHROME) >= 0.5;
-        if ui
-            .checkbox(&mut mono, tr("Convert to black & white"))
-            .changed()
-        {
+        if theme::checkbox(ui, &mut mono, tr("Convert to black & white")).changed() {
             draft
                 .settings
                 .set(Control::MONOCHROME, if mono { 1.0 } else { 0.0 });
@@ -961,7 +999,7 @@ fn hdr_section(ui: &mut egui::Ui, draft: &mut Draft) {
         let mut method = (draft.settings.get(Control::HDR_METHOD).round().max(0.0) as usize)
             .min(HDR_METHODS.len() - 1);
         egui::ComboBox::from_id_salt("edit-hdr-method")
-            .width(170.0)
+            .width(theme::scaled(170.0))
             .selected_text(tr(HDR_METHODS[method]))
             .show_ui(ui, |ui| {
                 for (index, name) in HDR_METHODS.iter().enumerate() {
@@ -1439,7 +1477,7 @@ fn crop_section(
                 .color(theme::text()),
         );
         egui::ComboBox::from_id_salt("edit-guide")
-            .width(130.0)
+            .width(theme::scaled(130.0))
             .selected_text(tr(GUIDES[session.guide]))
             .show_ui(ui, |ui| {
                 for (index, name) in GUIDES.iter().enumerate() {
@@ -1500,7 +1538,7 @@ fn aspect_row(
                 .color(theme::text()),
         );
         egui::ComboBox::from_id_salt("edit-aspect")
-            .width(100.0)
+            .width(theme::scaled(100.0))
             .selected_text(tr(ASPECTS[session.aspect].0))
             .show_ui(ui, |ui| {
                 for (index, (name, _)) in ASPECTS.iter().enumerate() {
@@ -1540,7 +1578,7 @@ fn aspect_row(
 /// Returns true when constraining was just turned on, so the crop needs
 /// fitting again.
 fn constrain_checkbox(ui: &mut egui::Ui, session: &mut EditSession) -> bool {
-    ui.checkbox(&mut session.constrain, tr("Constrain crop"))
+    theme::checkbox(ui, &mut session.constrain, tr("Constrain crop"))
         .on_hover_text(tr(
             "Crop away the empty edges that turning, perspective, or moved corners leave",
         ))
@@ -1561,7 +1599,7 @@ fn transform_section(
     let canvas = session.canvas(photo);
     let turns = photo.rotation.div_euclid(90).rem_euclid(4) as usize;
     transform_controls(ui, session, draft, turns, actions);
-    ui.checkbox(&mut session.grid, tr("Show grid"))
+    theme::checkbox(ui, &mut session.grid, tr("Show grid"))
         .on_hover_text(tr("Lines over the photo to line up horizons and verticals"));
     aspect_row(ui, session, draft, canvas, turns);
     ui.add_space(2.0);
@@ -1821,7 +1859,8 @@ fn mask_section(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut Draft)
         );
         return;
     }
-    ui.checkbox(
+    theme::checkbox(
+        ui,
         &mut session.mask_overlay,
         tr("Show the selected mask in red"),
     );
@@ -1865,7 +1904,7 @@ fn mask_section(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut Draft)
     ui.add_space(4.0);
     let mask = &mut draft.settings.masks[index];
     let mut changed = false;
-    changed |= ui.checkbox(&mut mask.invert, tr("Invert")).changed();
+    changed |= theme::checkbox(ui, &mut mask.invert, tr("Invert")).changed();
     if let Shape::Radial { feather, .. } = &mut mask.shape {
         let mut percent = *feather * 100.0;
         slider_header(
@@ -1908,7 +1947,7 @@ fn mask_section(ui: &mut egui::Ui, session: &mut EditSession, draft: &mut Draft)
 fn export_section(ui: &mut egui::Ui, session: &mut EditSession, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         egui::ComboBox::from_id_salt("export-format")
-            .width(70.0)
+            .width(theme::scaled(70.0))
             .selected_text(EXPORT_FORMATS[session.export_format].0)
             .show_ui(ui, |ui| {
                 for (index, (name, _)) in EXPORT_FORMATS.iter().enumerate() {
@@ -1920,7 +1959,7 @@ fn export_section(ui: &mut egui::Ui, session: &mut EditSession, actions: &mut Ve
             Some(edge) => trf("{} px", &[&edge]),
         };
         egui::ComboBox::from_id_salt("export-edge")
-            .width(90.0)
+            .width(theme::scaled(90.0))
             .selected_text(edge_label(session.export.long_edge))
             .show_ui(ui, |ui| {
                 for edge in EXPORT_EDGES {

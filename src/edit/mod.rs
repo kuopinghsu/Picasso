@@ -20,7 +20,10 @@ use std::sync::Arc;
 use crossbeam_channel::{Receiver, Sender};
 use image::RgbaImage;
 
-pub use auto::{auto_tone, auto_white_balance, sample, white_balance_for};
+pub use auto::{
+    auto_color, auto_enhance, auto_level, auto_tone, auto_white_balance, sample, white_balance_for,
+    Level,
+};
 pub use color::hue_rgb;
 pub use curve::{parametric_points, sample as sample_curve};
 pub use geometry::{

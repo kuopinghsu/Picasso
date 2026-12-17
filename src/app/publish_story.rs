@@ -457,8 +457,8 @@ impl PicassoApp {
         let mut choose_terms = false;
         let response = egui::Modal::new(egui::Id::unique("publish-story")).frame(about::dialog_frame()).show(ctx, |ui| {
             // Fixed, so a long row wraps instead of widening the dialog past its title bar.
-            ui.set_width(DIALOG_WIDTH);
-            ui.set_max_width(DIALOG_WIDTH);
+            ui.set_width(theme::scaled(DIALOG_WIDTH));
+            ui.set_max_width(theme::scaled(DIALOG_WIDTH));
             about::title_bar(ui, &self.logo, tr("Publish to WordPress"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
@@ -479,7 +479,7 @@ impl PicassoApp {
                 egui::Grid::new("publish-choices").num_columns(2).spacing([14.0, 10.0]).show(ui, |ui| {
                     ui.label(RichText::new(tr("Site")).color(theme::muted()));
                     let shown = site.as_ref().map_or_else(|| tr("Choose a site").to_string(), |site| site.label.clone());
-                    let combo = egui::ComboBox::from_id_salt("publish-site").selected_text(shown).width(300.0).show_ui(ui, |ui| {
+                    let combo = egui::ComboBox::from_id_salt("publish-site").selected_text(shown).width(theme::scaled(300.0)).show_ui(ui, |ui| {
                         for option in &sites {
                             let label = if usable(option) { option.label.clone() } else { format!("{} ({})", option.label, tr("can't publish")) };
                             if ui.add_enabled(usable(option), egui::Button::selectable(dialog.site_id == Some(option.id), label)).clicked() {
@@ -509,7 +509,7 @@ impl PicassoApp {
                                 None => tr("Choose…"),
                             };
                             ui.vertical(|ui| {
-                                egui::ComboBox::from_id_salt("publish-update").selected_text(shown).width(300.0).show_ui(ui, |ui| {
+                                egui::ComboBox::from_id_salt("publish-update").selected_text(shown).width(theme::scaled(300.0)).show_ui(ui, |ui| {
                                     for (update, label, about) in [(true, replace, replace_about), (false, tr("Save as a new draft"), tr("The post stays as it is; a new draft is made beside it."))] {
                                         if ui.add(egui::Button::selectable(dialog.update == Some(update), label)).on_hover_text(about).clicked() {
                                             dialog.update = Some(update);
@@ -540,7 +540,7 @@ impl PicassoApp {
                                 None => tr("Choose…"),
                             };
                             ui.vertical(|ui| {
-                                egui::ComboBox::from_id_salt("publish-adopt").selected_text(shown).width(300.0).show_ui(ui, |ui| {
+                                egui::ComboBox::from_id_salt("publish-adopt").selected_text(shown).width(theme::scaled(300.0)).show_ui(ui, |ui| {
                                     for (adopt, label, about) in [
                                         (true, tr("Update the post already there"), tr("Picasso takes it as this story's post and changes it; its status stays as it is.")),
                                         (false, tr("Make a new post"), tr("The post there stays as it is; another is made beside it.")),
@@ -585,7 +585,7 @@ impl PicassoApp {
 
                     // A Story with Days can go out as an index and a post per Day.
                     ui.label(RichText::new(tr("By Day")).color(theme::muted()));
-                    let tick = ui.add_enabled(dialog.days > 0, egui::Checkbox::new(&mut dialog.by_day, trf("An index and one post per Day ({} Days)", &[&dialog.days])));
+                    let tick = ui.add_enabled(dialog.days > 0, theme::Checkbox::new(&mut dialog.by_day, trf("An index and one post per Day ({} Days)", &[&dialog.days])));
                     if dialog.days > 0 {
                         tick.on_hover_text(tr("Each top-level heading starts a Day post titled after it. What comes before the first heading goes in the index, with the introduction and conclusion and links to the Days; each Day links back and to its neighbours."));
                     } else {
@@ -597,7 +597,7 @@ impl PicassoApp {
                         let touched = known.iter().filter(|(_, post)| post.changed_on_site || post.remote_status != "draft").count();
                         if touched > 0 {
                             ui.label("");
-                            ui.checkbox(&mut dialog.day_replace, trf("Change the {} posts edited on the site or already public", &[&touched]))
+                            theme::checkbox(ui, &mut dialog.day_replace, trf("Change the {} posts edited on the site or already public", &[&touched]))
                                 .on_hover_text(tr("Without this, the job stops before sending anything. Public posts keep their status, and edits made on the site are replaced."));
                             ui.end_row();
                         }
@@ -613,7 +613,7 @@ impl PicassoApp {
                     if !public {
                         ui.label(RichText::new(tr("Readers")).color(theme::muted()));
                         let may = site.as_ref().is_some_and(|site| site.can_publish);
-                        let tick = ui.add_enabled(may, egui::Checkbox::new(&mut dialog.publish, tr("Publish it once saved")));
+                        let tick = ui.add_enabled(may, theme::Checkbox::new(&mut dialog.publish, tr("Publish it once saved")));
                         if may {
                             tick.on_hover_text(tr("The post is public at once. You confirm what readers will see first."));
                         } else {
@@ -624,7 +624,7 @@ impl PicassoApp {
                         if dialog.publish {
                             ui.label("");
                             ui.horizontal(|ui| {
-                                let tick = ui.checkbox(&mut dialog.at_time, tr("At a set time"));
+                                let tick = theme::checkbox(ui, &mut dialog.at_time, tr("At a set time"));
                                 tick.on_hover_text(tr("WordPress makes it public then. The date and time are the site's own, in the time zone set in its settings."));
                                 if dialog.at_time {
                                     if dialog.date.is_empty() {
@@ -632,8 +632,8 @@ impl PicassoApp {
                                         dialog.date = tomorrow.format("%Y-%m-%d").to_string();
                                         dialog.time = "09:00".into();
                                     }
-                                    ui.add(egui::TextEdit::singleline(&mut dialog.date).hint_text("2026-11-01").desired_width(90.0));
-                                    ui.add(egui::TextEdit::singleline(&mut dialog.time).hint_text("09:00").desired_width(60.0));
+                                    ui.add(egui::TextEdit::singleline(&mut dialog.date).hint_text("2026-11-01").desired_width(theme::scaled(90.0)));
+                                    ui.add(egui::TextEdit::singleline(&mut dialog.time).hint_text("09:00").desired_width(theme::scaled(60.0)));
                                 }
                             });
                             ui.end_row();
@@ -707,7 +707,7 @@ impl PicassoApp {
                         if dialog.transparent > 0 {
                             note(ui, &trf("{} photos have transparent areas; they are shown on white, as JPEG keeps no transparency.", &[&dialog.transparent]));
                         }
-                        ui.checkbox(&mut dialog.exif, tr("Keep camera details")).on_hover_text(tr("Camera and lens, focal length, aperture, shutter speed, ISO, and when the photo was taken. Never the location or serial numbers."));
+                        theme::checkbox(ui, &mut dialog.exif, tr("Keep camera details")).on_hover_text(tr("Camera and lens, focal length, aperture, shutter speed, ISO, and when the photo was taken. Never the location or serial numbers."));
                     });
                     ui.end_row();
 
@@ -716,7 +716,7 @@ impl PicassoApp {
                         if dialog.story_places.is_empty() {
                             dialog.places.places = false;
                         } else {
-                            ui.checkbox(&mut dialog.places.places, tr("Show places on the post's map")).on_hover_text(tr(
+                            theme::checkbox(ui, &mut dialog.places.places, tr("Show places on the post's map")).on_hover_text(tr(
                                 "The trip's Places the story's photos were taken at, by name. A site with the VoyageLight theme or the Picasso Places plugin shows them on its own map; any other site gets them at the end of the post, as a map picture and a list. Each Day post shows its Day's. The photos themselves never carry where they were taken.",
                             ));
                         }
@@ -727,7 +727,7 @@ impl PicassoApp {
                                 }
                                 for (id, name) in &dialog.story_places {
                                     let mut shown = !dialog.places.left_out.contains(id);
-                                    if ui.checkbox(&mut shown, name).changed() {
+                                    if theme::checkbox(ui, &mut shown, name).changed() {
                                         dialog.places.left_out.retain(|left| left != id);
                                         if !shown {
                                             dialog.places.left_out.push(*id);
@@ -735,15 +735,15 @@ impl PicassoApp {
                                     }
                                 }
                                 ui.horizontal(|ui| {
-                                    ui.radio_value(&mut dialog.places.rough, false, tr("Exact"));
-                                    ui.radio_value(&mut dialog.places.rough, true, tr("About 1 km"));
+                                    theme::radio_value(ui, &mut dialog.places.rough, false, tr("Exact"));
+                                    theme::radio_value(ui, &mut dialog.places.rough, true, tr("About 1 km"));
                                 });
                             });
                         }
                         let journeys = journeys_kept(dialog);
                         let mut off = false;
                         let journey = if journeys { &mut dialog.places.journey } else { &mut off };
-                        ui.add_enabled(journeys, egui::Checkbox::new(journey, tr("Link to the trip's Journey"))).on_hover_text(tr(
+                        ui.add_enabled(journeys, theme::Checkbox::new(journey, tr("Link to the trip's Journey"))).on_hover_text(tr(
                             "A Journey page lists the trip's stories and, with places shown, where each Day went; the VoyageLight theme and the Picasso Places plugin make them. It is made as a draft the first time, and goes public when a story is published.",
                         ));
                         if !journeys {
@@ -898,7 +898,7 @@ impl PicassoApp {
             egui::Modal::new(egui::Id::unique("publish-terms"))
                 .frame(about::dialog_frame())
                 .show(ctx, |ui| {
-                    ui.set_width(420.0);
+                    ui.set_width(theme::scaled(420.0));
                     about::title_bar(ui, &self.logo, tr("Categories and tags"), &mut done);
                     egui::Frame::new()
                         .inner_margin(theme::DIALOG_MARGIN)
@@ -953,7 +953,7 @@ impl PicassoApp {
                 .map(|site| site.label.clone())
                 .unwrap_or_default();
             egui::Modal::new(egui::Id::unique("publish-confirm")).frame(about::dialog_frame()).show(ctx, |ui| {
-                ui.set_width(400.0);
+                ui.set_width(theme::scaled(400.0));
                 about::title_bar(ui, &self.logo, &trf("Publish on {}?", &[&label]), &mut back);
                 egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 8.0;
@@ -1641,7 +1641,7 @@ impl PicassoApp {
         let mut close = false;
         let mut delete = false;
         let response = egui::Modal::new(egui::Id::unique("delete-uploads")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(440.0);
+            ui.set_width(theme::scaled(440.0));
             about::title_bar(ui, &self.logo, &trf("Delete uploads from {}?", &[&leftovers.site]), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.add(egui::Label::new(tr("Picasso uploaded these, and the post no longer uses them. They are deleted from the site's media library for good: WordPress keeps no trash for uploads.")).wrap());
@@ -1650,7 +1650,7 @@ impl PicassoApp {
                     for (upload, ticked) in &mut leftovers.uploads {
                         let name = upload.url.split(['?', '#']).next().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string();
                         let label = if upload.video { trf("{} (video)", &[&name]) } else { name };
-                        ui.checkbox(ticked, label);
+                        theme::checkbox(ui, ticked, label);
                     }
                 });
                 ui.add_space(6.0);
@@ -2116,7 +2116,7 @@ fn terms_picker(
         ui.add(
             egui::TextEdit::singleline(&mut site.filter)
                 .hint_text(tr("Find a category or tag"))
-                .desired_width(300.0),
+                .desired_width(theme::scaled(300.0)),
         );
         read = ui.small_button(tr("Read again")).clicked();
     });
@@ -2239,7 +2239,7 @@ fn by_parent(categories: &[Term]) -> Vec<(usize, &Term)> {
 /// A checkbox that adds `term` to `list` or takes it off.
 fn toggle(ui: &mut egui::Ui, list: &mut Vec<(i64, String)>, term: &Term) {
     let mut on = list.iter().any(|(id, _)| *id == term.id);
-    if ui.checkbox(&mut on, &term.name).changed() {
+    if theme::checkbox(ui, &mut on, &term.name).changed() {
         if on {
             list.push((term.id, term.name.clone()));
         } else {

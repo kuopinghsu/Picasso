@@ -111,7 +111,7 @@ enum Mode {
     View,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Zoom {
     Fit,
     Scale(f32),
@@ -687,6 +687,8 @@ impl PicassoApp {
         let theme_mode = ThemeMode::from_code(config.text("theme").unwrap_or_default());
         let kde_colors = config.flag("kde_colors").unwrap_or(false);
         kde_scheme::install_user();
+        let language = config.text("language").and_then(Lang::from_code);
+        i18n::set(language.unwrap_or_else(i18n::system));
         let fonts = fonts::Fonts::load(&config);
         fonts.install(ctx);
         theme::apply(ctx, theme_mode.is_dark(system_dark(ctx)));
@@ -708,8 +710,6 @@ impl PicassoApp {
         } else {
             (None, None)
         };
-        let language = config.text("language").and_then(Lang::from_code);
-        i18n::set(language.unwrap_or_else(i18n::system));
         let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded();
         let (urgent_tx, urgent_rx) = crossbeam_channel::unbounded();
         let (normal_tx, normal_rx) = crossbeam_channel::unbounded();
@@ -973,8 +973,10 @@ impl PicassoApp {
 
         let seeded = app.db.setting("seeded").is_some();
         if !seeded {
-            // Pictures for the docs show only the gallery they open.
-            let pictures = db::pictures_dir().filter(|_| !screenshot::wanted());
+            // A library of its own in PICASSO_HOME, such as the docs'
+            // pictures or `make demo`, shows only the folders it opens.
+            let pictures = db::pictures_dir()
+                .filter(|_| !screenshot::wanted() && db::picasso_home().is_none());
             if let Some(pictures) = pictures {
                 if let Ok(id) = app.db.add_folder(&pictures) {
                     let _ = app.cmd_tx.send(Command::Scan(id));
@@ -2017,6 +2019,9 @@ impl PicassoApp {
             if plain(Key::J) {
                 self.toggle_clipping();
             }
+            if shift(Key::A) {
+                self.auto_enhance();
+            }
             if plain(Key::C) {
                 self.set_tool(editor::Tool::Crop);
             }
@@ -2274,18 +2279,59 @@ impl PicassoApp {
                 {
                     self.start_slideshow();
                 }
-                let help = ui.button("     ");
-                theme::paint_help_icon(ui.painter(), help.rect.center(), theme::text());
-                if theme::named(help, tr("Help & Shortcuts (F1)")).clicked() {
-                    self.modal = Modal::Help;
-                }
-                let gear = ui.button("     ");
-                theme::paint_settings_icon(ui.painter(), gear.rect.center(), theme::text());
-                if theme::named(gear, tr("Settings")).clicked() {
-                    self.open_settings(ui.ctx());
-                }
+                self.app_buttons(ui);
             });
         });
+    }
+
+    /// The light or dark theme, Help and Settings, at the right end of the
+    /// library's and the viewer's toolbars alike. In a right-to-left layout
+    /// they are added in reverse, so they read in the same order.
+    pub(super) fn app_buttons(&mut self, ui: &mut egui::Ui) {
+        let reversed = ui.layout().prefer_right_to_left();
+        let order = if reversed { [2, 1, 0] } else { [0, 1, 2] };
+        for button in order {
+            // A Plasma color scheme decides light or dark while it shows.
+            let scheme = button == 0 && self.scheme_showing();
+            let response = ui.add_enabled(!scheme, egui::Button::new("     "));
+            let center = response.rect.center();
+            match button {
+                0 => {
+                    let dark = theme::is_dark();
+                    let color = if scheme {
+                        theme::muted()
+                    } else {
+                        theme::text()
+                    };
+                    theme::paint_theme_icon(ui.painter(), center, !dark, color);
+                    if scheme {
+                        let tip = tr("Take the colors, and the light or dark appearance, from the KDE Plasma color scheme, and follow it when it changes");
+                        theme::named(response, tip).on_disabled_hover_text(tip);
+                    } else {
+                        let tip = if dark {
+                            "Switch to the light theme"
+                        } else {
+                            "Switch to the dark theme"
+                        };
+                        if theme::named(response, tr(tip)).clicked() {
+                            self.toggle_theme(ui.ctx());
+                        }
+                    }
+                }
+                1 => {
+                    theme::paint_help_icon(ui.painter(), center, theme::text());
+                    if theme::named(response, tr("Help & Shortcuts (F1)")).clicked() {
+                        self.modal = Modal::Help;
+                    }
+                }
+                _ => {
+                    theme::paint_settings_icon(ui.painter(), center, theme::text());
+                    if theme::named(response, tr("Settings")).clicked() {
+                        self.open_settings(ui.ctx());
+                    }
+                }
+            }
+        }
     }
 
     /// A Plasma scheme is on screen, so it decides the light or dark appearance.
@@ -2434,7 +2480,7 @@ impl PicassoApp {
         let Some(editor) = &mut self.theme_editor else {
             return;
         };
-        let outcome = editor.show(ctx, showing);
+        let outcome = editor.show(ctx, showing, &self.logo);
         if outcome != theme_editor::Outcome::Open {
             self.close_theme_editor(ctx, outcome);
         }
@@ -2482,7 +2528,7 @@ impl PicassoApp {
         }
     }
 
-    /// Flips between the light and dark themes from the viewer toolbar.
+    /// Flips between the light and dark themes from the toolbar.
     pub(super) fn toggle_theme(&mut self, ctx: &egui::Context) {
         if self.scheme_showing() {
             return;
@@ -2496,11 +2542,13 @@ impl PicassoApp {
     }
 
     /// `None` follows the operating system each time Picasso starts.
-    fn set_language(&mut self, language: Option<Lang>) {
+    fn set_language(&mut self, ctx: &egui::Context, language: Option<Lang>) {
         self.language = language;
         self.config
             .set("language", language.map_or("auto", Lang::code));
         i18n::set(language.unwrap_or_else(i18n::system));
+        // Chinese characters are drawn in the language's own font.
+        self.fonts.install(ctx);
         self.exif.clear();
         // OpenFreeMap names are drawn in the app language.
         if self.map_source == MapSource::OpenFreeMap {
@@ -2536,8 +2584,8 @@ impl PicassoApp {
                             .color(theme::muted()),
                     );
                     let mut size = self.thumb_size;
-                    let response = ui
-                        .add(egui::Slider::new(&mut size, MIN_THUMB..=MAX_THUMB).show_value(false));
+                    let response =
+                        ui.add(theme::slider(&mut size, MIN_THUMB..=MAX_THUMB).show_value(false));
                     response.widget_info(|| {
                         egui::WidgetInfo::slider(true, f64::from(size), tr("Thumbnail size"))
                     });
@@ -2551,7 +2599,15 @@ impl PicassoApp {
                     ui.add_space(12.0);
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
+                    // Cut off only at the sides, short of the controls on the
+                    // right: the row is as tall as a button, and the
+                    // thumbnails are taller.
+                    let clip = ui.clip_rect();
+                    let room = ui.max_rect();
+                    ui.set_clip_rect(egui::Rect::from_x_y_ranges(
+                        room.x_range().intersection(clip.x_range()),
+                        clip.y_range(),
+                    ));
                     self.tray(ui);
                 });
             });
@@ -3140,7 +3196,7 @@ impl PicassoApp {
         match self.modal {
             Modal::None => {}
             Modal::Help => {
-                if help::show(ctx, &self.data_dir) {
+                if help::show(ctx, &self.data_dir, &self.logo) {
                     self.modal = Modal::None;
                 }
             }
@@ -3200,7 +3256,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("remove-folder"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(420.0);
+                ui.set_width(theme::scaled(420.0));
                 about::title_bar(ui, &self.logo, tr("Remove from Picasso"), &mut close);
                 egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                     ui.label(trf("Remove {} from Picasso?", &[&settings::display_path(Path::new(&folder.path))]));
@@ -3241,7 +3297,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("add-folder"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(440.0);
+                ui.set_width(theme::scaled(440.0));
                 about::title_bar(ui, &self.logo, tr("Add folder"), &mut close);
                 egui::Frame::new()
                     .inner_margin(theme::DIALOG_MARGIN)
@@ -3254,7 +3310,7 @@ impl PicassoApp {
                             let response = ui.add(
                                 egui::TextEdit::singleline(&mut path)
                                     .hint_text("/home/you/Pictures")
-                                    .desired_width(320.0),
+                                    .desired_width(theme::scaled(320.0)),
                             );
                             if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                                 submit = true;
@@ -3312,7 +3368,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("new-album"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(340.0);
+                ui.set_width(theme::scaled(340.0));
                 about::title_bar(ui, &self.logo, tr("New album"), &mut close);
                 egui::Frame::new()
                     .inner_margin(theme::DIALOG_MARGIN)
@@ -3372,7 +3428,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trash"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(400.0);
+                ui.set_width(theme::scaled(400.0));
                 about::title_bar(ui, &self.logo, tr("Move to trash"), &mut close);
                 egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                     let question = if count == 1 {
@@ -3580,6 +3636,9 @@ impl PicassoApp {
         }
         if reset_zoom {
             self.zoom = Zoom::Fit;
+        }
+        // Another photo keeps the zoom it was asked for, from its center.
+        if reset_zoom || changed {
             self.pan = Vec2::ZERO;
         }
         if changed {
@@ -3599,7 +3658,9 @@ impl PicassoApp {
         }
         let next =
             (self.viewer_index as isize + delta).clamp(0, self.photos.len() as isize - 1) as usize;
-        self.set_index(next, true);
+        // Stepping through photos keeps their zoom, as at 100%; the
+        // slideshow and a photo opened from the library start fitted.
+        self.set_index(next, self.slideshow.is_some());
         let id = self.photos[next].id;
         self.selection.clear();
         self.selection.insert(id);
@@ -4270,9 +4331,9 @@ impl PicassoApp {
                 .show(ui, |ui| self.status(ui));
             egui::Panel::left("nav")
                 .resizable(true)
-                .default_size(232.0)
-                .min_size(190.0)
-                .max_size(340.0)
+                .default_size(theme::scaled(232.0))
+                .min_size(theme::scaled(190.0))
+                .max_size(theme::scaled(340.0))
                 .frame(
                     theme::toolbar_frame(theme::sidebar())
                         .inner_margin(egui::Margin::symmetric(10, 6)),
@@ -4284,9 +4345,9 @@ impl PicassoApp {
             {
                 egui::Panel::right("side")
                     .resizable(true)
-                    .default_size(300.0)
-                    .min_size(250.0)
-                    .max_size(520.0)
+                    .default_size(theme::scaled(300.0))
+                    .min_size(theme::scaled(250.0))
+                    .max_size(theme::scaled(520.0))
                     .frame(
                         theme::toolbar_frame(theme::sidebar())
                             .inner_margin(egui::Margin::symmetric(14, 10)),

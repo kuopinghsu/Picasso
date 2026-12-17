@@ -189,7 +189,7 @@ impl PicassoApp {
         }
         let (mut close, mut apply, mut undo) = (false, false, false);
         let response = egui::Modal::new(egui::Id::unique("rename-files")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(640.0);
+            ui.set_width(theme::scaled(640.0));
             about::title_bar(ui, &self.logo, tr("Rename files"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
@@ -206,11 +206,11 @@ impl PicassoApp {
                 ui.label(RichText::new(tr("Click a keyword to add it to the name.")).small().color(theme::muted()));
                 ui.horizontal(|ui| {
                     ui.label(tr("Date format"));
-                    ui.add(egui::TextEdit::singleline(&mut dialog.date_format).font(TextStyle::Monospace).desired_width(220.0))
+                    ui.add(egui::TextEdit::singleline(&mut dialog.date_format).font(TextStyle::Monospace).desired_width(theme::scaled(220.0)))
                         .on_hover_text(tr("%Y year, %m month, %d day, %H hour, %M minute, %S second"));
                     ui.add_space(12.0);
                     ui.label(tr("Time offset"));
-                    ui.add(egui::TextEdit::singleline(&mut dialog.shift).font(TextStyle::Monospace).hint_text("+0:00").desired_width(110.0))
+                    ui.add(egui::TextEdit::singleline(&mut dialog.shift).font(TextStyle::Monospace).hint_text("+0:00").desired_width(theme::scaled(110.0)))
                         .on_hover_text(tr("Moves the dates for a camera clock that was off: +1:30 is an hour and a half later, -0:00:10 ten seconds earlier, +2 0:00 two days later"));
                 });
                 ui.separator();

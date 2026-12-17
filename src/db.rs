@@ -2343,8 +2343,9 @@ pub fn app_dirs() -> (PathBuf, PathBuf) {
 /// `PICASSO_HOME`, when set: one folder holding the library in `data`, the
 /// thumbnails and map tiles in `cache`, and the settings in `config`, in
 /// place of the system's folders. `make update-snapshots` runs Picasso on a
-/// copy of a library this way, leaving the real one alone.
-fn picasso_home() -> Option<PathBuf> {
+/// copy of a library this way, leaving the real one alone, and `make demo`
+/// on the sample photos. Such a library starts without the Pictures folder.
+pub fn picasso_home() -> Option<PathBuf> {
     std::env::var_os("PICASSO_HOME")
         .filter(|home| !home.is_empty())
         .map(PathBuf::from)

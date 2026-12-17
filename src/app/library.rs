@@ -993,7 +993,7 @@ impl PicassoApp {
                         self.rotate_current(90);
                     }
                     let starred = self.primary_starred();
-                    let star = egui::RichText::new(if starred { "★" } else { "☆" }).color(if starred { theme::star() } else { theme::text() });
+                    let star = theme::symbol(if starred { "★" } else { "☆" }).color(if starred { theme::star() } else { theme::text() });
                     if theme::named(ui.button(star), tr(if starred { "Unstar" } else { "Star" })).clicked() {
                         self.toggle_star_selection();
                     }
@@ -1047,10 +1047,7 @@ impl PicassoApp {
         let stories_tab = matches!(self.nav, Nav::Trip(id) if self.trip_stories.contains(&id));
         if !matches!(self.nav, Nav::Statistics | Nav::TravelMap | Nav::Trips) && !stories_tab {
             ui.horizontal_wrapped(|ui| {
-                if ui
-                    .checkbox(&mut self.edited_only, tr("Edited only"))
-                    .changed()
-                {
+                if theme::checkbox(ui, &mut self.edited_only, tr("Edited only")).changed() {
                     self.reload_view();
                 }
                 ui.add_space(12.0);
@@ -1063,11 +1060,12 @@ impl PicassoApp {
                 for choice in crate::types::MediaKind::ALL {
                     let available = media_kind_shown(choice, &self.shown_file_types);
                     let chosen = kind == choice;
-                    let response = ui
-                        .add_enabled_ui(available, |ui| {
-                            ui.selectable_label(chosen, tr(choice.label()))
-                        })
-                        .inner;
+                    // Added straight into the wrapping row: a child Ui here
+                    // wraps on its own and leaves a tall gap.
+                    let response = ui.add_enabled(
+                        available,
+                        egui::Button::selectable(chosen, tr(choice.label())),
+                    );
                     if !available {
                         let tip = match choice {
                             crate::types::MediaKind::Photos => {

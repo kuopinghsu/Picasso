@@ -749,6 +749,12 @@ pub enum Kind {
     Paste,
     AutoTone,
     AutoWhiteBalance,
+    /// Vibrance and saturation set by Auto color.
+    AutoColor,
+    /// Tone, white balance, color, and level set at once.
+    AutoEnhance,
+    /// The straighten angle set by Auto level.
+    AutoLevel,
     Picker,
     Curve,
     Crop,
@@ -766,6 +772,9 @@ impl Kind {
             Kind::Paste => "paste".into(),
             Kind::AutoTone => "auto-tone".into(),
             Kind::AutoWhiteBalance => "auto-wb".into(),
+            Kind::AutoColor => "auto-color".into(),
+            Kind::AutoEnhance => "auto-enhance".into(),
+            Kind::AutoLevel => "auto-level".into(),
             Kind::Picker => "picker".into(),
             Kind::Curve => "curve".into(),
             Kind::Crop => "crop".into(),
@@ -786,6 +795,9 @@ impl Kind {
             "paste" => Kind::Paste,
             "auto-tone" => Kind::AutoTone,
             "auto-wb" => Kind::AutoWhiteBalance,
+            "auto-color" => Kind::AutoColor,
+            "auto-enhance" => Kind::AutoEnhance,
+            "auto-level" => Kind::AutoLevel,
             "picker" => Kind::Picker,
             "curve" => Kind::Curve,
             "crop" => Kind::Crop,
@@ -835,6 +847,9 @@ impl Step {
             Kind::Paste => tr("Paste settings").into(),
             Kind::AutoTone => tr("Auto tone").into(),
             Kind::AutoWhiteBalance => tr("Auto white balance").into(),
+            Kind::AutoColor => tr("Auto color").into(),
+            Kind::AutoEnhance => tr("Auto adjust").into(),
+            Kind::AutoLevel => tr("Auto level").into(),
             Kind::Picker => tr("White balance picker").into(),
             Kind::Curve => tr("Tone curve").into(),
             Kind::Crop => tr("Crop & straighten").into(),
@@ -925,15 +940,22 @@ impl History {
         true
     }
 
-    /// Values set by Auto tone or Auto white balance that no later applied
-    /// step changed.
+    /// Values set by Auto adjust, Auto tone, Auto white balance, Auto color,
+    /// or Auto level that no later applied step changed.
     pub fn auto_values(&self) -> Vec<(Control, f32)> {
         let mut auto: Vec<(Control, f32)> = Vec::new();
         for step in self.steps.iter().take(self.applied) {
             if step.kind == Kind::Reset {
                 auto.clear();
             }
-            let by_auto = matches!(step.kind, Kind::AutoTone | Kind::AutoWhiteBalance);
+            let by_auto = matches!(
+                step.kind,
+                Kind::AutoTone
+                    | Kind::AutoWhiteBalance
+                    | Kind::AutoColor
+                    | Kind::AutoEnhance
+                    | Kind::AutoLevel
+            );
             for (key, value) in &step.patch {
                 let Some(control) = Control::from_key(key) else {
                     continue;

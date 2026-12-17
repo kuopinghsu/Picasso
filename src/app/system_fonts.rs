@@ -353,7 +353,8 @@ pub fn families() -> &'static [Family] {
 pub struct Face {
     /// The file, or a name for it, unique to the face's data.
     pub path: String,
-    pub bytes: Vec<u8>,
+    /// The whole file, mapped into memory where it can be.
+    pub bytes: std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>,
     pub index: u32,
     pub weight: u16,
 }
@@ -376,7 +377,18 @@ pub fn face(family: &str, weight: u16) -> Option<Face> {
         fontdb::Source::Binary(_) => format!("{family}:{weight}"),
     };
     let weight_found = info.weight.0;
-    let (bytes, index) = db.with_face_data(id, |data, index| (data.to_vec(), index))?;
+    let index = info.index;
+    let bytes: std::sync::Arc<dyn AsRef<[u8]> + Send + Sync> = match &info.source {
+        fontdb::Source::File(path) | fontdb::Source::SharedFile(path, _) => {
+            let file = std::fs::File::open(path).ok()?;
+            // SAFETY: font files are only replaced, not written in place, by
+            // the font installers; a font removed while mapped stays readable.
+            std::sync::Arc::new(unsafe { memmap2::Mmap::map(&file) }.ok()?)
+        }
+        fontdb::Source::Binary(_) => {
+            std::sync::Arc::new(db.with_face_data(id, |data, _| data.to_vec())?)
+        }
+    };
     Some(Face {
         path,
         bytes,
@@ -447,7 +459,7 @@ mod tests {
         assert_eq!(names.len(), before);
         if let Some(first) = list.first() {
             let face = face(&first.name, 400).expect("a listed family has a face");
-            assert!(!face.bytes.is_empty());
+            assert!(!(*face.bytes).as_ref().is_empty());
         }
         assert!(face("", 400).is_none());
         assert!(face("No Such Family Anywhere", 400).is_none());

@@ -101,16 +101,42 @@ else
   # folder of that name is written into.
   work=/tmp/picasso-doc-shots
   if ! mkdir -m 700 "$work" 2>/dev/null; then
-    echo "$work is in use by another run, or left from one: remove it and try again" >&2
-    exit 1
+    # A run writes its process ID in the folder as it makes it. A folder of this account's
+    # whose run has ended, or from before runs wrote one, was left by a run that was
+    # killed: it is removed and made again. One another account made is left alone.
+    owner=$(cat "$work/owner" 2>/dev/null || true)
+    if [ -z "$owner" ] && [ -O "$work" ]; then
+      # A run that made it this instant writes its ID right after.
+      sleep 1
+      owner=$(cat "$work/owner" 2>/dev/null || true)
+    fi
+    if [ -L "$work" ] || [ ! -O "$work" ]; then
+      echo "$work isn't a folder this account made: remove it and try again" >&2
+      exit 1
+    elif [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; then
+      echo "$work is in use by another run (process $owner): wait for it, or stop it" >&2
+      exit 1
+    fi
+    echo "Removing $work, left by an earlier run that was stopped" >&2
+    rm -rf "$work"
+    mkdir -m 700 "$work" || { echo "couldn't make $work" >&2; exit 1; }
   fi
+  echo $$ >"$work/owner"
 fi
 xvfb=
+pid=
 cleanup() {
+  # Picasso still taking a picture, and Xvfb, end with the run.
+  [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   [ -z "$xvfb" ] || kill "$xvfb" 2>/dev/null || true
+  [ -z "$pid" ] || wait "$pid" 2>/dev/null || true
   rm -rf "$work"
 }
 trap cleanup EXIT
+# Stopped with Ctrl+C, closed, or killed: exit, so the cleanup above runs.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # Headless Linux: a display of its own with software OpenGL.
 if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
@@ -199,6 +225,8 @@ for pair in "${selected[@]}"; do
   done
   if kill -0 "$pid" 2>/dev/null; then
     kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    pid=
     echo "FAILED ${language%%:*} $name: Picasso was still running after 4 minutes" >&2
     cat "$log" >&2
     failed=1
@@ -206,6 +234,7 @@ for pair in "${selected[@]}"; do
   fi
   status=0
   wait "$pid" || status=$?
+  pid=
   if [ "$status" -ne 0 ] || [ ! -s "$shot" ]; then
     echo "FAILED ${language%%:*} $name (exit $status):" >&2
     cat "$log" >&2

@@ -39,7 +39,7 @@ impl PicassoApp {
         let mut close = false;
         let mut action = None;
         let response = egui::Modal::new(egui::Id::unique("unreadable")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(700.0);
+            ui.set_width(theme::scaled(700.0));
             about::title_bar(ui, &self.logo, tr("Files that could not be read"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.label(

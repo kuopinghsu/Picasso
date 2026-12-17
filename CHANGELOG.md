@@ -7,6 +7,12 @@ section of this file as the release notes.
 
 ### Added
 
+- One-click *Auto adjust* in the editor, the wand button beside the clipping button or Shift+A:
+  it balances exposure and contrast, sets the white balance and the strength of the colors,
+  levels a tilted horizon, and makes verticals that lean together upright, as one step. A
+  portrait, told by the skin in the middle of the photo, stays brighter and softer; a scene gets
+  more contrast and livelier color. The ··· menu has *Auto tone*,
+  *Auto white balance*, *Auto color* and *Auto level* on their own.
 - Opening a photo or video with Picasso from a file manager, or passing one on the command line,
   shows it in the viewer with the other photos of its folder. A folder outside the library is
   added only until Picasso quits, unless *Keep in library* keeps it. When Picasso is already
@@ -34,6 +40,16 @@ section of this file as the release notes.
 
 ### Changed
 
+- *Auto* white balance goes by the photo's near-gray areas, so a blue sky or warm stone no
+  longer swings it, and *Auto tone* no longer brightens photos as much or flattens their contrast.
+- The editor's clipping button shows a histogram with marked corners instead of a warning sign.
+- *Create trip…* in *Suggest trips* sets the trip's time zone from where most of its photos were
+  taken, by their GPS positions or places. The time zone borders are timezone-boundary-builder
+  data, packaged with Picasso.
+- In the viewer, the next and previous photos keep the zoom, such as actual size after a
+  double-click, instead of going back to fitting the window.
+- The library's toolbar has the theme button the viewer's has, and the viewer's has Settings:
+  both end with the theme button, Help and Settings, in that order.
 - Both user guides are reorganized by task: getting started, the library window, finding,
   viewing, organizing, managing files, editing, exporting, maps, GPS tracks, Trips and Stories,
   settings, and storage. They show pictures of every main tool, in English and Traditional

@@ -457,6 +457,78 @@ pub fn format_timestamp(ts: i64) -> String {
         .unwrap_or_else(|| crate::i18n::tr("Unknown date").to_string())
 }
 
+/// Date of `ts` without the weekday, for narrow places.
+pub fn format_date(ts: i64) -> String {
+    chrono::DateTime::from_timestamp(ts, 0)
+        .map(|dt| plain_date(&dt.with_timezone(&chrono::Local), crate::i18n::current()))
+        .unwrap_or_else(|| crate::i18n::tr("Unknown date").to_string())
+}
+
+/// Date and time of `ts` on two lines, the month shortened, for the narrow
+/// value column of photo details.
+pub fn format_date_time_lines(ts: i64) -> String {
+    chrono::DateTime::from_timestamp(ts, 0)
+        .map(|dt| {
+            let dt = dt.with_timezone(&chrono::Local);
+            format!(
+                "{}\n{}",
+                medium_date(&dt, crate::i18n::current()),
+                dt.format("%H:%M")
+            )
+        })
+        .unwrap_or_else(|| crate::i18n::tr("Unknown date").to_string())
+}
+
+/// Date with the month shortened, as "Dec 16, 2026" or "16.12.2026".
+fn medium_date<Tz: chrono::TimeZone>(dt: &chrono::DateTime<Tz>, lang: crate::i18n::Lang) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    use crate::i18n::Lang;
+    use chrono::Datelike;
+    let (year, month, day) = (dt.year(), dt.month(), dt.day());
+    let short = short_month_in(lang, month);
+    match lang {
+        Lang::English => format!("{short} {day}, {year}"),
+        Lang::German => format!("{day:02}.{month:02}.{year}"),
+        Lang::French | Lang::Spanish | Lang::Italian | Lang::Portuguese => {
+            format!("{day} {short} {year}")
+        }
+        Lang::TraditionalChinese | Lang::SimplifiedChinese | Lang::Japanese | Lang::Korean => {
+            plain_date(dt, lang)
+        }
+    }
+}
+
+/// Date without the weekday, written the way the language writes dates.
+fn plain_date<Tz: chrono::TimeZone>(dt: &chrono::DateTime<Tz>, lang: crate::i18n::Lang) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    use crate::i18n::Lang;
+    use chrono::Datelike;
+    let (year, month, day) = (dt.year(), dt.month(), dt.day());
+    let name = month_name(lang, month);
+    match lang {
+        Lang::English => format!("{name} {day}, {year}"),
+        Lang::TraditionalChinese | Lang::SimplifiedChinese | Lang::Japanese => {
+            format!("{year}年{month}月{day}日")
+        }
+        Lang::Korean => format!("{year}년 {month}월 {day}일"),
+        Lang::German => format!("{day}. {name} {year}"),
+        Lang::Spanish | Lang::Portuguese => format!("{day} de {name} de {year}"),
+        Lang::French => {
+            let day = if day == 1 {
+                "1er".to_string()
+            } else {
+                day.to_string()
+            };
+            format!("{day} {name} {year}")
+        }
+        Lang::Italian => format!("{day} {name} {year}"),
+    }
+}
+
 /// Weekday and date, written the way the language writes dates.
 fn long_date<Tz: chrono::TimeZone>(dt: &chrono::DateTime<Tz>, lang: crate::i18n::Lang) -> String
 where
@@ -576,8 +648,11 @@ fn month_year(year: i32, month: u32, lang: crate::i18n::Lang) -> String {
 
 /// Short name of `month` (1 to 12) for a chart axis.
 pub fn short_month(month: u32) -> String {
+    short_month_in(crate::i18n::current(), month)
+}
+
+fn short_month_in(lang: crate::i18n::Lang, month: u32) -> String {
     use crate::i18n::Lang;
-    let lang = crate::i18n::current();
     match lang {
         Lang::TraditionalChinese | Lang::SimplifiedChinese | Lang::Japanese => format!("{month}月"),
         Lang::Korean => format!("{month}월"),
@@ -855,6 +930,18 @@ mod tests {
             long_date(&dt, Lang::Portuguese),
             "quarta-feira, 5 de agosto de 2026"
         );
+
+        assert_eq!(plain_date(&dt, Lang::English), "August 5, 2026");
+        assert_eq!(plain_date(&dt, Lang::Japanese), "2026年8月5日");
+        assert_eq!(plain_date(&dt, Lang::Korean), "2026년 8월 5일");
+        assert_eq!(plain_date(&dt, Lang::German), "5. August 2026");
+        assert_eq!(plain_date(&dt, Lang::Spanish), "5 de agosto de 2026");
+        assert_eq!(plain_date(&dt, Lang::French), "5 août 2026");
+        assert_eq!(medium_date(&dt, Lang::English), "Aug 5, 2026");
+        assert_eq!(medium_date(&dt, Lang::German), "05.08.2026");
+        assert_eq!(medium_date(&dt, Lang::Spanish), "5 ago 2026");
+        assert_eq!(medium_date(&dt, Lang::French), "5 août 2026");
+        assert_eq!(medium_date(&dt, Lang::Korean), "2026년 8월 5일");
 
         assert_eq!(month_year(2026, 8, Lang::English), "August 2026");
         assert_eq!(month_year(2026, 8, Lang::TraditionalChinese), "2026年8月");

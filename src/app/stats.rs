@@ -21,7 +21,7 @@ use crate::geo;
 use crate::i18n::{tr, trf};
 use crate::track::{format_distance, Bounds};
 use crate::types::{
-    format_bytes, format_day, format_month, short_month, short_weekday, Nav, Photo,
+    format_bytes, format_date, format_day, format_month, short_month, short_weekday, Nav, Photo,
 };
 
 use super::places::{cluster_points, date_span, folder_summary, grouped, truncated};
@@ -595,7 +595,7 @@ impl PicassoApp {
             cards.push(Highlight {
                 kicker: tr("Busiest day"),
                 title: super::photo_count(day.count),
-                sub: format_day(day.at),
+                sub: format_date(day.at),
                 cover: &day.cover,
                 tint: theme::accent(),
                 query: day_query(day.at),
@@ -605,7 +605,11 @@ impl PicassoApp {
             cards.push(Highlight {
                 kicker: tr("Longest streak"),
                 title: trf("{} days in a row", &[&streak.days]),
-                sub: format!("{} – {}", format_day(streak.first), format_day(streak.last)),
+                sub: format!(
+                    "{} – {}",
+                    format_date(streak.first),
+                    format_date(streak.last)
+                ),
                 cover: &streak.cover,
                 tint: theme::green(),
                 query: None,
@@ -628,7 +632,7 @@ impl PicassoApp {
         if let Some(first) = &stats.first {
             cards.push(Highlight {
                 kicker: tr("First photo"),
-                title: format_day(first.at),
+                title: format_date(first.at),
                 sub: folder_summary(std::iter::once(first.cover.path.as_str())),
                 cover: &first.cover,
                 tint: theme::album(),

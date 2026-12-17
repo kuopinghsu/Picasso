@@ -206,7 +206,7 @@ impl PicassoApp {
                     .add(
                         egui::TextEdit::singleline(&mut form.address)
                             .hint_text("example.com/blog")
-                            .desired_width(280.0),
+                            .desired_width(theme::scaled(280.0)),
                     )
                     .labelled_by(label.id);
                 if form.id == 0 && ui.memory(|memory| memory.focused().is_none()) {
@@ -214,15 +214,17 @@ impl PicassoApp {
                 }
                 ui.end_row();
                 let label = ui.label(tr("User name"));
-                ui.add(egui::TextEdit::singleline(&mut form.user).desired_width(280.0))
-                    .labelled_by(label.id);
+                ui.add(
+                    egui::TextEdit::singleline(&mut form.user).desired_width(theme::scaled(280.0)),
+                )
+                .labelled_by(label.id);
                 ui.end_row();
                 let label = ui.label(tr("Application Password"));
                 let password = ui
                     .add(
                         egui::TextEdit::singleline(&mut form.password)
                             .password(true)
-                            .desired_width(280.0),
+                            .desired_width(theme::scaled(280.0)),
                     )
                     .labelled_by(label.id);
                 submit |=
@@ -238,7 +240,7 @@ impl PicassoApp {
                 ui.add(
                     egui::TextEdit::singleline(&mut form.label)
                         .hint_text(tr("Travel blog"))
-                        .desired_width(280.0),
+                        .desired_width(theme::scaled(280.0)),
                 )
                 .labelled_by(label.id);
                 ui.end_row();
@@ -248,7 +250,8 @@ impl PicassoApp {
         }
         let local = SiteUrl::parse(&form.address).is_ok_and(|url| url.is_development_host());
         if local {
-            ui.checkbox(
+            theme::checkbox(
+                ui,
                 &mut form.development,
                 tr("Development site on this computer: allow plain HTTP"),
             );

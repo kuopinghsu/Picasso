@@ -38,6 +38,39 @@ pub(crate) const VIEWS: &[&str] = &[
     "adjustdate",
     "geotag",
     "story",
+    // Dialogs not in the user guide, for reviewing how they look.
+    "about",
+    "addfolder",
+    "newalbum",
+    "trash",
+    "duplicates",
+    "themeeditor",
+    "newtrip",
+    "edittrip",
+    "deletetrip",
+    "tripday",
+    "tripplace",
+    "tripresource",
+    "similar",
+    "newstory",
+    "exportstory",
+    "publish",
+    "deletestory",
+];
+/// The views opened on a Trip of the gallery rather than on the grid.
+const TRIP_VIEWS: &[&str] = &[
+    "trip",
+    "story",
+    "edittrip",
+    "deletetrip",
+    "tripday",
+    "tripplace",
+    "tripresource",
+    "similar",
+    "newstory",
+    "exportstory",
+    "publish",
+    "deletestory",
 ];
 /// What the search picture searches for: the photos with a place.
 const SEARCH: &str = "gps:yes";
@@ -133,8 +166,8 @@ impl PicassoApp {
                 // Views that start from the grid of every photo.
                 let grid = !matches!(
                     view.as_str(),
-                    "places" | "travelmap" | "statistics" | "trackedit" | "trip" | "story"
-                );
+                    "places" | "travelmap" | "statistics" | "trackedit"
+                ) && !TRIP_VIEWS.contains(&view.as_str());
                 if grid && !matches!(self.nav, Nav::Library) {
                     self.set_nav(Nav::Library);
                     // No way back shows: the picture is of a first view.
@@ -208,7 +241,7 @@ impl PicassoApp {
         }
     }
 
-    fn open_screenshot_view(&mut self, view: &str, ctx: &egui::Context) {
+    pub(super) fn open_screenshot_view(&mut self, view: &str, ctx: &egui::Context) {
         match view {
             "places" => self.set_nav(Nav::Places),
             "travelmap" => self.set_nav(Nav::TravelMap),
@@ -261,17 +294,43 @@ impl PicassoApp {
                     self.regroup_suggested_trips(4, 3);
                 }
             }
-            "trip" | "story" => match self.screenshot_trip() {
+            view if TRIP_VIEWS.contains(&view) => match self.screenshot_trip() {
                 Ok(id) => {
                     self.set_nav(Nav::Trip(id));
                     // The side bar lists the new Trip too.
                     self.reload();
-                    if view == "story" {
-                        self.screenshot_story(id);
-                    }
+                    self.open_trip_view(view, id, ctx);
                 }
                 Err(err) => eprintln!("Picasso: couldn't make a Trip to show: {err}"),
             },
+            "about" => self.modal = super::Modal::About,
+            "addfolder" => {
+                self.modal = super::Modal::AddFolder {
+                    path: String::new(),
+                    error: String::new(),
+                }
+            }
+            "newalbum" => {
+                self.modal = super::Modal::NewAlbum {
+                    name: String::new(),
+                    error: String::new(),
+                }
+            }
+            "trash" => {
+                let ids: Vec<i64> = self.photos.iter().take(3).map(|photo| photo.id).collect();
+                for index in 0..ids.len() {
+                    let modifiers = if index == 0 {
+                        egui::Modifiers::NONE
+                    } else {
+                        egui::Modifiers::COMMAND
+                    };
+                    self.select_click(index, modifiers);
+                }
+                self.modal = super::Modal::trash(ids);
+            }
+            "duplicates" => self.show_duplicates(ctx),
+            "themeeditor" => self.open_theme_editor(),
+            "newtrip" => self.open_new_trip(Vec::new()),
             "adjustdate" => {
                 self.select_click(0, egui::Modifiers::NONE);
                 let ids: Vec<i64> = self.photos.iter().take(1).map(|photo| photo.id).collect();
@@ -314,6 +373,36 @@ impl PicassoApp {
         self.db.read_captures(trip, &Default::default(), || {});
         self.db.suggest_days(trip)?;
         Ok(trip)
+    }
+
+    /// Opens on the Trip `id` what a Trip view shows besides the Trip itself.
+    fn open_trip_view(&mut self, view: &str, id: i64, ctx: &egui::Context) {
+        match view {
+            "trip" => {}
+            "story" | "exportstory" | "publish" | "deletestory" => {
+                self.screenshot_story(id);
+                match view {
+                    "exportstory" => self.ask_export_story(),
+                    "publish" => self.ask_publish_story(),
+                    "deletestory" => {
+                        if let Some(editor) = &self.story {
+                            self.modal = super::Modal::DeleteStory(
+                                editor.story.id,
+                                super::story::story_name(&editor.story),
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            "similar" => self.show_similar(ctx, id),
+            "newstory" => self.ask_new_story(id),
+            _ => {
+                if !self.screenshot_trip_dialog(view, id) {
+                    eprintln!("Picasso: the Trip has nothing to show in {view}");
+                }
+            }
+        }
     }
 
     /// Opens the Trip's Story, begun from its Days the first time.

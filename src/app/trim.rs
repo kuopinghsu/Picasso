@@ -107,7 +107,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("trim-video"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(440.0);
+                ui.set_width(theme::scaled(440.0));
                 about::title_bar(ui, &self.logo, tr("Trim video"), &mut close);
                 egui::Frame::new()
                     .inner_margin(theme::DIALOG_MARGIN)

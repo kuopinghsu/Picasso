@@ -6,7 +6,9 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 
 use crate::geo;
 use crate::i18n::{tr, trf};
-use crate::types::{displayed_size, folder_label, format_bytes, format_timestamp, Nav, Photo};
+use crate::types::{
+    displayed_size, folder_label, format_bytes, format_date_time_lines, Nav, Photo,
+};
 
 use super::places::{MapView, MAX_ZOOM, MIN_ZOOM};
 use super::theme::{self, WHITE};
@@ -135,7 +137,7 @@ impl PicassoApp {
             .id_salt("side-panel")
             .auto_shrink([false, false])
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
-            .max_height((ui.available_height() - ACTION_BAR).max(80.0))
+            .max_height((ui.available_height() - action_bar(ui)).max(80.0))
             .show(ui, |ui| match self.side {
                 SidePanel::Map => self.side_map(ui, &photo),
                 _ => self.side_info(ui, &photo),
@@ -189,12 +191,12 @@ impl PicassoApp {
 
         let (w, h) = displayed_size(photo);
         let mut rows = vec![
-            ("Taken", format_timestamp(photo.taken_at)),
+            ("Taken", format_date_time_lines(photo.taken_at)),
             ("Dimensions", format!("{} × {}", w as u32, h as u32)),
             ("File size", format_bytes(photo.bytes)),
         ];
         if photo.modified_at != photo.taken_at {
-            rows.insert(1, ("Modified", format_timestamp(photo.modified_at)));
+            rows.insert(1, ("Modified", format_date_time_lines(photo.modified_at)));
         }
         if photo.is_video() && photo.duration > 0.0 {
             rows.insert(
@@ -460,24 +462,58 @@ impl PicassoApp {
             ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
         ui.painter().rect_filled(line, 0, theme::hairline());
         ui.add_space(6.0);
-        ui.horizontal(|ui| {
+        let trash =
+            || egui::Button::new(egui::RichText::new(tr("Move to trash")).color(theme::danger()));
+        if actions_fit(ui) {
+            ui.horizontal(|ui| {
+                if ui.button(tr("Show in folder")).clicked() {
+                    crate::shell::reveal(&photo.path);
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(trash()).clicked() {
+                        self.modal = super::Modal::trash(vec![photo.id]);
+                    }
+                });
+            });
+        } else {
+            // Too long side by side, as in German: one above the other.
             if ui.button(tr("Show in folder")).clicked() {
                 crate::shell::reveal(&photo.path);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let trash = egui::Button::new(
-                    egui::RichText::new(tr("Move to trash")).color(theme::danger()),
-                );
-                if ui.add(trash).clicked() {
-                    self.modal = super::Modal::trash(vec![photo.id]);
-                }
-            });
-        });
+            if ui.add(trash()).clicked() {
+                self.modal = super::Modal::trash(vec![photo.id]);
+            }
+        }
     }
 }
 
-/// Height kept for the bar of actions under a photo's details.
-pub(super) const ACTION_BAR: f32 = 44.0;
+/// Whether the two actions under a photo's details fit side by side.
+fn actions_fit(ui: &egui::Ui) -> bool {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = |text: &str| {
+        ui.fonts_mut(|fonts| {
+            fonts.layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::PLACEHOLDER)
+        })
+        .size()
+        .x + 2.0 * ui.spacing().button_padding.x
+    };
+    width(tr("Show in folder")) + ui.spacing().item_spacing.x * 3.0 + width(tr("Move to trash"))
+        <= ui.available_width()
+}
+
+/// Height kept for the bar of actions under a photo's details: one row of
+/// buttons, or two where they don't fit side by side.
+pub(super) fn action_bar(ui: &egui::Ui) -> f32 {
+    let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+    if actions_fit(ui) {
+        ACTION_BAR + theme::grow()
+    } else {
+        ACTION_BAR + theme::grow() + row
+    }
+}
+
+/// Height of one row of actions under a photo's details.
+const ACTION_BAR: f32 = 44.0;
 
 /// How far the small map in the Location card is zoomed in: a town and its streets.
 const MINI_MAP_ZOOM: u8 = 13;

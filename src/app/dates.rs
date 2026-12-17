@@ -62,7 +62,7 @@ impl PicassoApp {
             DateMode::File => None,
         };
         let response = egui::Modal::new(egui::Id::unique("adjust-date")).frame(about::dialog_frame()).show(ctx, |ui| {
-            ui.set_width(460.0);
+            ui.set_width(theme::scaled(460.0));
             about::title_bar(ui, &self.logo, tr("Adjust date taken"), &mut close);
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
@@ -73,7 +73,7 @@ impl PicassoApp {
                     trf("{} photos. Picasso keeps the new dates in the library; the files stay as they are.", &[&count])
                 };
                 ui.label(RichText::new(intro).color(theme::muted()));
-                ui.radio_value(&mut dialog.mode, DateMode::Shift, tr("Shift by"));
+                theme::radio_value(ui, &mut dialog.mode, DateMode::Shift, tr("Shift by"));
                 ui.add_enabled_ui(dialog.mode == DateMode::Shift, |ui| {
                     ui.horizontal(|ui| {
                         ui.add_space(24.0);
@@ -86,14 +86,14 @@ impl PicassoApp {
                     });
                 });
                 let set = if count == 1 { tr("Set to") } else { tr("Set the earliest photo to, and move the others with it") };
-                ui.radio_value(&mut dialog.mode, DateMode::Set, set);
+                theme::radio_value(ui, &mut dialog.mode, DateMode::Set, set);
                 ui.add_enabled_ui(dialog.mode == DateMode::Set, |ui| {
                     ui.horizontal(|ui| {
                         ui.add_space(24.0);
-                        ui.add(egui::TextEdit::singleline(&mut dialog.text).desired_width(160.0).hint_text("2019-05-17 14:30"));
+                        ui.add(egui::TextEdit::singleline(&mut dialog.text).desired_width(theme::scaled(160.0)).hint_text("2019-05-17 14:30"));
                     });
                 });
-                ui.radio_value(&mut dialog.mode, DateMode::File, tr("Use the date in the file"));
+                theme::radio_value(ui, &mut dialog.mode, DateMode::File, tr("Use the date in the file"));
                 ui.add_space(4.0);
                 let preview = match (dialog.mode, target) {
                     (DateMode::File, _) => tr("The date Picasso read from each file comes back.").to_string(),

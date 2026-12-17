@@ -71,6 +71,7 @@ impl Scratch {
             size: WINDOW,
             pixels_per_point: 1.0,
             access: None,
+            shapes: None,
         }
     }
 }
@@ -93,6 +94,8 @@ pub(crate) struct Headless {
     /// What the last frame told screen readers, once asked for with
     /// [`egui::Context::enable_accesskit`].
     access: Option<egui::accesskit::TreeUpdate>,
+    /// What the last frame drew, kept once set to `Some`.
+    shapes: Option<Vec<egui::epaint::ClippedShape>>,
 }
 
 impl Headless {
@@ -119,6 +122,9 @@ impl Headless {
             app.logic(ui.ctx(), window);
             app.ui(ui, window);
         });
+        if let Some(kept) = &mut self.shapes {
+            kept.clone_from(&output.shapes);
+        }
         self.ctx
             .tessellate(std::mem::take(&mut output.shapes), output.pixels_per_point);
         // The headless window has no renderer to apply texture updates.
@@ -314,7 +320,7 @@ mod tests {
         assert!(!app.tile_wait.contains_key(&key));
     }
 
-    use super::super::{Modal, Mode};
+    use super::super::{Modal, Mode, Zoom};
     use super::*;
     use crate::i18n::tr;
     use crate::worker::UiEvent;
@@ -1033,7 +1039,7 @@ mod tests {
         window.draw(Vec::new());
         window.draw(Vec::new());
         // Past the media filters (All, Photos, Videos) to the first photo.
-        let (reached, unnamed) = tab_through(&mut window, 32);
+        let (reached, unnamed) = tab_through(&mut window, 33);
         assert!(
             unnamed.is_empty(),
             "Tab reached controls with no name: {unnamed:?}"
@@ -1142,7 +1148,7 @@ mod tests {
         // focus together, and the shortcuts still work.
         let first = file(&window, 0);
         assert!(
-            tab_to(&mut window, 40, |name| name == first),
+            tab_to(&mut window, 48, |name| name == first),
             "Tab reaches the first photo"
         );
         press(&mut window, Key::ArrowRight, Modifiers::NONE);
@@ -1423,6 +1429,53 @@ mod tests {
     }
 
     #[test]
+    fn shift_a_auto_adjusts_the_photo_in_one_step_and_keeps_a_turn_made_by_hand() {
+        use crate::edit::{Control, Kind};
+        let (_scratch, mut window) = library("auto-adjust", 2);
+        window.settle(2, Duration::from_secs(20));
+        open_editor(&mut window);
+        window.draw_until("the photo to edit", Duration::from_secs(20), |app| {
+            app.edit
+                .as_ref()
+                .is_some_and(|session| session.base.is_some())
+        });
+        assert!(
+            nodes_of(&window, Role::Button)
+                .iter()
+                .any(|(node, _)| node.label() == Some(tr("Auto adjust"))),
+            "no Auto adjust button"
+        );
+        press(&mut window, egui::Key::A, Modifiers::SHIFT);
+        let session = window.app.edit.as_ref().unwrap();
+        let steps = session.history.steps();
+        assert_eq!(steps.len(), 1, "one step");
+        assert_eq!(steps[0].kind, Kind::AutoEnhance);
+        // The flat photo is a scene: it gets contrast and deeper blacks.
+        // It has no gray to balance by, so its white balance is left, and
+        // no lines, so it isn't turned.
+        let settings = session.current();
+        assert!(settings.get(Control::CONTRAST) > 0.0);
+        assert!(settings.get(Control::BLACKS) < 0.0);
+        assert_eq!(settings.get(Control::TEMPERATURE), 0.0);
+        assert_eq!(settings.get(Control::STRAIGHTEN), 0.0);
+        // Undone as one.
+        press(&mut window, egui::Key::Z, Modifiers::COMMAND);
+        assert!(window.app.edit.as_ref().unwrap().current().is_identity());
+
+        // A turn made by hand stays through another Auto adjust.
+        let mut turned = window.app.edit.as_ref().unwrap().current();
+        turned.set(Control::STRAIGHTEN, 3.0);
+        window.app.edit_commit(Kind::Crop, &turned, false);
+        press(&mut window, egui::Key::A, Modifiers::SHIFT);
+        let session = window.app.edit.as_ref().unwrap();
+        assert_eq!(
+            session.history.steps().last().unwrap().kind,
+            Kind::AutoEnhance
+        );
+        assert_eq!(session.current().get(Control::STRAIGHTEN), 3.0);
+    }
+
+    #[test]
     fn a_click_at_the_right_end_of_an_edit_slider_takes_it_to_its_top_value() {
         // The steps of issue 2: open the editor, find a slider beside the
         // panel's scroll bar, and click at its far-right end. The slider
@@ -1643,7 +1696,7 @@ mod tests {
         assert_eq!(window.app.photos.len(), 1);
         // Everything Tab reaches has a name, the stack's number among them.
         // One press past the media filters and the photo, which come first.
-        let (reached, unnamed) = tab_through(&mut window, 32);
+        let (reached, unnamed) = tab_through(&mut window, 33);
         assert!(unnamed.is_empty(), "unnamed: {unnamed:?}");
         assert!(
             reached
@@ -1998,6 +2051,74 @@ mod tests {
     }
 
     #[test]
+    fn a_suggested_trip_takes_the_time_zone_of_where_its_photos_were_taken() {
+        let (_scratch, mut window) = library("trip-zone", 3);
+        let ids: Vec<i64> = window.app.photos.iter().map(|photo| photo.id).collect();
+        // The days are the camera clock's own, read as this computer's time.
+        let local_day = |at: i64| {
+            chrono::DateTime::from_timestamp(at, 0)
+                .unwrap()
+                .with_timezone(&chrono::Local)
+                .date_naive()
+                .to_string()
+        };
+        let candidate = crate::trip::TripCandidate {
+            photos: ids.clone(),
+            first: 1_752_514_200,
+            last: 1_752_678_000,
+            folders: vec!["Taipei".into()],
+            ..Default::default()
+        };
+        let dialog = |window: &Headless| match &window.app.modal {
+            Modal::Trip(trip) => {
+                let (zone, first, last) = trip.zone_and_days();
+                (zone.to_string(), first.to_string(), last.to_string())
+            }
+            _ => panic!("the new trip dialog is open"),
+        };
+        // Two photos in Taipei, one pinned in Tokyo: most of them decide.
+        window.app.db.set_pins(&ids[..2], 25.0330, 121.5654);
+        window.app.db.set_pins(&ids[2..], 35.6762, 139.6503);
+        window.app.create_suggested_trip(&candidate);
+        assert_eq!(
+            dialog(&window),
+            (
+                "Asia/Taipei".into(),
+                local_day(candidate.first),
+                local_day(candidate.last)
+            )
+        );
+        // With no place for any photo, the zone is left to pick.
+        window.app.db.clear_pins(&ids);
+        window.app.create_suggested_trip(&candidate);
+        assert_eq!(dialog(&window).0, "");
+    }
+
+    #[test]
+    fn the_next_photo_keeps_the_zoom_and_a_newly_opened_one_fits() {
+        let (_scratch, mut window) = library("zoom", 3);
+        window.app.open_at(0);
+        settle(&mut window, 2);
+        assert_eq!(window.app.zoom, Zoom::Fit);
+        // Actual size, panned: the next photo is at actual size too, centered.
+        window.app.zoom = Zoom::Scale(1.0);
+        window.app.pan = Vec2::new(40.0, -20.0);
+        window.app.viewer_step(1);
+        assert_eq!(window.app.viewer_index, 1);
+        assert_eq!(window.app.zoom, Zoom::Scale(1.0));
+        assert_eq!(window.app.pan, Vec2::ZERO);
+        // The last photo is as far as it goes: the zoom and pan stay put.
+        window.app.viewer_step(1);
+        window.app.pan = Vec2::new(10.0, 0.0);
+        window.app.viewer_step(1);
+        assert_eq!(window.app.pan, Vec2::new(10.0, 0.0));
+        // Opened again from the library, a photo fits the window.
+        window.app.close_viewer();
+        window.app.open_at(0);
+        assert_eq!(window.app.zoom, Zoom::Fit);
+    }
+
+    #[test]
     fn a_photo_opened_from_the_file_manager_shows_in_the_viewer_and_its_folder_leaves_at_quit() {
         let (scratch, mut window) = library("open-file", 2);
         let outside = scratch.dir.join("outside");
@@ -2092,5 +2213,192 @@ mod tests {
             .is_some_and(|list| list.contains("pics")));
         window.app.toggle_pin(&folder.path);
         assert!(window.app.pinned_rows().is_empty());
+    }
+
+    /// Text of the last frame that doesn't fit: a short label broken over
+    /// lines, text cut short with "…", text cut off by its container's
+    /// edge, and two pieces of text drawn over each other in one container.
+    fn text_problems(shapes: &[egui::epaint::ClippedShape], window: Vec2) -> Vec<String> {
+        use egui::epaint::Shape;
+        #[allow(clippy::type_complexity)]
+        fn texts(shape: &Shape, clip: Rect, out: &mut Vec<(Rect, Rect, String, bool, bool)>) {
+            match shape {
+                Shape::Vec(shapes) => {
+                    for shape in shapes {
+                        texts(shape, clip, out);
+                    }
+                }
+                Shape::Text(text) => {
+                    let galley = &text.galley;
+                    let words = galley.text().trim().to_string();
+                    if words.is_empty()
+                        || text.fallback_color.a() == 0
+                            && text.override_text_color.is_some_and(|c| c.a() == 0)
+                    {
+                        return;
+                    }
+                    let rect = galley.mesh_bounds.translate(text.pos.to_vec2());
+                    let breaks = galley
+                        .rows
+                        .iter()
+                        .filter(|row| !row.ends_with_newline)
+                        .count();
+                    out.push((clip, rect, words, breaks > 1, galley.elided));
+                }
+                _ => {}
+            }
+        }
+        // A dialog's dimmed backdrop covers the whole window; text drawn
+        // after it is on another layer from the text under it.
+        let mut drawn = Vec::new();
+        let mut layers = Vec::new();
+        let mut layer = 0;
+        for clipped in shapes {
+            if let Shape::Rect(rect) = &clipped.shape {
+                let covers =
+                    rect.rect.width() >= window.x - 1.0 && rect.rect.height() >= window.y - 1.0;
+                if covers && rect.fill.a() < 255 && rect.fill.a() > 0 {
+                    layer += 1;
+                }
+            }
+            let before = drawn.len();
+            texts(&clipped.shape, clipped.clip_rect, &mut drawn);
+            layers.extend(std::iter::repeat_n(layer, drawn.len() - before));
+        }
+        let mut found = Vec::new();
+        let visible: Vec<_> = drawn
+            .into_iter()
+            .zip(layers)
+            .filter(|((clip, rect, ..), _)| clip.intersects(*rect) && rect.width() > 0.5)
+            .map(|((clip, rect, words, wrapped, elided), layer)| {
+                (clip, rect, words, wrapped, elided, layer)
+            })
+            .collect();
+        for (clip, rect, words, wrapped, elided, _) in &visible {
+            let short = words.chars().count() <= 40;
+            if *wrapped && short {
+                found.push(format!("wraps: {words:?}"));
+            }
+            if *elided {
+                found.push(format!("cut short: {words:?}"));
+            }
+            if rect.right() > clip.right() + 1.0 || rect.left() < clip.left() - 1.0 {
+                found.push(format!(
+                    "cut off by its container ({:.0} past): {words:?}",
+                    (rect.right() - clip.right()).max(clip.left() - rect.left())
+                ));
+            }
+        }
+        for (i, (clip, rect, words, .., layer)) in visible.iter().enumerate() {
+            for (other_clip, other, other_words, .., other_layer) in &visible[i + 1..] {
+                let both = rect.intersect(*other);
+                if clip == other_clip
+                    && layer == other_layer
+                    && words != other_words
+                    && both.is_positive()
+                    && both.width() > 2.0
+                    && both.height() > 3.0
+                    && words.chars().count() > 1
+                    && other_words.chars().count() > 1
+                {
+                    found.push(format!("overlaps: {words:?} and {other_words:?}"));
+                }
+            }
+        }
+        found.sort();
+        found.dedup();
+        found
+    }
+
+    /// Opens every screen and dialog in every language at several interface
+    /// sizes and lists the text that doesn't fit. Slow, so run on request:
+    /// `cargo test --release text_fits -- --ignored --nocapture`, with
+    /// PICASSO_SWEEP_OUT naming a file for the report.
+    #[test]
+    #[ignore]
+    fn text_fits_in_every_language_and_size() {
+        use super::super::settings::Page;
+        let views: Vec<&str> = super::super::screenshot::VIEWS
+            .iter()
+            .copied()
+            .filter(|view| !matches!(*view, "trackedit" | "settings"))
+            .collect();
+        let default_pt = super::super::system_fonts::ui().size;
+        let mut report = String::new();
+        let mut total = 0;
+        let langs: Vec<crate::i18n::Lang> = match std::env::var("PICASSO_SWEEP_LANGS") {
+            Ok(only) => crate::i18n::Lang::ALL
+                .into_iter()
+                .filter(|lang| only.split(',').any(|code| code == lang.code()))
+                .collect(),
+            Err(_) => crate::i18n::Lang::ALL.to_vec(),
+        };
+        let scales: Vec<f32> = std::env::var("PICASSO_SWEEP_SCALES")
+            .ok()
+            .map(|scales| scales.split(',').filter_map(|s| s.parse().ok()).collect())
+            .unwrap_or_else(|| vec![0.9, 1.0, 1.1, 1.2, 1.5]);
+        for &lang in &langs {
+            crate::i18n::set_for_thread(Some(lang));
+            let (_scratch, mut window) = library(&format!("text-fits-{}", lang.code()), 12);
+            window.shapes = Some(Vec::new());
+            for &scale in &scales {
+                let ctx = window.ctx.clone();
+                let mut fonts = window.app.fonts.clone();
+                fonts.ui.size = (default_pt * scale * 2.0).round() / 2.0;
+                window.app.set_fonts(&ctx, fonts);
+                window.app.reload();
+                let mut screens: Vec<String> = views.iter().map(|view| view.to_string()).collect();
+                screens.extend(
+                    Page::ALL
+                        .iter()
+                        .map(|page| format!("settings:{}", page.label())),
+                );
+                if let Ok(only) = std::env::var("PICASSO_SWEEP_SCREENS") {
+                    screens.retain(|screen| only.split(',').any(|name| name == screen));
+                }
+                for screen in &screens {
+                    // Back to the grid, with nothing open over it.
+                    window.app.modal = Modal::None;
+                    window.app.theme_editor = None;
+                    window.app.peeking = false;
+                    if window.app.story.is_some() {
+                        let _ = window.app.close_story();
+                    }
+                    window.app.editing = false;
+                    if !matches!(window.app.mode, Mode::Browse) {
+                        window.app.close_viewer();
+                    }
+                    window.app.search.clear();
+                    window.app.set_nav(Nav::Library);
+                    window.draw(Vec::new());
+                    let ctx = window.ctx.clone();
+                    if let Some(page) = screen.strip_prefix("settings:") {
+                        window.app.open_settings(&ctx);
+                        window.app.settings.page = *Page::ALL
+                            .iter()
+                            .find(|candidate| candidate.label() == page)
+                            .unwrap();
+                    } else {
+                        window.app.open_screenshot_view(screen, &ctx);
+                    }
+                    for _ in 0..30 {
+                        window.draw(Vec::new());
+                    }
+                    let found = text_problems(window.shapes.as_ref().unwrap(), window.size);
+                    total += found.len();
+                    for problem in found {
+                        report
+                            .push_str(&format!("{}\t{scale}\t{screen}\t{problem}\n", lang.code()));
+                    }
+                }
+            }
+        }
+        crate::i18n::set_for_thread(None);
+        if let Ok(path) = std::env::var("PICASSO_SWEEP_OUT") {
+            std::fs::write(path, &report).unwrap();
+        } else {
+            print!("{report}");
+        }
+        println!("{total} problems");
     }
 }

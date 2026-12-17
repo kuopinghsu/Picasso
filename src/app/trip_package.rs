@@ -407,7 +407,7 @@ impl PicassoApp {
         };
         ui.add(
             egui::ProgressBar::new(fraction)
-                .desired_width(120.0)
+                .desired_width(theme::scaled(120.0))
                 .desired_height(8.0),
         );
         if job.progress.cancel.load(Ordering::Relaxed) {

@@ -130,7 +130,7 @@ impl PicassoApp {
         let response = egui::Modal::new(egui::Id::unique("export"))
             .frame(about::dialog_frame())
             .show(ctx, |ui| {
-                ui.set_width(480.0);
+                ui.set_width(theme::scaled(480.0));
                 about::title_bar(ui, &self.logo, tr("Export photos"), &mut close);
                 egui::Frame::new()
                     .inner_margin(theme::DIALOG_MARGIN)
@@ -157,7 +157,7 @@ impl PicassoApp {
                             .show(ui, |ui| {
                                 ui.label(tr("Format"));
                                 egui::ComboBox::from_id_salt("batch-format")
-                                    .width(120.0)
+                                    .width(theme::scaled(120.0))
                                     .selected_text(EXPORT_FORMATS[dialog.format].0)
                                     .show_ui(ui, |ui| {
                                         for (index, (name, _)) in EXPORT_FORMATS.iter().enumerate()
@@ -168,7 +168,7 @@ impl PicassoApp {
                                 ui.end_row();
                                 ui.label(tr("Size"));
                                 egui::ComboBox::from_id_salt("batch-edge")
-                                    .width(120.0)
+                                    .width(theme::scaled(120.0))
                                     .selected_text(edge_label(dialog.options.long_edge))
                                     .show_ui(ui, |ui| {
                                         for edge in EXPORT_EDGES {
@@ -184,17 +184,14 @@ impl PicassoApp {
                                 ui.end_row();
                                 if dialog.format == 0 {
                                     ui.label(tr("Quality"));
-                                    ui.add(egui::Slider::new(
-                                        &mut dialog.options.quality,
-                                        50..=100,
-                                    ));
+                                    ui.add(theme::slider(&mut dialog.options.quality, 50..=100));
                                     ui.end_row();
                                 }
                                 ui.label(tr("Folder"));
                                 ui.horizontal(|ui| {
                                     ui.add(
                                         egui::TextEdit::singleline(&mut dialog.folder)
-                                            .desired_width(290.0),
+                                            .desired_width(theme::scaled(290.0)),
                                     );
                                     if ui.button(tr("Browse")).clicked() {
                                         browse = true;

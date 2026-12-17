@@ -418,6 +418,29 @@ static STORY_FAMILY: AtomicBool = AtomicBool::new(false);
 pub const STORY: &str = "story";
 /// Its bold face, or its regular one where it has none.
 pub const STORY_BOLD: &str = "story-bold";
+/// egui's own fonts alone, for symbols such as ☆ and ▶: drawn the same on
+/// every system, where an interface font with its own, as a Chinese one on
+/// Windows, would draw them thin or as emoji.
+pub const SYMBOLS: &str = "symbols";
+
+/// The family of [`SYMBOLS`], once installed.
+fn symbol_family() -> egui::FontFamily {
+    if STORY_FAMILY.load(Ordering::Relaxed) {
+        egui::FontFamily::Name(SYMBOLS.into())
+    } else {
+        egui::FontFamily::Proportional
+    }
+}
+
+/// `text`, a symbol, in the [`SYMBOLS`] family at the size of where it goes.
+pub fn symbol(text: impl Into<String>) -> egui::RichText {
+    egui::RichText::new(text).family(symbol_family())
+}
+
+/// The [`SYMBOLS`] family at `size` egui points.
+pub fn symbol_font(size: f32) -> FontId {
+    FontId::new(size, symbol_family())
+}
 
 /// Body text of the Story editor at the size its type scale was made for.
 pub const STORY_CLASSIC_PX: f32 = 16.0;
@@ -456,6 +479,13 @@ pub fn px(classic: f32) -> f32 {
 /// The interface font at `classic` points, scaled as [`px`].
 pub fn font(classic: f32) -> FontId {
     FontId::proportional(px(classic))
+}
+
+/// A width laid out for the interface at its classic size, grown with
+/// bigger text so that its labels still fit; it never shrinks below the
+/// width it was made for.
+pub fn scaled(width: f32) -> f32 {
+    (width * ui_scale().max(1.0)).round()
 }
 
 /// The fixed-width font at `classic` points, scaled as [`px`].
@@ -605,6 +635,311 @@ fn round_widgets(visuals: &mut egui::Visuals) {
     }
 }
 
+// ---- Sliders, check boxes, and radio buttons
+//
+// egui draws a slider's rail and handle, a check box, and a radio button in
+// the same fill as the buttons, so a checked box or a slider's handle hardly
+// stands out. Every one in Picasso is drawn here instead, the same way: an
+// accent rail with a round white knob, and a box or circle filled with the
+// accent once on.
+
+/// Thickness of a slider's rail.
+pub const RAIL_HEIGHT: f32 = 5.0;
+/// Radius of a slider's knob at rest; it grows by a point under the pointer.
+pub const KNOB_RADIUS: f32 = 8.0;
+
+/// The empty part of a slider's rail.
+pub fn rail_fill() -> Color32 {
+    if is_dark() {
+        Color32::from_rgb(0x44, 0x4E, 0x52)
+    } else {
+        Color32::from_rgb(0xD5, 0xD3, 0xCC)
+    }
+}
+
+/// A slider's knob.
+pub fn knob_fill() -> Color32 {
+    if is_dark() {
+        Color32::from_gray(200)
+    } else {
+        WHITE
+    }
+}
+
+/// Paints a slider along `x` at height `y`: the rail, the accent from `from`
+/// to `knob`, and the knob at `knob`, a little bigger when `hot`.
+pub fn paint_slider(
+    painter: &egui::Painter,
+    x: egui::Rangef,
+    y: f32,
+    from: f32,
+    knob: f32,
+    hot: bool,
+) {
+    let rail = Rect::from_x_y_ranges(x, y - RAIL_HEIGHT / 2.0..=y + RAIL_HEIGHT / 2.0);
+    painter.rect_filled(rail, RAIL_HEIGHT / 2.0, rail_fill());
+    if (knob - from).abs() > 0.5 {
+        let fill = Rect::from_x_y_ranges(from.min(knob)..=from.max(knob), rail.y_range());
+        painter.rect_filled(fill, RAIL_HEIGHT / 2.0, accent());
+    }
+    paint_knob(painter, Pos2::new(knob, y), hot);
+}
+
+/// Paints a slider's knob at `center`, a little bigger when `hot`.
+pub fn paint_knob(painter: &egui::Painter, center: Pos2, hot: bool) {
+    let radius = KNOB_RADIUS + if hot { 1.0 } else { 0.0 };
+    painter.circle_filled(
+        center + Vec2::new(0.0, 1.0),
+        radius,
+        Color32::from_black_alpha(50),
+    );
+    painter.circle(center, radius, knob_fill(), Stroke::new(1.0, hairline()));
+}
+
+/// egui's slider, drawn as [`paint_slider`]: from [`slider`].
+pub struct Slider<'a> {
+    inner: egui::Slider<'a>,
+    /// Where the value is along the range, from 0 to 1, once drawn.
+    at: std::rc::Rc<std::cell::Cell<f32>>,
+}
+
+/// A slider for `value` in `range`, as [`egui::Slider::new`] makes one.
+pub fn slider<'a, N: egui::emath::Numeric>(
+    value: &'a mut N,
+    range: std::ops::RangeInclusive<N>,
+) -> Slider<'a> {
+    let (low, high) = (range.start().to_f64(), range.end().to_f64());
+    let at = std::rc::Rc::new(std::cell::Cell::new(0.0));
+    let seen = at.clone();
+    let mut inner = egui::Slider::from_get_set(low..=high, move |set| {
+        if let Some(set) = set {
+            *value = N::from_f64(set);
+        }
+        let now = value.to_f64();
+        let t = if high > low {
+            (now - low) / (high - low)
+        } else {
+            0.0
+        };
+        seen.set(t.clamp(0.0, 1.0) as f32);
+        now
+    });
+    if N::INTEGRAL {
+        inner = inner.integer();
+    }
+    Slider { inner, at }
+}
+
+impl Slider<'_> {
+    pub fn show_value(mut self, show: bool) -> Self {
+        self.inner = self.inner.show_value(show);
+        self
+    }
+
+    pub fn suffix(mut self, suffix: impl Into<egui::WidgetText>) -> Self {
+        self.inner = self.inner.suffix(suffix);
+        self
+    }
+
+    pub fn fixed_decimals(mut self, decimals: usize) -> Self {
+        self.inner = self.inner.fixed_decimals(decimals);
+        self
+    }
+
+    pub fn text(mut self, text: impl Into<egui::WidgetText>) -> Self {
+        self.inner = self.inner.text(text);
+        self
+    }
+}
+
+impl egui::Widget for Slider<'_> {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let width = ui.spacing().slider_width;
+        let thickness = ui
+            .text_style_height(&TextStyle::Body)
+            .max(ui.spacing().interact_size.y);
+        // egui's own rail and handle, left invisible; the number beside it
+        // keeps its look, as only its text color is read from these.
+        let response = ui
+            .scope(|ui| {
+                let widgets = &mut ui.visuals_mut().widgets;
+                for state in [
+                    &mut widgets.inactive,
+                    &mut widgets.hovered,
+                    &mut widgets.active,
+                ] {
+                    state.bg_fill = Color32::TRANSPARENT;
+                    state.fg_stroke.width = 0.0;
+                }
+                ui.add(
+                    self.inner
+                        .trailing_fill(false)
+                        .handle_shape(egui::style::HandleShape::Circle),
+                )
+            })
+            .inner;
+        if ui.is_rect_visible(response.rect) {
+            let left = response.rect.left();
+            // egui keeps the handle's center this far from each end.
+            let inset = thickness / 2.5;
+            let knob = egui::lerp(left + inset..=left + width - inset, self.at.get());
+            paint_slider(
+                ui.painter(),
+                egui::Rangef::new(left, left + width),
+                response.rect.center().y,
+                left,
+                knob,
+                response.hovered() || response.dragged(),
+            );
+        }
+        response
+    }
+}
+
+/// Paints the box of a check box or the circle of a radio button over the one
+/// egui drew in `response`, filled with the accent when `on`.
+fn paint_mark(ui: &egui::Ui, response: &egui::Response, on: bool, round: bool, some: bool) {
+    if !ui.is_rect_visible(response.rect) {
+        return;
+    }
+    let size = ui.spacing().icon_width;
+    let rect = Rect::from_center_size(
+        Pos2::new(response.rect.left() + size / 2.0, response.rect.center().y),
+        Vec2::splat(size),
+    );
+    let hot = response.hovered() || response.has_focus();
+    let (fill, line) = if on || some {
+        (accent(), accent())
+    } else {
+        let p = palette();
+        (
+            p.field,
+            if hot {
+                p.control_hover_line
+            } else {
+                p.control_line
+            },
+        )
+    };
+    let painter = ui.painter();
+    let mark = palette().on_button;
+    if round {
+        let radius = size / 2.0;
+        painter.circle(rect.center(), radius, fill, Stroke::new(1.0, line));
+        if on {
+            painter.circle_filled(rect.center(), radius * 0.38, mark);
+        }
+    } else {
+        painter.rect(
+            rect,
+            CHIP_RADIUS,
+            fill,
+            Stroke::new(1.0, line),
+            egui::StrokeKind::Inside,
+        );
+        let inner = rect.shrink(size * 0.24);
+        if some && !on {
+            painter.hline(inner.x_range(), inner.center().y, Stroke::new(2.0, mark));
+        } else if on {
+            painter.add(egui::Shape::line(
+                vec![
+                    Pos2::new(inner.left(), inner.center().y),
+                    Pos2::new(inner.left() + inner.width() * 0.4, inner.bottom()),
+                    Pos2::new(inner.right(), inner.top()),
+                ],
+                Stroke::new(2.0, mark),
+            ));
+        }
+    }
+}
+
+/// A check box: [`egui::Checkbox`], drawn as every check box in Picasso is.
+pub struct Checkbox<'a> {
+    checked: &'a mut bool,
+    text: egui::WidgetText,
+    indeterminate: bool,
+}
+
+impl<'a> Checkbox<'a> {
+    pub fn new(checked: &'a mut bool, text: impl Into<egui::WidgetText>) -> Self {
+        Checkbox {
+            checked,
+            text: text.into(),
+            indeterminate: false,
+        }
+    }
+
+    /// Shows a dash, for some but not all, while unchecked.
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.indeterminate = indeterminate;
+        self
+    }
+}
+
+impl egui::Widget for Checkbox<'_> {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let response = ui.add(egui::Checkbox::new(&mut *self.checked, self.text));
+        paint_mark(ui, &response, *self.checked, false, self.indeterminate);
+        response
+    }
+}
+
+/// [`egui::Ui::checkbox`] in Picasso's look.
+pub fn checkbox(
+    ui: &mut egui::Ui,
+    checked: &mut bool,
+    text: impl Into<egui::WidgetText>,
+) -> egui::Response {
+    ui.add(Checkbox::new(checked, text))
+}
+
+/// A radio button: [`egui::RadioButton`], drawn as every one in Picasso is.
+pub struct RadioButton {
+    checked: bool,
+    text: egui::WidgetText,
+}
+
+impl RadioButton {
+    pub fn new(checked: bool, text: impl Into<egui::WidgetText>) -> Self {
+        RadioButton {
+            checked,
+            text: text.into(),
+        }
+    }
+}
+
+impl egui::Widget for RadioButton {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let response = ui.add(egui::RadioButton::new(self.checked, self.text));
+        paint_mark(ui, &response, self.checked, true, false);
+        response
+    }
+}
+
+/// [`egui::Ui::radio`] in Picasso's look.
+pub fn radio(
+    ui: &mut egui::Ui,
+    checked: bool,
+    text: impl Into<egui::WidgetText>,
+) -> egui::Response {
+    ui.add(RadioButton::new(checked, text))
+}
+
+/// [`egui::Ui::radio_value`] in Picasso's look.
+pub fn radio_value<V: PartialEq>(
+    ui: &mut egui::Ui,
+    current: &mut V,
+    alternative: V,
+    text: impl Into<egui::WidgetText>,
+) -> egui::Response {
+    let mut response = radio(ui, *current == alternative, text);
+    if response.clicked() && *current != alternative {
+        *current = alternative;
+        response.mark_changed();
+    }
+    response
+}
+
 /// Rounding that makes `rect` a pill, its ends half circles: the dark labels
 /// and notes laid over photos and pages.
 pub fn pill_radius(rect: Rect) -> CornerRadius {
@@ -746,7 +1081,13 @@ pub enum Icon {
     AddToAlbum,
     RemoveFromAlbum,
     Clipping,
+    /// A wand with a spark, for automatic adjustments.
+    Auto,
     More,
+    /// A triangle pointing left, as ◀ is drawn on no system the same.
+    Previous,
+    /// A triangle pointing right.
+    Next,
 }
 
 /// A button the size of a short text button with `icon` drawn in it.
@@ -965,7 +1306,10 @@ fn icon_label(icon: Icon) -> &'static str {
         Icon::AddToAlbum => "Add to Album",
         Icon::RemoveFromAlbum => "Remove from Album",
         Icon::Clipping => "Show clipped highlights and shadows",
+        Icon::Auto => "Auto adjust",
         Icon::More => "More",
+        Icon::Previous => "Previous day",
+        Icon::Next => "Next day",
     })
 }
 
@@ -1040,23 +1384,68 @@ pub fn paint_icon(painter: &egui::Painter, icon: Icon, center: Pos2, color: Colo
             }
         }
         Icon::Clipping => {
-            let top = center + Vec2::new(0.0, -6.0);
-            let corners = vec![
-                top,
-                center + Vec2::new(6.5, 5.0),
-                center + Vec2::new(-6.5, 5.0),
+            // A histogram's hill on its baseline, with the triangles at its
+            // top corners that mark clipped shadows and highlights.
+            let at = |x: f32, y: f32| center + Vec2::new(x, y);
+            painter.line_segment([at(-7.5, 5.5), at(7.5, 5.5)], stroke);
+            let hill = [
+                at(-5.5, 5.5),
+                at(-3.5, 1.5),
+                at(-1.5, -1.0),
+                at(0.5, -1.5),
+                at(2.5, 0.5),
+                at(4.5, 3.5),
+                at(5.5, 5.5),
             ];
-            painter.add(egui::Shape::closed_line(corners, stroke));
-            painter.line_segment(
-                [center + Vec2::new(0.0, -2.0), center + Vec2::new(0.0, 1.5)],
-                stroke,
-            );
-            painter.circle_filled(center + Vec2::new(0.0, 3.4), 0.9, color);
+            painter.add(egui::Shape::line(hill.to_vec(), stroke));
+            for flip in [-1.0, 1.0] {
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        at(7.5 * flip, -6.0),
+                        at(7.5 * flip, -2.0),
+                        at(3.5 * flip, -6.0),
+                    ],
+                    color,
+                    Stroke::NONE,
+                ));
+            }
+        }
+        Icon::Auto => {
+            // A wand from lower left, and a four-pointed spark past its tip.
+            let at = |x: f32, y: f32| center + Vec2::new(x, y);
+            painter.line_segment([at(-6.5, 6.5), at(1.5, -1.5)], Stroke::new(2.0, color));
+            let spark = at(4.0, -4.0);
+            // Two crossed diamonds, as a star isn't convex.
+            for (long, short) in [
+                (Vec2::new(0.0, 3.8), Vec2::new(1.1, 0.0)),
+                (Vec2::new(3.8, 0.0), Vec2::new(0.0, 1.1)),
+            ] {
+                painter.add(egui::Shape::convex_polygon(
+                    vec![spark - long, spark + short, spark + long, spark - short],
+                    color,
+                    Stroke::NONE,
+                ));
+            }
+            painter.circle_filled(at(-2.0, -5.0), 0.9, color);
+            painter.circle_filled(at(5.5, 2.5), 0.9, color);
         }
         Icon::More => {
             for x in [-5.0, 0.0, 5.0] {
                 painter.circle_filled(center + Vec2::new(x, 0.0), 1.6, color);
             }
+        }
+        Icon::Previous | Icon::Next => {
+            let (half_w, half_h) = (px(3.8), px(4.6));
+            let dir = if icon == Icon::Next { 1.0 } else { -1.0 };
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    center + Vec2::new(dir * half_w, 0.0),
+                    center + Vec2::new(-dir * half_w, -half_h),
+                    center + Vec2::new(-dir * half_w, half_h),
+                ],
+                color,
+                Stroke::NONE,
+            ));
         }
     }
 }
@@ -1241,6 +1630,7 @@ mod tests {
             Icon::AddToAlbum,
             Icon::RemoveFromAlbum,
             Icon::Clipping,
+            Icon::Auto,
             Icon::More,
         ];
         let mut buttons = Vec::new();

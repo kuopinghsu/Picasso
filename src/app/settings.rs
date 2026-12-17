@@ -15,7 +15,7 @@ use crate::types::{format_bytes, FileType};
 use crate::worker::Command;
 
 use super::theme::{self, ThemeMode};
-use super::{about, help, Modal, PicassoApp};
+use super::{about, Modal, PicassoApp};
 
 const NAV_WIDTH: f32 = 150.0;
 const MAX_PAGE_WIDTH: f32 = 550.0;
@@ -56,7 +56,7 @@ impl Page {
         Page::Storage,
     ];
 
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
             Page::General => "General",
             Page::Folders => "Folders",
@@ -331,8 +331,8 @@ impl PicassoApp {
                     .fold(NAV_WIDTH, f32::max)
             })
             .min((available.x - BODY_CHROME_WIDTH - 220.0 - 48.0).max(NAV_WIDTH));
-        let page_width =
-            (available.x - nav_width - BODY_CHROME_WIDTH - 48.0).clamp(220.0, MAX_PAGE_WIDTH);
+        let page_width = (available.x - nav_width - BODY_CHROME_WIDTH - 48.0)
+            .clamp(220.0, theme::scaled(MAX_PAGE_WIDTH));
         let page_height = (available.y - 120.0).clamp(240.0, MAX_PAGE_HEIGHT);
         let mut close = false;
         let response = egui::Modal::new(egui::Id::unique("settings"))
@@ -340,7 +340,7 @@ impl PicassoApp {
             .show(ctx, |ui| {
                 ui.set_width(nav_width + page_width + BODY_CHROME_WIDTH);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                help::title_bar(ui, tr("Settings"), &mut close);
+                about::title_bar(ui, &self.logo, tr("Settings"), &mut close);
                 egui::Frame::new().inner_margin(BODY_MARGIN).show(ui, |ui| {
                     ui.horizontal_top(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(NAV_GAP, 8.0);
@@ -405,7 +405,7 @@ impl PicassoApp {
                 let mut picked = None;
                 egui::ComboBox::from_id_salt("settings-language")
                     .selected_text(current)
-                    .width(220.0)
+                    .width(theme::scaled(220.0))
                     .show_ui(ui, |ui| {
                         if ui
                             .selectable_label(self.language.is_none(), system)
@@ -423,7 +423,7 @@ impl PicassoApp {
                         }
                     });
                 if let Some(language) = picked {
-                    self.set_language(language);
+                    self.set_language(ui.ctx(), language);
                 }
 
                 ui.label(tr("Color theme"));
@@ -483,8 +483,8 @@ impl PicassoApp {
                 });
                 if super::kde_scheme::offer() {
                     let mut follow = self.kde_colors;
-                    let response = ui
-                        .checkbox(&mut follow, tr("Use the KDE Plasma color scheme"))
+                    let response = theme::checkbox(
+                        ui, &mut follow, tr("Use the KDE Plasma color scheme"))
                         .on_hover_text(tr(
                             "Take the colors, and the light or dark appearance, from the KDE Plasma color scheme, and follow it when it changes",
                         ));
@@ -568,7 +568,7 @@ impl PicassoApp {
                 ui.label(tr("Thumbnail size"));
                 let mut size = self.thumb_size;
                 let response = ui.add(
-                    egui::Slider::new(&mut size, super::MIN_THUMB..=super::MAX_THUMB)
+                    theme::slider(&mut size, super::MIN_THUMB..=super::MAX_THUMB)
                         .suffix(" px")
                         .fixed_decimals(0),
                 );
@@ -578,7 +578,7 @@ impl PicassoApp {
                 ui.label(tr("Slideshow interval"));
                 let mut interval = self.slideshow_interval;
                 let response = ui.add(
-                    egui::Slider::new(&mut interval, 1.0..=15.0)
+                    theme::slider(&mut interval, 1.0..=15.0)
                         .suffix(" s")
                         .fixed_decimals(0),
                 );
@@ -587,9 +587,12 @@ impl PicassoApp {
             });
         ui.add_space(4.0);
         let mut confirm = self.confirm_trash;
-        if ui
-            .checkbox(&mut confirm, tr("Ask before moving photos to the trash"))
-            .changed()
+        if theme::checkbox(
+            ui,
+            &mut confirm,
+            tr("Ask before moving photos to the trash"),
+        )
+        .changed()
         {
             self.confirm_trash = confirm;
             self.config.set("confirm_trash", confirm);
@@ -621,7 +624,7 @@ impl PicassoApp {
         let mut changed = false;
         if ui
             .add(
-                egui::Checkbox::new(&mut all, RichText::new(tr("Select all")).strong())
+                theme::Checkbox::new(&mut all, RichText::new(tr("Select all")).strong())
                     .indeterminate(some),
             )
             .changed()
@@ -641,7 +644,7 @@ impl PicassoApp {
                     let mut on = picked.contains(&kind);
                     ui.horizontal(|ui| {
                         ui.add_space(label_indent(ui));
-                        if ui.checkbox(&mut on, tr(kind.label())).changed() {
+                        if theme::checkbox(ui, &mut on, tr(kind.label())).changed() {
                             picked.retain(|other| *other != kind);
                             if on {
                                 picked.push(kind);
@@ -707,7 +710,7 @@ impl PicassoApp {
             };
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
-                if ui.radio(chosen, RichText::new(name).strong()).clicked() && !chosen {
+                if theme::radio(ui, chosen, RichText::new(name).strong()).clicked() && !chosen {
                     let picked = if source.needs_key() {
                         self.carto_style()
                     } else {
@@ -743,7 +746,7 @@ impl PicassoApp {
                         .add(
                             egui::TextEdit::singleline(typed)
                                 .hint_text(tr("Paste your key here"))
-                                .desired_width(200.0),
+                                .desired_width(theme::scaled(200.0)),
                         )
                         .labelled_by(label.id);
                     if field.gained_focus() && typed == KEY_MASK {
@@ -795,10 +798,7 @@ impl PicassoApp {
         heading(ui, tr("Place names"));
         note(ui, tr("Edit place can look up a name for a Place's position. Picasso sends only that position, rounded to about 100 m, to OpenStreetMap Nominatim, and only when you press Look up name. Answers are kept on this computer."));
         let mut allowed = self.config.flag("place_lookup").unwrap_or(false);
-        if ui
-            .checkbox(&mut allowed, tr("Look up place names online"))
-            .changed()
-        {
+        if theme::checkbox(ui, &mut allowed, tr("Look up place names online")).changed() {
             self.config.set("place_lookup", allowed);
         }
     }
@@ -1369,7 +1369,19 @@ fn font_row(
     sizes: std::ops::RangeInclusive<f32>,
     size_width: f32,
 ) {
-    let family_width = ui.available_width().min(240.0);
+    // Wide enough for the default's name, long in some languages, and
+    // never wider than the page.
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let default_width =
+        ui.fonts_mut(|fonts| {
+            fonts.layout_no_wrap(default_family.to_owned(), font, egui::Color32::PLACEHOLDER)
+        })
+        .size()
+        .x + ui.spacing().icon_width
+            + 3.0 * ui.spacing().button_padding.x;
+    let family_width = default_width
+        .max(theme::scaled(240.0))
+        .min(ui.available_width());
     let control_height = ui.spacing().interact_size.y;
     ui.horizontal_wrapped(|ui| {
         let family = if choice.family.is_empty() {
@@ -1629,8 +1641,6 @@ fn stop_slider(
                 .layout_no_wrap(l.clone(), theme::font(11.5), egui::Color32::PLACEHOLDER)
         })
         .collect();
-    // Visible thumb at 0.8× the earlier 8 pt; hit/focus pad stays larger.
-    const HANDLE: f32 = 8.0 * 0.8;
     const HIT: f32 = 11.0;
     let label_h = galleys.first().map_or(0.0, |g| g.size().y);
     let track_h = 2.0 * HIT + 4.0;
@@ -1698,14 +1708,15 @@ fn stop_slider(
         let y = rect.top() + track_h / 2.0;
         let at = picked.map_or(at, |s| s as f32).clamp(0.0, last as f32);
         let hx = x_of(at);
+        let half = theme::RAIL_HEIGHT / 2.0;
         let track = |a: f32, b: f32, color: egui::Color32| {
             painter.rect_filled(
-                egui::Rect::from_min_max(egui::pos2(a, y - 2.0), egui::pos2(b, y + 2.0)),
-                2.0,
+                egui::Rect::from_min_max(egui::pos2(a, y - half), egui::pos2(b, y + half)),
+                half,
                 color,
             );
         };
-        track(x_of(0.0), x_of(last as f32), theme::hairline());
+        track(x_of(0.0), x_of(last as f32), theme::rail_fill());
         track(x_of(0.0), hx, theme::accent());
         for (i, galley) in galleys.into_iter().enumerate() {
             let x = x_of(i as f32);
@@ -1727,17 +1738,9 @@ fn stop_slider(
             );
         }
         let hovered = response.hovered() || response.dragged();
-        painter.circle(
-            egui::pos2(hx, y),
-            if hovered { HANDLE + 1.0 } else { HANDLE },
-            theme::bg(),
-            egui::Stroke::new(2.0, theme::accent()),
-        );
-        theme::focus_ring(
-            ui,
-            &response,
-            egui::Rect::from_center_size(egui::pos2(hx, y), Vec2::splat(2.0 * HIT)),
-        );
+        // No ring of its own on a click: as on every other slider, the
+        // keyboard focus ring marks it only while Tab moves the focus.
+        theme::paint_knob(painter, egui::pos2(hx, y), hovered);
     }
     if picked.is_some() {
         ui.ctx().request_repaint();

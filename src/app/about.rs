@@ -21,7 +21,7 @@ pub(super) fn show(ctx: &egui::Context, logo: &egui::TextureHandle) -> bool {
     let response = egui::Modal::new(egui::Id::unique("about"))
         .frame(dialog_frame())
         .show(ctx, |ui| {
-            ui.set_width(620.0);
+            ui.set_width(theme::scaled(620.0));
             ui.spacing_mut().item_spacing.y = 4.0;
             title_bar(ui, logo, tr("About Picasso"), &mut close);
             egui::Frame::new()
@@ -156,6 +156,10 @@ fn body(ui: &mut egui::Ui) {
         tr("Built with Rust, egui, image, rawler, heic-rs, rusqlite, rodio, and FFmpeg"),
     );
     text(ui, tr("Map data © OpenStreetMap contributors"));
+    text(
+        ui,
+        tr("Time zone borders © OpenStreetMap contributors, under the ODbL, from timezone-boundary-builder"),
+    );
     text(
         ui,
         tr("Maps from OpenFreeMap and OpenMapTiles, OpenStreetMap, CARTO, and Esri"),

@@ -427,7 +427,11 @@ impl PicassoApp {
             self.stacking.alike,
         );
         let hint = tr("Photos taken one after another this close together show as one, with how many there are, unless they look very different; click the number to see them all");
-        let time = ui.checkbox(&mut self.stacking.by_time, tr("Stack photos taken within"));
+        let time = theme::checkbox(
+            ui,
+            &mut self.stacking.by_time,
+            tr("Stack photos taken within"),
+        );
         time.on_hover_text(hint);
         let seconds = ui.add_enabled(
             self.stacking.by_time,
@@ -447,7 +451,7 @@ impl PicassoApp {
             info
         });
         seconds.on_hover_text(tr("Seconds apart"));
-        let alike = ui.checkbox(&mut self.stacking.alike, tr("Stack look-alikes"));
+        let alike = theme::checkbox(ui, &mut self.stacking.alike, tr("Stack look-alikes"));
         alike.on_hover_text(tr("Photos taken one after another on the same day that look alike show as one, with how many there are; click the number to see them all"));
         if let Some(finding) = &self.stacking.finding {
             ui.label(

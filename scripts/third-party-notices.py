@@ -129,6 +129,12 @@ def main():
                 "and {2}.\n".format(package["name"], package["version"], package["repository"] or "its authors' repository")
             )
     out.append("The country borders of the Travel Map are public-domain Natural Earth data.\n")
+    out.append(
+        "The time zone borders, which find a trip's time zone from where its photos were taken,\n"
+        "are timezone-boundary-builder data, https://github.com/evansiroky/timezone-boundary-builder,\n"
+        "from OpenStreetMap, (c) OpenStreetMap contributors, made available under the Open Database\n"
+        "License 1.0, as packaged by tzf-dist; its LICENSE_DATA below has the license's text.\n"
+    )
 
     out.append("\n== Crates ==\n")
     width = max(len(package["name"]) + len(package["version"]) + 1 for package in crates)

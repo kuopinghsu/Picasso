@@ -634,6 +634,126 @@ impl PicassoApp {
         self.edit_commit(Kind::AutoTone, &settings, false);
     }
 
+    /// One click: tone, white balance, color, and, where the photo has a
+    /// horizon or verticals to go by, its level, as one step. A photo
+    /// already turned, tilted, or given corners by hand keeps them: Auto
+    /// level in the ··· menu measures again over them when asked.
+    pub(super) fn auto_enhance(&mut self) {
+        let Some(base) = self.edit.as_ref().and_then(|session| session.base.clone()) else {
+            return;
+        };
+        let Some(mut settings) = self.edit.as_ref().map(EditSession::current) else {
+            return;
+        };
+        for (control, value) in edit::auto_enhance(&base) {
+            settings.set(control, value);
+        }
+        let untouched = {
+            let turn = edit::Geometry::turn_of(&settings);
+            turn.angle == 0.0
+                && turn.vertical == 0.0
+                && turn.horizontal == 0.0
+                && turn.corners == [[0.0; 2]; 4]
+        };
+        if let Some(found) = self.measure_level(&base).filter(|_| untouched) {
+            self.level(&mut settings, found);
+        }
+        self.edit_commit(Kind::AutoEnhance, &settings, false);
+    }
+
+    /// Vibrance and saturation for the photo's colors.
+    pub(super) fn auto_color(&mut self) {
+        let Some(session) = self.edit.as_ref() else {
+            return;
+        };
+        let Some(base) = session.base.clone() else {
+            return;
+        };
+        let mut settings = session.current();
+        for (control, value) in edit::auto_color(&base) {
+            settings.set(control, value);
+        }
+        self.edit_commit(Kind::AutoColor, &settings, false);
+    }
+
+    /// Straightens the horizon, makes converging verticals upright, and
+    /// fits the crop again.
+    pub(super) fn auto_level(&mut self) {
+        let Some(session) = self.edit.as_ref() else {
+            return;
+        };
+        let Some(base) = session.base.clone() else {
+            return;
+        };
+        let mut settings = session.current();
+        match self.measure_level(&base) {
+            Some(found) => {
+                self.level(&mut settings, found);
+                self.edit_commit(Kind::AutoLevel, &settings, false);
+            }
+            None => self.activity = tr("Found no horizon or verticals to level by").into(),
+        }
+    }
+
+    /// The catalog rotation of the photo being edited, in quarter turns
+    /// clockwise.
+    fn edit_turns(&self) -> usize {
+        self.edit
+            .as_ref()
+            .and_then(|session| self.index_of(session.id))
+            .and_then(|index| self.photos.get(index))
+            .map_or(0, |photo| {
+                photo.rotation.div_euclid(90).rem_euclid(4) as usize
+            })
+    }
+
+    /// `auto_level` on the photo as it shows: flipped as its settings say,
+    /// then turned by the catalog rotation, so its verticals are the ones
+    /// on screen and what it finds needs no turning around.
+    fn measure_level(&self, base: &image::RgbaImage) -> Option<edit::Level> {
+        let settings = self.edit.as_ref()?.current();
+        let mut shown = base.clone();
+        if settings.get(Control::FLIP_H) >= 0.5 {
+            shown = image::imageops::flip_horizontal(&shown);
+        }
+        if settings.get(Control::FLIP_V) >= 0.5 {
+            shown = image::imageops::flip_vertical(&shown);
+        }
+        let shown = match self.edit_turns() {
+            1 => image::imageops::rotate90(&shown),
+            2 => image::imageops::rotate180(&shown),
+            3 => image::imageops::rotate270(&shown),
+            _ => shown,
+        };
+        edit::auto_level(&shown)
+    }
+
+    /// Sets the straighten angle and the corners `auto_level` measured on
+    /// screen, and fits the crop to them. Both are measured on the
+    /// untransformed photo, so they replace the turn, the corners, and the
+    /// vertical tilt there were.
+    fn level(&self, settings: &mut Settings, found: edit::Level) {
+        let Some(session) = self.edit.as_ref() else {
+            return;
+        };
+        let turns = self.edit_turns();
+        let mut next = settings.clone();
+        next.set(Control::STRAIGHTEN, found.angle);
+        next.set(Control::PERSPECTIVE_V, 0.0);
+        for (corner, [x, y]) in canvas_corners(found.corners(), turns)
+            .into_iter()
+            .enumerate()
+        {
+            next.set(Control::corner(corner, 0), x);
+            next.set(Control::corner(corner, 1), y);
+        }
+        if next == *settings {
+            return;
+        }
+        session.refit_crop(&mut next, turns);
+        *settings = next;
+    }
+
     pub(super) fn white_balance_preset(&mut self, name: &str) {
         let Some(session) = self.edit.as_ref() else {
             return;
@@ -783,5 +903,43 @@ impl PicassoApp {
         if self.sharp == Some(id) {
             self.sharp = None;
         }
+    }
+}
+
+/// Corner moves on screen, clockwise from its top left, as the canvas's
+/// own, for a photo shown turned `turns` quarter turns clockwise: each
+/// screen corner is the canvas corner that many places before it, and its
+/// move is turned back the other way.
+fn canvas_corners(screen: [[f32; 2]; 4], turns: usize) -> [[f32; 2]; 4] {
+    let mut canvas = [[0.0; 2]; 4];
+    for (corner, [mut x, mut y]) in screen.into_iter().enumerate() {
+        for _ in 0..turns {
+            (x, y) = (y, -x);
+        }
+        canvas[(corner + 4 - turns % 4) % 4] = [x, y];
+    }
+    canvas
+}
+
+#[cfg(test)]
+mod level_tests {
+    use super::canvas_corners;
+
+    #[test]
+    fn corners_moved_on_screen_move_the_canvas_corners_under_them() {
+        let top_out = [[-0.1, -0.1], [0.1, -0.1], [0.0, 0.0], [0.0, 0.0]];
+        assert_eq!(canvas_corners(top_out, 0), top_out);
+        // Turned a quarter clockwise, the screen's top is the canvas's left
+        // edge: its bottom left and top left corners, moved left and away
+        // along it.
+        assert_eq!(
+            canvas_corners(top_out, 1),
+            [[-0.1, -0.1], [0.0, 0.0], [0.0, 0.0], [-0.1, 0.1]]
+        );
+        // Upside down, the screen's top is the canvas's bottom.
+        assert_eq!(
+            canvas_corners(top_out, 2),
+            [[0.0, 0.0], [0.0, 0.0], [0.1, 0.1], [-0.1, 0.1]]
+        );
     }
 }

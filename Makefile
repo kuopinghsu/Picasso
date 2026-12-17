@@ -46,7 +46,7 @@ endif
 # `make` alone builds the release binary; `make help` lists every target.
 .DEFAULT_GOAL := release
 
-.PHONY: help release debug run run-stats version fmt fmt-check check lint test docker-test corpus bench bench-check check-docs check-ci deny ci translations \
+.PHONY: help release debug run demo run-stats version fmt fmt-check check lint test docker-test corpus bench bench-check check-docs check-ci deny ci translations \
 	sign-identity notices release-notes guide guide-pdf user-guide-pdf update-snapshots theme appimage appimage-docker appimage-docker-check install uninstall world-map clean
 
 # Each target's `##` text is what `make help` prints; `##@` starts a section.
@@ -76,6 +76,14 @@ debug: ## Build target/debug/picasso, quicker to compile
 #   make run ARGS="~/Pictures ~/Photos"
 run: release ## Build and start Picasso; ARGS adds photo folders
 	target/release/picasso $(ARGS)
+
+# Picasso on the sample photos in samples/, in a library of its own in
+# target/demo, so your own library and settings are left alone. The library
+# is kept between runs; delete target/demo to start over. Picasso only reads
+# the photos. PICASSO_HOME is exported by Make, as in run-stats.
+demo: export PICASSO_HOME := $(CURDIR)/target/demo
+demo: release ## Start Picasso with the sample photos as its library, kept in target/demo
+	target/release/picasso samples $(ARGS)
 
 # Prints frame times to the terminal every five seconds (docs/PERFORMANCE.md).
 # The variable is exported by Make. A `VAR=value` prefix on the recipe is a

@@ -349,8 +349,12 @@ fn tracks_list(ui: &mut egui::Ui, dialog: &mut GeotagDialog) {
                 .color(theme::muted()),
         );
     }
+    // As wide as the dialog, so its bar is at the dialog's right, not
+    // beside the longest name.
     egui::ScrollArea::vertical()
+        .id_salt("geotag-tracks")
         .max_height(120.0)
+        .auto_shrink([false, true])
         .show(ui, |ui| {
             for (path, used) in &mut dialog.tracks {
                 let name = path

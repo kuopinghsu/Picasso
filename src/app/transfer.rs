@@ -132,6 +132,7 @@ impl PicassoApp {
                         ui.label(RichText::new(intro).color(theme::muted()));
                         egui::ScrollArea::vertical()
                             .max_height(120.0)
+                            .auto_shrink([false, true])
                             .show(ui, |ui| {
                                 for name in &dialog.clashes {
                                     ui.label(name);

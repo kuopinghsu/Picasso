@@ -1611,7 +1611,7 @@ impl PicassoApp {
                 if members.is_empty() {
                     ui.label(tr("Every photo of this trip is in the library."));
                 }
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
                     for member in &members {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
@@ -2591,7 +2591,7 @@ impl PicassoApp {
                 changed |= theme::checkbox(ui, &mut dialog.skip_in_trip, tr("Leave out photos already in a trip")).changed();
                 egui::CollapsingHeader::new(tr("Camera clocks")).id_salt("suggest-clocks").show(ui, |ui| {
                     ui.add(egui::Label::new(RichText::new(tr("Move a camera whose clock was off. This changes only how photos are grouped here, never the photos.")).color(theme::muted())).wrap());
-                    egui::ScrollArea::vertical().id_salt("suggest-clock-list").max_height(140.0).show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("suggest-clock-list").max_height(140.0).auto_shrink([false, true]).show(ui, |ui| {
                         for (name, count, hours) in &mut dialog.cameras {
                             ui.horizontal(|ui| {
                                 changed |= ui.add(egui::DragValue::new(hours).range(-72..=72).suffix(" h")).changed();

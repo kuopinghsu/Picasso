@@ -1646,7 +1646,7 @@ impl PicassoApp {
             egui::Frame::new().inner_margin(theme::DIALOG_MARGIN).show(ui, |ui| {
                 ui.add(egui::Label::new(tr("Picasso uploaded these, and the post no longer uses them. They are deleted from the site's media library for good: WordPress keeps no trash for uploads.")).wrap());
                 ui.add_space(6.0);
-                egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(220.0).auto_shrink([false, true]).show(ui, |ui| {
                     for (upload, ticked) in &mut leftovers.uploads {
                         let name = upload.url.split(['?', '#']).next().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string();
                         let label = if upload.video { trf("{} (video)", &[&name]) } else { name };
@@ -2156,6 +2156,7 @@ fn terms_picker(
         );
         egui::ScrollArea::vertical()
             .max_height(140.0)
+            .auto_shrink([false, true])
             .id_salt("publish-categories")
             .show(&mut columns[0], |ui| {
                 let shown: Vec<(usize, &Term)> = by_parent(categories)
@@ -2185,6 +2186,7 @@ fn terms_picker(
         );
         egui::ScrollArea::vertical()
             .max_height(140.0)
+            .auto_shrink([false, true])
             .id_salt("publish-tags")
             .show(&mut columns[1], |ui| {
                 let shown: Vec<&Term> = tags.iter().filter(matches).collect();

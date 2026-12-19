@@ -58,7 +58,9 @@ libc = "0.2"
 keyring = { version = "3.6", features = ["apple-native"] }
 # Photos opened from Finder, which come to the running app as an Apple Event.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSString", "NSURL", "NSObject"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSNotification", "NSString", "NSURL", "NSObject"] }
+# The drag pasteboard, to put the filename list on it with the file URLs.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSPasteboard"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", features = ["windows-native"] }

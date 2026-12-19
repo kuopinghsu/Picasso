@@ -76,6 +76,7 @@ section of this file as the release notes.
 
 - An open drop-down or submenu keeps the theme’s text color and outline. It had kept egui’s own gray ones.
 - A library folder deleted from the root of a connected drive, such as `C:\Photos` or `/photos`, leaves the library. It had been kept as if that drive were unplugged.
+- Dragging a photo or video to another app on macOS no longer prints `sandbox_extension_consume failed` on the terminal.
 
 ### Changed
 

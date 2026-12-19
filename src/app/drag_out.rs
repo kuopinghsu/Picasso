@@ -65,13 +65,22 @@ impl PicassoApp {
         };
         let started = drag::start_drag(
             frame,
-            drag::DragItem::Files(paths),
+            drag::DragItem::Files(paths.clone()),
             drag::Image::Raw(preview),
             |_result, _position| {},
             options,
         );
         match started {
-            Ok(()) => self.release_after_drag = true,
+            Ok(()) => {
+                // The drag writes file URLs. Asking for the older filename
+                // list then re-reads those URLs, and macOS prints
+                // "sandbox_extension_consume failed" because Picasso is not
+                // sandboxed. Putting the list on the pasteboard now answers
+                // that request without reading the URLs again.
+                #[cfg(target_os = "macos")]
+                put_filenames_on_drag_pasteboard(&paths);
+                self.release_after_drag = true;
+            }
             // No drag took the pointer, so its release comes as usual.
             Err(err) => self.activity = err.to_string(),
         }
@@ -91,6 +100,33 @@ impl PicassoApp {
             pressed: false,
             modifiers: ctx.input(|input| input.modifiers),
         });
+    }
+}
+
+/// Puts the dragged paths on the drag pasteboard as `NSFilenamesPboardType`.
+/// The session has already written the file URLs; this adds the filename
+/// list those URLs would otherwise be turned into on demand.
+#[cfg(target_os = "macos")]
+fn put_filenames_on_drag_pasteboard(paths: &[PathBuf]) {
+    use objc2_app_kit::{NSPasteboard, NSPasteboardNameDrag};
+    use objc2_foundation::{NSArray, NSString};
+
+    let names: Vec<_> = paths
+        .iter()
+        .filter_map(|path| path.to_str().map(NSString::from_str))
+        .collect();
+    if names.is_empty() {
+        return;
+    }
+    let list = NSArray::from_retained_slice(&names);
+    let kind = NSString::from_str("NSFilenamesPboardType");
+    let types = NSArray::from_retained_slice(std::slice::from_ref(&kind));
+    // SAFETY: `NSPasteboardNameDrag` is an AppKit constant, and the
+    // pasteboard methods take the arrays and type name built above.
+    unsafe {
+        let pasteboard = NSPasteboard::pasteboardWithName(NSPasteboardNameDrag);
+        pasteboard.addTypes_owner(&types, None);
+        pasteboard.setPropertyList_forType(&list, &kind);
     }
 }
 
